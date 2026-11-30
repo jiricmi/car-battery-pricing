@@ -59,7 +59,7 @@
   .tabs button.on { color:var(--acc); font-weight:700; }
   .toast { position:absolute; left:10px; right:10px; bottom:60px; background:#18181b; color:#fff; padding:10px 12px; border-radius:10px; font-size:14px; }
   /* prototype chrome */
-  #switcher { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); display:flex; gap:10px; align-items:center; background:#111; color:#fff; padding:8px 14px; border-radius:999px; box-shadow:0 4px 20px #0008; font:600 14px system-ui; z-index:99; }
+  #switcher { white-space:nowrap; position:fixed; bottom:16px; left:50%; transform:translateX(-50%); display:flex; gap:10px; align-items:center; background:#111; color:#fff; padding:8px 14px; border-radius:999px; box-shadow:0 4px 20px #0008; font:600 14px system-ui; z-index:99; }
   #switcher button { background:#333; color:#fff; border:0; padding:4px 10px; }
   #debug { width:360px; margin:-100px auto 140px; font:12px ui-monospace, monospace; color:#e4e4e7; white-space:pre-wrap; }
 </style>
@@ -124,6 +124,8 @@ function status(total) {
   return `<span class="badge b-ok">Zaplaceno</span>`;
 }
 const isEdited = s => s.edited;
+const NUMS = ['p1', 'p2', 'kwhIn', 'start', 'end', 'price', 'cap', 'loss'];
+const normalize = x => { for (const k of NUMS) if (x[k] !== undefined && x[k] !== '') x[k] = num(x[k]); return x; };
 
 // ---------- actions ----------
 const A = {
@@ -143,7 +145,7 @@ const A = {
     if (!valid(S.draft)) return;
     const i = S.sessions.findIndex(x => x.id === S.editId);
     const before = monthTotal(S.sessions);
-    const d = { ...S.draft, edited: true }; delete d.carChanged;
+    const d = normalize({ ...S.draft, edited: true }); delete d.carChanged;
     S.sessions[i] = d;
     const after = monthTotal(S.sessions);
     S.toast = before === after ? 'Uloženo' : `Uloženo · K úhradě ${nf0.format(before)} → ${nf0.format(after)} Kč`;
@@ -171,7 +173,7 @@ const A = {
   fsave() {
     if (!valid(S.fieldDraft)) return;
     const i = S.sessions.findIndex(x => x.id === S.editId);
-    S.sessions[i] = { ...S.fieldDraft, edited: true };
+    S.sessions[i] = normalize({ ...S.fieldDraft, edited: true });
     S.field = null; render();
   },
   fcancel() { S.field = null; render(); },
