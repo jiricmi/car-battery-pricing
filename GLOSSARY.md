@@ -37,5 +37,5 @@ What is owed for one month's charging: the exact sum of its Sessions' costs (kWh
 _Avoid_: Sum, monthly amount
 
 **Outstanding** (UI: _Zbývá zaplatit_):
-The sum over all months of Month total minus what its Payment covered.
+The sum over all months of Month total minus what its Payment covered. A month whose Session was edited down after payment is overpaid, and its overpayment lowers Outstanding.
 _Avoid_: Debt, balance
