@@ -5,7 +5,7 @@ Logging EV charging on someone else's electricity supply and paying the supply o
 ## Language
 
 **Backup** (UI: _Záloha_):
-A complete copy of all the app's data, kept by the user to restore it after a reinstall or on a new phone.
+A complete copy of all the app's data as a file on the phone, written automatically after every change or on demand, used to restore the data after a reinstall or on a new phone.
 _Avoid_: Export, dump
 
 **Statement** (UI: _Vyúčtování_):
