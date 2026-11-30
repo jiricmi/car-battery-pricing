@@ -32,6 +32,10 @@ _Avoid_: Efficiency
 What the supply owner pays for 1 kWh at the night tariff, all night-tariff items included, VAT included.
 _Avoid_: Tariff, rate
 
+**Month total** (UI: _K úhradě_):
+What is owed for one month's charging: the exact sum of its Sessions' costs (kWh × price), rounded once to whole CZK. Individual Session costs are never rounded before summing. This is the amount a Payment records.
+_Avoid_: Sum, monthly amount
+
 **Outstanding** (UI: _Zbývá zaplatit_):
-The total of all months' charging not yet covered by a Payment.
+The sum over all months of Month total minus what its Payment covered.
 _Avoid_: Debt, balance
