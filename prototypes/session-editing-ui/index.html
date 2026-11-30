@@ -197,7 +197,7 @@ function MonthDetail() {
       <div class="muted" style="margin-top:6px">Zaplaceno ${dcz(S.payment.date)}: ${nf0.format(S.payment.amount)} Kč</div>
       <div class="row" style="margin-top:10px"><button>Vyúčtování</button><button>Zrušit platbu</button></div>
     </div>
-    <div class="card"><h2>Nabíjení</h2>${list || '<div class="muted">Žádné nabíjení</div>'}</div>
+    <div class="card"><h2>Nabíjení</h2><div class="muted" style="color:var(--warn)">PROTOTYP: tato obrazovka je ve všech variantách stejná – klepni na nabíjení.</div>${list || '<div class="muted">Žádné nabíjení</div>'}</div>
     <div class="muted" style="padding:0 14px">Cena v Nastavení je teď ${nf2.format(S.settingsPrice)} Kč/kWh – úprava ji nesmí převzít.</div>
     <div class="tabs">${['Zápis', 'Měsíce', 'Auta', 'Nastavení'].map(t => `<button class="${t === 'Měsíce' ? 'on' : ''}">${t}</button>`).join('')}</div>
     ${S.toast ? `<div class="toast">${S.toast}</div>` : ''}`;
@@ -343,7 +343,7 @@ addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft') cycle(-1);
   if (e.key === 'ArrowRight') cycle(1);
 });
-render();
+A.open('s1'); // start in the editor: the month detail host is identical in every variant
 </script>
 </body>
 </html>
