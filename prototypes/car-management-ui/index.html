@@ -1,0 +1,301 @@
+<!doctype html>
+<!--
+  PROTOTYPE – throwaway, never merged to main.
+  Question (Car management UI, issue #11): how is the Car picked when logging a Session,
+  where are Cars added/edited, how is "can't delete a Car used by a Session" shown?
+  Three structurally different variants, switch with ?variant=A|B|C, the bottom bar or ←/→.
+  State lives in memory only; the debug panel shows it after every action.
+-->
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE – Car management UI</title>
+<style>
+  :root { --bg:#f4f4f5; --card:#fff; --fg:#18181b; --muted:#71717a; --line:#e4e4e7; --acc:#16a34a; --acc-fg:#fff; --warn:#b45309; --danger:#dc2626; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#09090b; --card:#18181b; --fg:#f4f4f5; --muted:#a1a1aa; --line:#27272a; --acc:#22c55e; --acc-fg:#052e16; --warn:#f59e0b; --danger:#f87171; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#52525b; font:15px/1.4 system-ui, sans-serif; color:var(--fg); }
+  .phone { width:360px; min-height:740px; margin:16px auto 120px; background:var(--bg); border-radius:18px; overflow:hidden; position:relative; box-shadow:0 10px 40px #0006; }
+  .card { background:var(--card); margin:10px; padding:12px; border-radius:12px; border:1px solid var(--line); }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin:0 0 8px; }
+  .big { font-size:30px; font-weight:700; }
+  .muted { color:var(--muted); font-size:13px; }
+  .row { display:flex; gap:8px; align-items:center; }
+  .row > * { flex:1; }
+  label { display:block; font-size:13px; color:var(--muted); margin:6px 0 2px; }
+  input, select { width:100%; padding:9px; font:inherit; color:var(--fg); background:var(--bg); border:1px solid var(--line); border-radius:8px; }
+  button { font:inherit; padding:9px 12px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; }
+  button.primary { background:var(--acc); color:var(--acc-fg); border-color:var(--acc); font-weight:600; width:100%; margin-top:10px; }
+  button.danger { color:var(--danger); border-color:var(--danger); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .preview { margin-top:8px; font-weight:600; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .chip { border-radius:999px; padding:6px 12px; }
+  .chip.on { background:var(--acc); color:var(--acc-fg); border-color:var(--acc); font-weight:600; }
+  .list-item { display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--line); }
+  .list-item:last-child { border-bottom:0; }
+  .list-item .grow { flex:1; }
+  .reason { color:var(--warn); font-size:13px; margin-top:6px; }
+  .err { color:var(--danger); font-size:13px; }
+  .topbar { display:flex; align-items:center; justify-content:space-between; padding:12px; background:var(--card); border-bottom:1px solid var(--line); }
+  .carbtn { font-weight:600; border-radius:999px; }
+  .sheet-bg { position:absolute; inset:0; background:#0008; display:flex; align-items:flex-end; }
+  .sheet { background:var(--card); width:100%; border-radius:16px 16px 0 0; padding:14px; max-height:85%; overflow:auto; }
+  .tabs { position:absolute; bottom:0; left:0; right:0; display:flex; background:var(--card); border-top:1px solid var(--line); }
+  .tabs button { flex:1; border:0; border-radius:0; padding:12px 0; font-size:13px; }
+  .tabs button.on { color:var(--acc); font-weight:700; }
+  .page { padding-bottom:60px; }
+  .pagehead { display:flex; align-items:center; gap:10px; padding:12px; background:var(--card); border-bottom:1px solid var(--line); font-weight:700; }
+  .pagehead button { border:0; font-size:20px; padding:0 6px; }
+  .stat { font-size:13px; color:var(--muted); }
+  /* prototype chrome – not part of the design */
+  #switcher { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); display:flex; gap:10px; align-items:center; background:#111; color:#fff; padding:8px 14px; border-radius:999px; box-shadow:0 4px 20px #0008; font:600 14px system-ui; z-index:99; }
+  #switcher button { background:#333; color:#fff; border:0; padding:4px 10px; }
+  #debug { width:360px; margin:-100px auto 140px; font:12px ui-monospace, monospace; color:#e4e4e7; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<div class="phone" id="app"></div>
+<details id="debug" open><summary>state (prototype)</summary><pre id="state"></pre></details>
+<div id="switcher">
+  <button onclick="cycle(-1)">←</button><span id="vlabel"></span><button onclick="cycle(1)">→</button>
+</div>
+<script>
+const VARIANTS = {
+  A: 'Čipy ve formuláři, auta v Nastavení',
+  B: 'Auto v hlavičce, bottom sheet',
+  C: 'Select + samostatná sekce Auta',
+};
+const PRICE = 4.03;
+const nf2 = new Intl.NumberFormat('cs-CZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const nf0 = new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 0 });
+const num = s => { const n = Number(String(s).trim().replace(',', '.')); return String(s).trim() === '' || Number.isNaN(n) ? NaN : n; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+
+const S = {
+  cars: [
+    { id: 'c1', name: 'Enyaq', cap: 77, loss: 12 },
+    { id: 'c2', name: 'Zoe', cap: 52, loss: 10 },
+    { id: 'c3', name: 'Nové auto', cap: 60, loss: 12 },
+  ],
+  sessions: [ // stub history: c1 used 14×, c2 used 3×, c3 unused
+    ...Array.from({ length: 14 }, (_, i) => ({ carId: 'c1', kwh: 45.2 })),
+    ...Array.from({ length: 3 }, (_, i) => ({ carId: 'c2', kwh: 20.1 })),
+  ],
+  lastCarId: 'c1',   // default pick = car of the last logged Session
+  selCarId: 'c1',    // car picked in the logging form (B: global current car)
+  p1: '20', p2: '80',
+  editing: null,     // { id | 'new', name, cap, loss, error }
+  confirmDel: null,  // car id in "Opravdu smazat?" state
+  sheet: false,      // B: bottom sheet open
+  tab: 'log',        // C: bottom tab
+  returnTo: null,    // C: where to go after adding a car from the select
+};
+let variant = new URLSearchParams(location.search).get('variant') || 'A';
+if (!VARIANTS[variant]) variant = 'A';
+
+const car = id => S.cars.find(c => c.id === id);
+const uses = id => S.sessions.filter(s => s.carId === id).length;
+const usedKwh = id => S.sessions.filter(s => s.carId === id).reduce((a, s) => a + s.kwh, 0);
+const outstanding = () => S.sessions.reduce((a, s) => a + s.kwh * PRICE, 0);
+
+function calc() {
+  const c = car(S.selCarId), p1 = num(S.p1), p2 = num(S.p2);
+  if (!c || !(p1 >= 0 && p1 < p2 && p2 <= 100)) return null;
+  const kwh = Math.round((p2 - p1) / 100 * c.cap * (1 + c.loss / 100) * 100) / 100;
+  return { kwh, cost: kwh * PRICE };
+}
+function previewText() {
+  const r = calc();
+  return r ? `${nf2.format(r.kwh)} kWh × ${nf2.format(PRICE)} Kč = ${nf0.format(r.cost)} Kč` : 'Neplatný vstup';
+}
+
+// ---------- actions ----------
+const A = {
+  pick(id) { S.selCarId = id; render(); },
+  pct(which, v) {
+    S[which] = v;
+    document.getElementById('preview').textContent = previewText();
+    document.getElementById('logbtn').disabled = !calc();
+  },
+  log() {
+    const r = calc(); if (!r) return;
+    S.sessions.push({ carId: S.selCarId, kwh: r.kwh });
+    S.lastCarId = S.selCarId;
+    render();
+  },
+  edit(id) {
+    const c = id === 'new' ? { name: '', cap: '', loss: '12' } : car(id);
+    S.editing = { id, name: c.name, cap: String(c.cap), loss: String(c.loss), error: '' };
+    S.confirmDel = null; render();
+  },
+  field(k, v) { S.editing[k] = v; },
+  cancel() { S.editing = null; S.confirmDel = null; if (S.returnTo) { S.tab = S.returnTo; S.returnTo = null; } render(); },
+  save() {
+    const e = S.editing, cap = num(e.cap), loss = num(e.loss);
+    if (!e.name.trim()) e.error = 'Vyplň název.';
+    else if (S.cars.some(c => c.id !== e.id && c.name.trim().toLowerCase() === e.name.trim().toLowerCase())) e.error = 'Auto s tímto názvem už existuje.';
+    else if (!(cap > 0 && cap <= 200)) e.error = 'Kapacita musí být 1–200 kWh.';
+    else if (!(loss >= 0 && loss <= 50)) e.error = 'Ztráty musí být 0–50 %.';
+    else e.error = '';
+    if (e.error) return render();
+    if (e.id === 'new') {
+      const id = 'c' + Date.now();
+      S.cars.push({ id, name: e.name.trim(), cap, loss });
+      S.selCarId = id; // a freshly added car is picked right away
+    } else Object.assign(car(e.id), { name: e.name.trim(), cap, loss });
+    A.cancel();
+  },
+  del(id) {
+    if (uses(id)) return;
+    if (S.confirmDel !== id) {
+      S.confirmDel = id; render();
+      setTimeout(() => { if (S.confirmDel === id) { S.confirmDel = null; render(); } }, 4000);
+      return;
+    }
+    S.cars = S.cars.filter(c => c.id !== id);
+    if (S.selCarId === id) S.selCarId = S.lastCarId;
+    S.editing = null; S.confirmDel = null; render();
+  },
+  sheet(open) { S.sheet = open; S.editing = null; render(); },
+  tab(t) { S.tab = t; S.editing = null; render(); },
+  selectC(v) {
+    if (v === '__new') { S.returnTo = 'log'; S.tab = 'cars'; A.edit('new'); return; }
+    A.pick(v);
+  },
+};
+
+// ---------- shared fragments (not layout) ----------
+const summary = () => `<div class="card"><h2>Zbývá zaplatit</h2><div class="big">${nf0.format(outstanding())} Kč</div><div class="muted">Cena ${nf2.format(PRICE)} Kč/kWh</div></div>`;
+const pctFields = () => `
+  <div class="row">
+    <div><label>Před (%)</label><input inputmode="decimal" value="${esc(S.p1)}" oninput="A.pct('p1',this.value)"></div>
+    <div><label>Po (%)</label><input inputmode="decimal" value="${esc(S.p2)}" oninput="A.pct('p2',this.value)"></div>
+  </div>
+  <div class="preview" id="preview">${previewText()}</div>
+  <button class="primary" id="logbtn" onclick="A.log()" ${calc() ? '' : 'disabled'}>Zapsat nabíjení</button>`;
+const carForm = () => {
+  const e = S.editing, used = e.id !== 'new' && uses(e.id);
+  const delBtn = e.id === 'new' ? '' : used
+    ? `<button class="danger" disabled>Smazat</button><div class="reason">Nelze smazat: auto je použité u ${used} nabíjení.</div>`
+    : `<button class="danger" onclick="A.del('${e.id}')">${S.confirmDel === e.id ? 'Opravdu smazat?' : 'Smazat'}</button>`;
+  return `
+    <label>Název</label><input value="${esc(e.name)}" oninput="A.field('name',this.value)" placeholder="např. Enyaq">
+    <div class="row">
+      <div><label>Kapacita (kWh)</label><input inputmode="decimal" value="${esc(e.cap)}" oninput="A.field('cap',this.value)"></div>
+      <div><label>Ztráty (%)</label><input inputmode="decimal" value="${esc(e.loss)}" oninput="A.field('loss',this.value)"></div>
+    </div>
+    <div class="muted" style="margin-top:6px">Změna se týká jen nových nabíjení, stará se nepřepočítají.</div>
+    ${e.error ? `<div class="err">${e.error}</div>` : ''}
+    <div class="row" style="margin-top:10px"><button onclick="A.cancel()">Zrušit</button><button onclick="A.save()" style="font-weight:600">Uložit</button></div>
+    <div style="margin-top:10px">${delBtn}</div>`;
+};
+const carLine = c => `${nf0.format(c.cap)} kWh · ztráty ${nf0.format(c.loss)} %`;
+
+// ---------- Variant A: chips in the form, cars managed in Settings ----------
+function VariantA() {
+  const picker = S.cars.length === 1
+    ? `<div class="muted">Auto: ${esc(S.cars[0].name)}</div>`
+    : `<label>Auto</label><div class="chips">${S.cars.map(c =>
+        `<button class="chip ${c.id === S.selCarId ? 'on' : ''}" onclick="A.pick('${c.id}')">${esc(c.name)}</button>`).join('')}</div>`;
+  const list = S.cars.map(c => S.editing && S.editing.id === c.id
+    ? `<div class="list-item" style="display:block">${carForm()}</div>`
+    : `<div class="list-item"><div class="grow"><b>${esc(c.name)}</b><div class="muted">${carLine(c)}</div></div><button onclick="A.edit('${c.id}')">Upravit</button></div>`).join('');
+  return `
+    ${summary()}
+    <div class="card"><h2>Zapsat nabíjení</h2>${picker}${pctFields()}</div>
+    <div class="card"><h2>Po měsících</h2><div class="muted">… (beze změny)</div></div>
+    <div class="card"><h2>Nastavení</h2>
+      <label>Cena za kWh</label><input value="4,03">
+      <h2 style="margin-top:16px">Auta</h2>
+      ${list}
+      ${S.editing && S.editing.id === 'new' ? `<div class="list-item" style="display:block">${carForm()}</div>` : `<button style="margin-top:8px;width:100%" onclick="A.edit('new')">+ Přidat auto</button>`}
+    </div>`;
+}
+
+// ---------- Variant B: current car lives in the header, managed in a bottom sheet ----------
+function VariantB() {
+  const c = car(S.selCarId);
+  let sheet = '';
+  if (S.sheet) {
+    const body = S.editing
+      ? `<div class="row" style="margin-bottom:6px"><b>${S.editing.id === 'new' ? 'Nové auto' : 'Upravit auto'}</b></div>${carForm()}`
+      : `<h2>Které auto nabíjíš?</h2>
+         ${S.cars.map(x => `
+           <div class="list-item">
+             <input type="radio" name="car" style="width:auto" ${x.id === S.selCarId ? 'checked' : ''} onclick="A.pick('${x.id}')">
+             <div class="grow" onclick="A.pick('${x.id}')"><b>${esc(x.name)}</b><div class="muted">${carLine(x)} · ${uses(x.id)}× nabíjeno</div></div>
+             <button onclick="A.edit('${x.id}')">✎</button>
+           </div>`).join('')}
+         <button style="width:100%;margin-top:8px" onclick="A.edit('new')">+ Přidat auto</button>
+         <button class="primary" onclick="A.sheet(false)">Hotovo</button>`;
+    sheet = `<div class="sheet-bg" onclick="if(event.target===this)A.sheet(false)"><div class="sheet">${body}</div></div>`;
+  }
+  return `
+    <div class="topbar"><span class="muted">Nabíjení</span><button class="carbtn" onclick="A.sheet(true)">🚗 ${esc(c ? c.name : '?')} ▾</button></div>
+    ${summary()}
+    <div class="card"><h2>Zapsat nabíjení</h2>
+      <div class="muted">${esc(c.name)} · ${carLine(c)}</div>
+      ${pctFields()}</div>
+    <div class="card"><h2>Po měsících</h2><div class="muted">… (beze změny)</div></div>
+    <div class="card"><h2>Nastavení</h2><label>Cena za kWh</label><input value="4,03"><div class="muted" style="margin-top:8px">Auta se spravují přes 🚗 nahoře.</div></div>
+    ${sheet}`;
+}
+
+// ---------- Variant C: <select> in the form, separate "Auta" tab with full-screen editor ----------
+function VariantC() {
+  let body;
+  if (S.tab === 'cars' && S.editing) {
+    body = `<div class="pagehead"><button onclick="A.cancel()">←</button>${S.editing.id === 'new' ? 'Nové auto' : esc(S.editing.name)}</div>
+      <div class="card">${carForm()}</div>
+      ${S.editing.id !== 'new' ? `<div class="card"><h2>Historie</h2><div class="stat">${uses(S.editing.id)} nabíjení · ${nf2.format(usedKwh(S.editing.id))} kWh celkem</div></div>` : ''}`;
+  } else if (S.tab === 'cars') {
+    body = `<div class="pagehead">Auta</div>
+      ${S.cars.map(c => `
+        <div class="card" onclick="A.edit('${c.id}')" style="cursor:pointer">
+          <div class="row"><b style="flex:none">${esc(c.name)}</b><span style="text-align:right" class="muted">›</span></div>
+          <div class="muted">${carLine(c)}</div>
+          <div class="stat">${uses(c.id)} nabíjení · ${nf2.format(usedKwh(c.id))} kWh${c.id === S.lastCarId ? ' · naposledy použité' : ''}</div>
+        </div>`).join('')}
+      <div style="padding:0 10px"><button style="width:100%" onclick="A.edit('new')">+ Přidat auto</button></div>`;
+  } else if (S.tab === 'log') {
+    body = `<div class="pagehead">Zapsat nabíjení</div>${summary()}
+      <div class="card">
+        <label>Auto</label>
+        <select onchange="A.selectC(this.value)">
+          ${S.cars.map(c => `<option value="${c.id}" ${c.id === S.selCarId ? 'selected' : ''}>${esc(c.name)} (${nf0.format(c.cap)} kWh)</option>`).join('')}
+          <option value="__new">＋ Přidat auto…</option>
+        </select>
+        ${pctFields()}</div>`;
+  } else {
+    body = `<div class="pagehead">${S.tab === 'months' ? 'Po měsících' : 'Nastavení'}</div><div class="card"><div class="muted">… (beze změny)</div></div>`;
+  }
+  const tabs = [['log', 'Zápis'], ['months', 'Měsíce'], ['cars', 'Auta'], ['settings', 'Nastavení']];
+  return `<div class="page">${body}</div>
+    <div class="tabs">${tabs.map(([k, l]) => `<button class="${S.tab === k ? 'on' : ''}" onclick="A.tab('${k}')">${l}</button>`).join('')}</div>`;
+}
+
+// ---------- switcher + render ----------
+function render() {
+  document.getElementById('app').innerHTML = { A: VariantA, B: VariantB, C: VariantC }[variant]();
+  document.getElementById('vlabel').textContent = `${variant} (${VARIANTS[variant]})`;
+  const view = { ...S, sessions: `${S.sessions.length} sessions: ` + S.cars.map(c => `${c.name}=${uses(c.id)}`).join(', ') };
+  document.getElementById('state').textContent = JSON.stringify(view, null, 2);
+}
+function cycle(d) {
+  const keys = Object.keys(VARIANTS);
+  variant = keys[(keys.indexOf(variant) + d + keys.length) % keys.length];
+  history.replaceState(null, '', '?variant=' + variant);
+  S.editing = null; S.confirmDel = null; S.sheet = false; S.tab = 'log';
+  render();
+}
+addEventListener('keydown', e => {
+  if (e.target.closest('input, textarea, select, [contenteditable]')) return;
+  if (e.key === 'ArrowLeft') cycle(-1);
+  if (e.key === 'ArrowRight') cycle(1);
+});
+render();
+</script>
+</body>
+</html>
