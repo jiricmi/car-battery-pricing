@@ -1,0 +1,349 @@
+<!doctype html>
+<!--
+  PROTOTYPE – throwaway, never merged to main.
+  Question (Session editing UI, issue #10): how is a Session edited on mobile, how are the
+  snapshotted price / capacity / losses overridden, how does a paid month show the difference?
+  Host: month detail screen (decided in Screen structure and navigation, #12). Tap a Session → editor.
+  Three structurally different editors, switch with ?variant=A|B|C, the bottom bar or ←/→.
+  State in memory only; the debug panel shows it after every action.
+-->
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE – Session editing UI</title>
+<style>
+  :root { --bg:#f4f4f5; --card:#fff; --fg:#18181b; --muted:#71717a; --line:#e4e4e7; --acc:#16a34a; --acc-fg:#fff; --warn:#b45309; --danger:#dc2626; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#09090b; --card:#18181b; --fg:#f4f4f5; --muted:#a1a1aa; --line:#27272a; --acc:#22c55e; --acc-fg:#052e16; --warn:#f59e0b; --danger:#f87171; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#52525b; font:15px/1.4 system-ui, sans-serif; color:var(--fg); }
+  .phone { width:360px; min-height:740px; margin:16px auto 120px; background:var(--bg); border-radius:18px; overflow:hidden; position:relative; box-shadow:0 10px 40px #0006; padding-bottom:70px; }
+  .card { background:var(--card); margin:10px; padding:12px; border-radius:12px; border:1px solid var(--line); }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin:0 0 8px; }
+  .muted { color:var(--muted); font-size:13px; }
+  .row { display:flex; gap:8px; align-items:center; }
+  .row > * { flex:1; }
+  label { display:block; font-size:13px; color:var(--muted); margin:6px 0 2px; }
+  input, select { width:100%; padding:9px; font:inherit; color:var(--fg); background:var(--bg); border:1px solid var(--line); border-radius:8px; }
+  button { font:inherit; padding:9px 12px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; }
+  button.primary { background:var(--acc); color:var(--acc-fg); border-color:var(--acc); font-weight:600; }
+  button.danger { color:var(--danger); border-color:var(--danger); }
+  .seg { display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .seg button { flex:1; border:0; border-radius:0; font-size:13px; padding:8px 4px; }
+  .seg button.on { background:var(--acc); color:var(--acc-fg); font-weight:600; }
+  .pagehead { display:flex; align-items:center; gap:10px; padding:12px; background:var(--card); border-bottom:1px solid var(--line); font-weight:700; }
+  .pagehead button { border:0; font-size:20px; padding:0 6px; }
+  .pagehead .grow { flex:1; }
+  .item { display:flex; gap:8px; padding:10px 0; border-bottom:1px solid var(--line); cursor:pointer; }
+  .item:last-child { border-bottom:0; }
+  .item .grow { flex:1; }
+  .right { text-align:right; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:600; }
+  .b-ok { background:#16a34a22; color:var(--acc); } .b-warn { background:#f59e0b22; color:var(--warn); } .b-over { background:#3b82f622; color:#3b82f6; }
+  .err { color:var(--danger); font-size:13px; margin-top:6px; }
+  .note { color:var(--warn); font-size:13px; margin-top:6px; }
+  .edited { color:var(--warn); font-size:12px; }
+  details summary { cursor:pointer; color:var(--muted); font-size:14px; margin-top:10px; }
+  .kv { display:flex; justify-content:space-between; align-items:center; padding:11px 0; border-bottom:1px solid var(--line); cursor:pointer; }
+  .kv:last-child { border-bottom:0; }
+  .kv .v { font-weight:600; text-align:right; }
+  .kv .v::after { content:' ›'; color:var(--muted); font-weight:400; }
+  .formula { font-size:13px; color:var(--muted); background:var(--bg); padding:8px; border-radius:8px; margin-top:6px; }
+  .sheet-bg { position:absolute; inset:0; background:#0008; display:flex; align-items:flex-end; }
+  .sheet { background:var(--card); width:100%; border-radius:16px 16px 0 0; padding:14px; }
+  .sticky { position:absolute; left:0; right:0; bottom:0; background:var(--card); border-top:2px solid var(--acc); padding:10px 12px; font-size:13px; }
+  .sticky b { font-size:14px; }
+  .arrow { color:var(--muted); }
+  .tabs { position:absolute; bottom:0; left:0; right:0; display:flex; background:var(--card); border-top:1px solid var(--line); }
+  .tabs button { flex:1; border:0; border-radius:0; padding:12px 0; font-size:13px; }
+  .tabs button.on { color:var(--acc); font-weight:700; }
+  .toast { position:absolute; left:10px; right:10px; bottom:60px; background:#18181b; color:#fff; padding:10px 12px; border-radius:10px; font-size:14px; }
+  /* prototype chrome */
+  #switcher { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); display:flex; gap:10px; align-items:center; background:#111; color:#fff; padding:8px 14px; border-radius:999px; box-shadow:0 4px 20px #0008; font:600 14px system-ui; z-index:99; }
+  #switcher button { background:#333; color:#fff; border:0; padding:4px 10px; }
+  #debug { width:360px; margin:-100px auto 140px; font:12px ui-monospace, monospace; color:#e4e4e7; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<div class="phone" id="app"></div>
+<details id="debug"><summary>state (prototype)</summary><pre id="state"></pre></details>
+<div id="switcher"><button onclick="cycle(-1)">←</button><span id="vlabel"></span><button onclick="cycle(1)">→</button></div>
+<script>
+const VARIANTS = {
+  A: 'Stejný formulář jako zápis',
+  B: 'Detail s výpočtem, úprava po polích',
+  C: 'Formulář + panel „před → po“',
+};
+const nf2 = new Intl.NumberFormat('cs-CZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const nf0 = new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 0 });
+const nfx = new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 2 });
+const num = s => { const t = String(s ?? '').trim(); const n = Number(t.replace(',', '.')); return t === '' || Number.isNaN(n) ? NaN : n; };
+const str = n => (n === undefined || n === null || Number.isNaN(n)) ? '' : nfx.format(n).replace(/\s/g, '');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+const dcz = iso => { const [y, m, d] = iso.split('-'); return `${+d}. ${+m}. ${y}`; };
+const MODES = { pct: 'Procenta baterie', kwh: 'Odečet', meter: 'Elektroměr od–do' };
+
+const S = {
+  cars: [ { id: 'c1', name: 'Enyaq', cap: 77, loss: 12 }, { id: 'c2', name: 'Zoe', cap: 52, loss: 10 } ],
+  settingsPrice: 4.50, // price in Settings has changed since October – an edit must NOT pick it up
+  sessions: [
+    { id: 's1', date: '2026-10-03', carId: 'c1', mode: 'pct', p1: 20, p2: 80, price: 4.03, cap: 77, loss: 12, note: '' },
+    { id: 's2', date: '2026-10-10', carId: 'c1', mode: 'kwh', kwhIn: 18.4, price: 4.03, note: 'u babičky' },
+    { id: 's3', date: '2026-10-18', carId: 'c2', mode: 'meter', start: 1250.5, end: 1268.9, price: 4.03, note: '' },
+    { id: 's4', date: '2026-10-25', carId: 'c1', mode: 'pct', p1: 30, p2: 90, price: 4.03, cap: 77, loss: 12, note: '' },
+  ],
+  payment: { month: '2026-10', date: '2026-11-20', amount: 565 },
+  screen: 'month',   // 'month' | 'edit'
+  draft: null,       // A/C: editing copy of a Session
+  editId: null,
+  field: null,       // B: field open in the sheet
+  fieldDraft: null,
+  confirmDel: false,
+  toast: '',
+};
+let variant = new URLSearchParams(location.search).get('variant') || 'A';
+if (!VARIANTS[variant]) variant = 'A';
+
+const car = id => S.cars.find(c => c.id === id);
+function kwhOf(s) {
+  if (s.mode === 'pct') { const p1 = num(s.p1), p2 = num(s.p2), cap = num(s.cap), loss = num(s.loss);
+    if (!(p1 >= 0 && p1 < p2 && p2 <= 100 && cap > 0 && loss >= 0)) return NaN;
+    return Math.round((p2 - p1) / 100 * cap * (1 + loss / 100) * 100) / 100; }
+  if (s.mode === 'kwh') { const k = num(s.kwhIn); return k > 0 ? Math.round(k * 100) / 100 : NaN; }
+  const a = num(s.start), b = num(s.end); return b > a ? Math.round((b - a) * 100) / 100 : NaN;
+}
+const costOf = s => kwhOf(s) * num(s.price);
+const valid = s => !Number.isNaN(kwhOf(s)) && num(s.price) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(s.date);
+const monthTotal = list => Math.round(list.reduce((a, s) => a + costOf(s), 0));
+const detailOf = s => s.mode === 'pct' ? `${str(num(s.p1))} → ${str(num(s.p2))} %` : s.mode === 'meter' ? `${str(num(s.start))} → ${str(num(s.end))}` : 'odečet';
+function status(total) {
+  if (!S.payment) return `<span class="badge b-warn">Nezaplaceno</span>`;
+  const d = total - S.payment.amount;
+  if (d > 0) return `<span class="badge b-warn">Doplatit ${nf0.format(d)} Kč</span>`;
+  if (d < 0) return `<span class="badge b-over">Přeplaceno ${nf0.format(-d)} Kč</span>`;
+  return `<span class="badge b-ok">Zaplaceno</span>`;
+}
+const isEdited = s => s.edited;
+
+// ---------- actions ----------
+const A = {
+  open(id) {
+    const s = S.sessions.find(x => x.id === id);
+    S.editId = id; S.draft = JSON.parse(JSON.stringify(s));
+    if (S.draft.mode !== 'pct') { const c = car(S.draft.carId); S.draft.cap ??= c.cap; S.draft.loss ??= c.loss; }
+    S.screen = 'edit'; S.confirmDel = false; render();
+  },
+  back() { S.screen = 'month'; S.draft = null; S.field = null; render(); },
+  set(k, v, rerender) {
+    S.draft[k] = v;
+    if (k === 'carId') { const c = car(v); S.draft.cap = c.cap; S.draft.loss = c.loss; S.draft.carChanged = true; }
+    if (rerender) render(); else refresh();
+  },
+  save() {
+    if (!valid(S.draft)) return;
+    const i = S.sessions.findIndex(x => x.id === S.editId);
+    const before = monthTotal(S.sessions);
+    const d = { ...S.draft, edited: true }; delete d.carChanged;
+    S.sessions[i] = d;
+    const after = monthTotal(S.sessions);
+    S.toast = before === after ? 'Uloženo' : `Uloženo · K úhradě ${nf0.format(before)} → ${nf0.format(after)} Kč`;
+    setTimeout(() => { S.toast = ''; render(); }, 3500);
+    A.back();
+  },
+  del() {
+    if (!S.confirmDel) { S.confirmDel = true; render(); setTimeout(() => { if (S.confirmDel) { S.confirmDel = false; render(); } }, 4000); return; }
+    S.sessions = S.sessions.filter(x => x.id !== S.editId);
+    S.toast = 'Nabíjení smazáno'; setTimeout(() => { S.toast = ''; render(); }, 3500);
+    S.confirmDel = false; A.back();
+  },
+  // B: per-field editing
+  openField(f) {
+    S.field = f;
+    S.fieldDraft = JSON.parse(JSON.stringify(S.sessions.find(x => x.id === S.editId)));
+    if (S.fieldDraft.mode !== 'pct') { const c = car(S.fieldDraft.carId); S.fieldDraft.cap ??= c.cap; S.fieldDraft.loss ??= c.loss; }
+    render();
+  },
+  fset(k, v, rerender) {
+    S.fieldDraft[k] = v;
+    if (k === 'carId') { const c = car(v); S.fieldDraft.cap = c.cap; S.fieldDraft.loss = c.loss; }
+    if (rerender) render(); else refresh();
+  },
+  fsave() {
+    if (!valid(S.fieldDraft)) return;
+    const i = S.sessions.findIndex(x => x.id === S.editId);
+    S.sessions[i] = { ...S.fieldDraft, edited: true };
+    S.field = null; render();
+  },
+  fcancel() { S.field = null; render(); },
+  bDel() {
+    S.draft = S.sessions.find(x => x.id === S.editId); A.del();
+  },
+};
+
+// ---------- host screen: month detail ----------
+function MonthDetail() {
+  const total = monthTotal(S.sessions);
+  const kwh = S.sessions.reduce((a, s) => a + kwhOf(s), 0);
+  const list = [...S.sessions].sort((a, b) => a.date.localeCompare(b.date)).map(s => `
+    <div class="item" onclick="A.open('${s.id}')">
+      <div class="grow"><b>${dcz(s.date)}</b> · ${esc(car(s.carId).name)} ${isEdited(s) ? '<span class="edited">· upraveno</span>' : ''}
+        <div class="muted">${detailOf(s)} · ${nf2.format(kwhOf(s))} kWh × ${nf2.format(s.price)} Kč${s.note ? ' · ' + esc(s.note) : ''}</div></div>
+      <div class="right"><b>${nf2.format(costOf(s))} Kč</b></div>
+    </div>`).join('');
+  return `
+    <div class="pagehead"><button>←</button><span class="grow">Říjen 2026</span>${status(total)}</div>
+    <div class="card">
+      <div class="row"><div><div class="muted">Celkem</div><b>${nf2.format(kwh)} kWh</b></div><div class="right"><div class="muted">K úhradě</div><b style="font-size:22px">${nf0.format(total)} Kč</b></div></div>
+      <div class="muted" style="margin-top:6px">Zaplaceno ${dcz(S.payment.date)}: ${nf0.format(S.payment.amount)} Kč</div>
+      <div class="row" style="margin-top:10px"><button>Vyúčtování</button><button>Zrušit platbu</button></div>
+    </div>
+    <div class="card"><h2>Nabíjení</h2>${list || '<div class="muted">Žádné nabíjení</div>'}</div>
+    <div class="muted" style="padding:0 14px">Cena v Nastavení je teď ${nf2.format(S.settingsPrice)} Kč/kWh – úprava ji nesmí převzít.</div>
+    <div class="tabs">${['Zápis', 'Měsíce', 'Auta', 'Nastavení'].map(t => `<button class="${t === 'Měsíce' ? 'on' : ''}">${t}</button>`).join('')}</div>
+    ${S.toast ? `<div class="toast">${S.toast}</div>` : ''}`;
+}
+
+// ---------- shared fragments ----------
+const inputsFor = (d, setter) => {
+  const f = (k, l) => `<div><label>${l}</label><input inputmode="decimal" value="${esc(typeof d[k] === 'number' ? str(d[k]) : d[k] ?? '')}" oninput="${setter}('${k}',this.value)"></div>`;
+  if (d.mode === 'pct') return `<div class="row">${f('p1', 'Před (%)')}${f('p2', 'Po (%)')}</div>`;
+  if (d.mode === 'kwh') return `<div class="row">${f('kwhIn', 'kWh z elektroměru')}</div>`;
+  return `<div class="row">${f('start', 'Stav od')}${f('end', 'Stav do')}</div>`;
+};
+const modeSeg = (d, setter) => `<div class="seg">${Object.entries(MODES).map(([k, l]) =>
+  `<button class="${d.mode === k ? 'on' : ''}" onclick="${setter}('mode','${k}',true)">${l}</button>`).join('')}</div>`;
+const carSelect = (d, setter) => `<select onchange="${setter}('carId',this.value,true)">${S.cars.map(c =>
+  `<option value="${c.id}" ${c.id === d.carId ? 'selected' : ''}>${esc(c.name)} (${c.cap} kWh)</option>`).join('')}</select>`;
+const preview = d => valid(d) ? `${nf2.format(kwhOf(d))} kWh × ${nf2.format(num(d.price))} Kč = ${nf2.format(costOf(d))} Kč` : 'Neplatný vstup';
+const delBtn = onclick => `<button class="danger" style="width:100%;margin-top:10px" onclick="${onclick}">${S.confirmDel ? 'Opravdu smazat?' : 'Smazat nabíjení'}</button>`;
+
+// ---------- Variant A: the logging form again, snapshots tucked away ----------
+function VariantA() {
+  const d = S.draft;
+  return `
+    <div class="pagehead"><button onclick="A.back()">←</button><span class="grow">Upravit nabíjení</span></div>
+    <div class="card">
+      <label>Auto</label>${carSelect(d, 'A.set')}
+      ${d.carChanged ? `<div class="note">Kapacita a ztráty převzaty z auta ${esc(car(d.carId).name)}.</div>` : ''}
+      <label>Datum</label><input type="date" value="${d.date}" oninput="A.set('date',this.value)">
+      <label>Způsob</label>${modeSeg(d, 'A.set')}
+      ${inputsFor(d, 'A.set')}
+      <label>Poznámka</label><input value="${esc(d.note)}" oninput="A.set('note',this.value)">
+      <details ${d.carChanged ? 'open' : ''}><summary>Hodnoty z doby zápisu</summary>
+        <div class="muted" style="margin-top:6px">Zachovávají se, i když se Nastavení nebo auto změnily.</div>
+        <div class="row">
+          <div><label>Cena (Kč/kWh)</label><input inputmode="decimal" value="${str(num(d.price))}" oninput="A.set('price',this.value)"></div>
+          ${d.mode === 'pct' ? `<div><label>Kapacita</label><input inputmode="decimal" value="${str(num(d.cap))}" oninput="A.set('cap',this.value)"></div>
+          <div><label>Ztráty %</label><input inputmode="decimal" value="${str(num(d.loss))}" oninput="A.set('loss',this.value)"></div>` : ''}
+        </div>
+      </details>
+      <div style="margin-top:10px;font-weight:600" id="pv">${preview(d)}</div>
+      <div class="row" style="margin-top:10px"><button onclick="A.back()">Zrušit</button><button class="primary" id="sv" onclick="A.save()" ${valid(d) ? '' : 'disabled'}>Uložit</button></div>
+      ${delBtn('A.del()')}
+    </div>`;
+}
+
+// ---------- Variant B: read-only detail with the calculation, edit one field at a time ----------
+function VariantB() {
+  const s = S.sessions.find(x => x.id === S.editId);
+  const c = car(s.carId);
+  const formula = s.mode === 'pct'
+    ? `(${str(s.p2)} − ${str(s.p1)}) % × ${str(s.cap)} kWh × (1 + ${str(s.loss)} %) = ${nf2.format(kwhOf(s))} kWh`
+    : s.mode === 'meter' ? `${str(s.end)} − ${str(s.start)} = ${nf2.format(kwhOf(s))} kWh` : `${nf2.format(kwhOf(s))} kWh (odečet)`;
+  const rows = [
+    ['date', 'Datum', dcz(s.date)], ['carId', 'Auto', esc(c.name)], ['inputs', MODES[s.mode], detailOf(s)],
+    ['note', 'Poznámka', esc(s.note) || '—'], ['price', 'Cena za kWh', nf2.format(s.price) + ' Kč'],
+    ...(s.mode === 'pct' ? [['cap', 'Kapacita', str(s.cap) + ' kWh'], ['loss', 'Ztráty', str(s.loss) + ' %']] : []),
+  ].map(([f, l, v]) => `<div class="kv" onclick="A.openField('${f}')"><span class="muted">${l}</span><span class="v">${v}</span></div>`).join('');
+  let sheet = '';
+  if (S.field) {
+    const d = S.fieldDraft, f = S.field;
+    const body = f === 'date' ? `<input type="date" value="${d.date}" oninput="A.fset('date',this.value)">`
+      : f === 'carId' ? carSelect(d, 'A.fset') + (d.carId !== s.carId ? `<div class="note">Kapacita a ztráty se převezmou z auta ${esc(car(d.carId).name)}.</div>` : '')
+      : f === 'inputs' ? modeSeg(d, 'A.fset') + inputsFor(d, 'A.fset')
+      : f === 'note' ? `<input value="${esc(d.note)}" oninput="A.fset('note',this.value)">`
+      : `<input inputmode="decimal" value="${str(num(d[f]))}" oninput="A.fset('${f}',this.value)"><div class="muted" style="margin-top:6px">Přepíše hodnotu uloženou při zápisu.</div>`;
+    sheet = `<div class="sheet-bg" onclick="if(event.target===this)A.fcancel()"><div class="sheet">
+      <b>${{ date: 'Datum', carId: 'Auto', inputs: 'Způsob a hodnoty', note: 'Poznámka', price: 'Cena za kWh', cap: 'Kapacita (kWh)', loss: 'Ztráty (%)' }[f]}</b>
+      <div style="margin-top:8px">${body}</div>
+      <div style="margin-top:10px;font-weight:600" id="pv">${preview(d)}</div>
+      <div class="row" style="margin-top:10px"><button onclick="A.fcancel()">Zrušit</button><button class="primary" id="sv" onclick="A.fsave()" ${valid(d) ? '' : 'disabled'}>Uložit</button></div>
+    </div></div>`;
+  }
+  return `
+    <div class="pagehead"><button onclick="A.back()">←</button><span class="grow">Nabíjení ${dcz(s.date)}</span></div>
+    <div class="card" style="text-align:center"><div style="font-size:28px;font-weight:700">${nf2.format(costOf(s))} Kč</div>
+      <div class="muted">${nf2.format(kwhOf(s))} kWh × ${nf2.format(s.price)} Kč</div><div class="formula">${formula}</div></div>
+    <div class="card">${rows}</div>
+    <div class="card"><div class="row"><span class="muted">Říjen 2026</span><span class="right">${status(monthTotal(S.sessions))}</span></div></div>
+    <div style="padding:0 10px">${delBtn('A.bDel()')}</div>
+    ${sheet}`;
+}
+
+// ---------- Variant C: form + sticky "before → after" impact panel ----------
+function VariantC() {
+  const d = S.draft, orig = S.sessions.find(x => x.id === S.editId);
+  return `
+    <div class="pagehead"><button onclick="A.back()">←</button><span class="grow">Upravit nabíjení</span><button onclick="A.save()" id="sv2" style="font-size:15px;color:var(--acc);font-weight:700" ${valid(d) ? '' : 'disabled'}>Uložit</button></div>
+    <div class="card">
+      <div class="row"><div><label>Datum</label><input type="date" value="${d.date}" oninput="A.set('date',this.value)"></div><div><label>Auto</label>${carSelect(d, 'A.set')}</div></div>
+      <label>Způsob</label>${modeSeg(d, 'A.set')}
+      ${inputsFor(d, 'A.set')}
+      <label>Poznámka</label><input value="${esc(d.note)}" oninput="A.set('note',this.value)">
+    </div>
+    <div class="card"><h2>Platilo při zápisu</h2>
+      <div class="row">
+        <div><label>Cena (Kč/kWh)</label><input inputmode="decimal" value="${str(num(d.price))}" oninput="A.set('price',this.value)"></div>
+        ${d.mode === 'pct' ? `<div><label>Kapacita</label><input inputmode="decimal" value="${str(num(d.cap))}" oninput="A.set('cap',this.value)"></div>
+        <div><label>Ztráty %</label><input inputmode="decimal" value="${str(num(d.loss))}" oninput="A.set('loss',this.value)"></div>` : ''}
+      </div>
+      ${d.carChanged ? `<div class="note">Kapacita a ztráty převzaty z auta ${esc(car(d.carId).name)}.</div>` : ''}
+    </div>
+    <div style="padding:0 10px">${delBtn('A.del()')}</div>
+    <div class="sticky" id="impact">${impact(orig, d)}</div>`;
+}
+function impact(orig, d) {
+  if (!valid(d)) return '<span class="err">Neplatný vstup – nelze uložit</span>';
+  const others = S.sessions.filter(x => x.id !== orig.id);
+  const before = monthTotal(S.sessions), after = monthTotal([...others, d]);
+  const diff = after - S.payment.amount;
+  const pay = diff > 0 ? `doplatit <b>${nf0.format(diff)} Kč</b>` : diff < 0 ? `přeplaceno <b>${nf0.format(-diff)} Kč</b>` : 'beze změny proti platbě';
+  return `<div>Nabíjení: ${nf2.format(costOf(orig))} <span class="arrow">→</span> <b>${nf2.format(costOf(d))} Kč</b> (${nf2.format(kwhOf(d))} kWh)</div>
+    <div>Říjen K úhradě: ${nf0.format(before)} <span class="arrow">→</span> <b>${nf0.format(after)} Kč</b> · zaplaceno ${nf0.format(S.payment.amount)} → ${pay}</div>`;
+}
+
+// ---------- render ----------
+function refresh() { // live update without losing input focus
+  const d = S.field ? S.fieldDraft : S.draft;
+  const pv = document.getElementById('pv'); if (pv) pv.textContent = preview(d);
+  const sv = document.getElementById('sv'); if (sv) sv.disabled = !valid(d);
+  const sv2 = document.getElementById('sv2'); if (sv2) sv2.disabled = !valid(d);
+  const im = document.getElementById('impact'); if (im) im.innerHTML = impact(S.sessions.find(x => x.id === S.editId), d);
+  dump();
+}
+function dump() {
+  document.getElementById('state').textContent = JSON.stringify({ screen: S.screen, editId: S.editId, field: S.field,
+    draft: S.field ? S.fieldDraft : S.draft, monthTotal: monthTotal(S.sessions), payment: S.payment, sessions: S.sessions }, null, 2);
+}
+function render() {
+  const app = document.getElementById('app');
+  app.innerHTML = S.screen === 'month' ? MonthDetail() : { A: VariantA, B: VariantB, C: VariantC }[variant]();
+  document.getElementById('vlabel').textContent = `${variant} (${VARIANTS[variant]})`;
+  dump();
+}
+function cycle(dir) {
+  const keys = Object.keys(VARIANTS);
+  variant = keys[(keys.indexOf(variant) + dir + keys.length) % keys.length];
+  history.replaceState(null, '', '?variant=' + variant);
+  const id = S.editId; S.field = null;
+  if (S.screen === 'edit' && id) A.open(id); else render();
+}
+addEventListener('keydown', e => {
+  if (e.target.closest('input, textarea, select, [contenteditable]')) return;
+  if (e.key === 'ArrowLeft') cycle(-1);
+  if (e.key === 'ArrowRight') cycle(1);
+});
+render();
+</script>
+</body>
+</html>
