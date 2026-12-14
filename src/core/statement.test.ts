@@ -71,6 +71,14 @@ describe("Statement CSV", () => {
     ]);
   });
 
+  it("writes large numbers without a thousands separator", () => {
+    const doc = log(docWithPrice("4"), "2026-11-01", { mode: "meter", start: "10000", end: "11234,5" });
+
+    expect(rows(statement(doc, "2026-11").csv)[1]).toBe(
+      "01.11.2026;Moje auto;Elektroměr od–do;10000 → 11234,5;1234,50;4,00;4938,00;",
+    );
+  });
+
   it("orders Sessions on the same day by when they were logged", () => {
     let doc = docWithPrice("4");
     doc = log(doc, "2026-11-10", { mode: "kwh", kwh: "2" }, "", testContext(new Date(2026, 11, 2)));
@@ -134,5 +142,19 @@ describe("Statement summary", () => {
     const doc = withPayments(november(), [{ month: "2026-11", date: "2026-12-01", amount: 330 }]);
 
     expect(rows(statement(doc, "2026-11").csv).at(-2)).toBe("Rozdíl;;;;;;-7;");
+  });
+});
+
+describe("Sharing the Statement", () => {
+  it("names the file after the month and sums up kWh and the Month total in the share text", () => {
+    let doc = docWithPrice("4,03");
+    doc = log(doc, "2026-11-30", { mode: "kwh", kwh: "100" });
+    doc = log(doc, "2026-11-05", { mode: "kwh", kwh: "23,45" });
+
+    const { fileName, shareText } = statement(doc, "2026-11");
+
+    expect(fileName).toBe("vyuctovani-2026-11.csv");
+    // 123,45 kWh × 4,03 = 497,5035 Kč → 498 Kč
+    expect(shareText).toBe("Nabíjení listopad 2026: 123,45 kWh, 498 Kč");
   });
 });

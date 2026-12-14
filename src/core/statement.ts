@@ -1,7 +1,8 @@
 // The Statement (UI "Vyúčtování") of one month as a CSV for Czech Excel and
 // Google Sheets (docs/spec.md §7).
 import type { Doc, Session } from "./doc.ts";
-import { formatSessionInputs } from "./month-format.ts";
+import { formatCzk, formatKwh } from "./format.ts";
+import { formatMonth, formatSessionInputs } from "./month-format.ts";
 import { monthSessionsInOrder } from "./month-detail.ts";
 import { monthDifference, monthPayment } from "./month-overview.ts";
 import { monthKwh, monthTotal } from "./months.ts";
@@ -13,6 +14,8 @@ export type Statement = {
   fileName: string;
   /** The whole file: UTF-8 BOM, `;` separated, CRLF line endings. */
   csv: string;
+  /** Text shared along with the file: `Nabíjení listopad 2026: 123,45 kWh, 498 Kč`. */
+  shareText: string;
 };
 
 const BOM = "﻿";
@@ -40,6 +43,7 @@ export function statement(doc: Doc, month: string): Statement {
   return {
     fileName: `vyuctovani-${month}.csv`,
     csv: BOM + lines.map((fields) => `${fields.map(quote).join(";")}\r\n`).join(""),
+    shareText: `Nabíjení ${formatMonth(month)}: ${formatKwh(monthKwh(doc, month))}, ${formatCzk(monthTotal(doc, month))}`,
   };
 }
 
