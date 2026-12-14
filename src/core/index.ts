@@ -15,10 +15,15 @@ export {
   sharedBackupFile,
 } from "./backup-files.ts";
 
+// Restore from a Backup
+export { backupSummary, isFirstRun, type BackupSummary } from "./backup-summary.ts";
+
 // Commands
 export type { Command, CommandResult } from "./command.ts";
 export { setPrice, type SetPriceInput } from "./commands/set-price.ts";
 export { logSession, type LogSessionInput } from "./commands/log-session.ts";
+export { restoreBackup, type RestoreBackupInput } from "./commands/restore-backup.ts";
+export { startEmpty } from "./commands/start-empty.ts";
 
 // Sessions
 export {
