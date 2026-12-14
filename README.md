@@ -11,7 +11,7 @@ The app is a TypeScript + Vite web app wrapped in a Capacitor APK. It is built o
 - `src/core/`: the domain core. Pure TypeScript, no DOM, no Capacitor; the only automatically tested module. Import it only through `src/core/index.ts`. Every change is a command in `src/core/commands/` (`(doc, rawInput, ctx) → { ok, doc } | { ok: false, error }`, never mutating); "now" and the ID generator come in through `ctx`.
 - `src/adapters/`: thin wrappers around Capacitor plugins (back button, Preferences storage, Backup files and the share sheet in `files.ts`, Backup status).
 - `src/screens/`: the tab screens and full-screen pages. They read `ctx.app.doc` and change it only through `ctx.app.apply(command, input)`.
-- `src/app/`: the shell (navigation stack, bottom tab bar), the app controller (load, apply command → persist → after-persist hooks → re-render), toasts and shared DOM helpers and styles. Destructive actions use `twoStepButton(label, onConfirm)` from `src/app/two-step-button.ts`, never `confirm()`.
+- `src/app/`: the shell (navigation stack, bottom tab bar), the app controller (load, apply command → persist → after-persist hooks → re-render), toasts and shared DOM helpers and styles. Destructive actions use `twoStepButton({ label, onConfirm })` from `src/app/two-step-button.ts`, never `confirm()`.
 - `android/`: the generated Capacitor Android project.
 
 ### Backup

@@ -22,6 +22,9 @@ export { backupSummary, isFirstRun, type BackupSummary } from "./backup-summary.
 export type { Command, CommandResult } from "./command.ts";
 export { setPrice, type SetPriceInput } from "./commands/set-price.ts";
 export { logSession, type LogSessionInput } from "./commands/log-session.ts";
+export { markPaid, type MarkPaidInput } from "./commands/mark-paid.ts";
+export { cancelPayment, type CancelPaymentInput } from "./commands/cancel-payment.ts";
+export { setPaymentDate, type SetPaymentDateInput } from "./commands/set-payment-date.ts";
 export { restoreBackup, type RestoreBackupInput } from "./commands/restore-backup.ts";
 export { startEmpty } from "./commands/start-empty.ts";
 export { addCar, type AddCarInput } from "./commands/add-car.ts";
@@ -55,6 +58,25 @@ export {
   sessionMonth,
   sessionsInMonth,
 } from "./months.ts";
+
+// Měsíce: month list, status, Outstanding
+export {
+  listedMonths,
+  listMonths,
+  monthDifference,
+  monthPayment,
+  monthStatus,
+  outstanding,
+  type MonthStatus,
+  type MonthSummary,
+} from "./month-overview.ts";
+export {
+  monthDetail,
+  monthSessionsInOrder,
+  type MonthDetail,
+  type MonthSessionRow,
+} from "./month-detail.ts";
+export { formatDay, formatMonth, formatSessionInputs, monthStatusLabel } from "./month-format.ts";
 
 // Numbers and money
 export { formatCost, formatCzk, formatDecimal, formatKwh, formatPricePerKwh } from "./format.ts";

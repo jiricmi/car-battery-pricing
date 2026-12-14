@@ -1,12 +1,11 @@
-/* Two-step destructive button, see two-step-button.ts. */
+/* Two-step destructive button: outlined in red, filled while waiting for the second tap. */
 
-.button--danger {
+.two-step {
   border-color: var(--danger);
-  background: none;
   color: var(--danger);
 }
 
-.button--danger.button--armed {
+.two-step[data-armed] {
   background: var(--danger);
   color: #ffffff;
   font-weight: 600;

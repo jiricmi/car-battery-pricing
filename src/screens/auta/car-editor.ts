@@ -139,14 +139,17 @@ function historyCard(ctx: ScreenContext, carId: string): HTMLElement {
 /** "Smazat" (two-step), or disabled with the reason it can't be deleted. */
 function deleteCard(ctx: ScreenContext, carId: string): HTMLElement {
   const check = deleteCar(ctx.app.doc, { id: carId }, ctx.app.context());
-  const button = twoStepButton("Smazat", async () => {
-    const result = await ctx.app.apply(deleteCar, { id: carId });
-    if (!result.ok) {
-      showToast(result.error, "error");
-      return;
-    }
-    showToast("Auto smazáno");
-    ctx.nav.back();
+  const button = twoStepButton({
+    label: "Smazat",
+    onConfirm: async () => {
+      const result = await ctx.app.apply(deleteCar, { id: carId });
+      if (!result.ok) {
+        showToast(result.error, "error");
+        return;
+      }
+      showToast("Auto smazáno");
+      ctx.nav.back();
+    },
   });
   button.disabled = !check.ok;
   return h(
