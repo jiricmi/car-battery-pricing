@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "android:sync": "npm run build && cap sync android",
-    "android:release": "npm run android:sync && cd android && ./gradlew assembleRelease"
+    "android:release": "npm run android:sync && cd android && ./gradlew assembleRelease",
+    "check:apk-permissions": "node scripts/check-apk-permissions.mjs"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.7.1",
