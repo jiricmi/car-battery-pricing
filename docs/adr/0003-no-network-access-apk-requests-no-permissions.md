@@ -18,7 +18,8 @@ The app promises that data never leaves the phone, but the APK used to request `
 
 ## Consequences
 
-- Second layer: the built web app carries a strict Content-Security-Policy (`default-src 'self'`, no external origins), which CI also checks. Even inside the WebView, no script or request can reach an external origin.
+- Second layer: the built web app carries a strict Content-Security-Policy (`default-src 'self'`, no external origins), which CI also checks (`scripts/check-csp.mjs`, ticket [#30](https://github.com/jiricmi/car-battery-pricing/issues/30)). Even inside the WebView, no script or request can reach an external origin. It's set in the production build only (`vite.config.ts`): the dev server needs inline styles.
+- The CSP allows no inline script or style, and Capacitor still works: it injects its bridge with `addDocumentStartJavaScript`, or on an old WebView as an inline `<script>` right after `<head>`, before the CSP meta tag takes effect. SystemBars sets `--safe-area-inset-*` from native code through `style.setProperty`, which `style-src` doesn't block.
 - A Capacitor update or a new plugin that adds a permission fails CI. Don't "fix" it by adding `INTERNET` back. Remove the permission in `AndroidManifest.xml`, or record here why the app needs it.
 - If a library ever calls `ContextCompat.registerReceiver` with `RECEIVER_NOT_EXPORTED`, it crashes below Android 13 without the removed permission. Check new plugins for this.
 - No feature may need the network. Sharing and restoring a Backup go through the share sheet and the system file picker, which run in other apps.
