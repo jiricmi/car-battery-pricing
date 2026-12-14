@@ -1,5 +1,118 @@
 # car-battery-pricing
 
-Offline Android app for logging electric car charging sessions and calculating what to pay for the electricity at the night (low) tariff price.
+Offline Android app **Nabíjení** for logging electric car charging sessions and calculating what to pay for the electricity at the night (low) tariff price.
 
-Planning happens in [GitHub Issues](https://github.com/jiricmi/car-battery-pricing/issues/1); decisions in [`docs/adr/`](docs/adr/).
+Planning happens in [GitHub Issues](https://github.com/jiricmi/car-battery-pricing/issues/1); the detailed spec is [`docs/spec.md`](docs/spec.md), terms are in [`GLOSSARY.md`](GLOSSARY.md), decisions in [`docs/adr/`](docs/adr/).
+
+The app is a TypeScript + Vite web app wrapped in a Capacitor APK. It is built on the laptop and installed over ADB; it is not hosted or published anywhere ([ADR 0001](docs/adr/0001-capacitor-apk-instead-of-pwa.md)).
+
+## Code layout
+
+- `src/core/`: the domain core. Pure TypeScript, no DOM, no Capacitor; the only automatically tested module. Import it only through `src/core/index.ts`.
+- `src/adapters/`: thin wrappers around Capacitor plugins (back button, later storage, files, share).
+- `src/screens/`: the tab screens and full-screen pages.
+- `src/app/`: the shell: navigation stack, bottom tab bar, shared DOM helpers.
+- `android/`: the generated Capacitor Android project.
+
+## Dev environment
+
+Everything comes from the Nix flake: Node 24, JDK 21, the Android SDK (platform 36, build-tools 35.0.0, `adb`) and the TypeScript language server.
+
+```sh
+nix develop          # enter the devShell
+npm install          # first time, or after package.json changes
+```
+
+The first `nix develop` downloads the Android SDK (a few hundred MB).
+
+Capacitor 8 compiles with Java 21, so the devShell provides JDK 21 rather than JDK 17.
+
+**Fallback without `androidenv`** (e.g. a newer SDK version nixpkgs doesn't have yet): download the Android [command-line tools](https://developer.android.com/studio#command-line-tools-only), unpack them to `~/Android/Sdk/cmdline-tools/latest/`, then:
+
+```sh
+export ANDROID_HOME=~/Android/Sdk
+~/Android/Sdk/cmdline-tools/latest/bin/sdkmanager "platforms;android-36" "build-tools;35.0.0" "platform-tools"
+export PATH="$ANDROID_HOME/platform-tools:$PATH"
+```
+
+## Run in a desktop browser
+
+```sh
+npm run dev
+```
+
+Open the printed URL. Use the browser's device toolbar with a 360 px wide viewport to check the phone layout. The Escape key stands in for the Android back button.
+
+## Tests and typecheck
+
+```sh
+npm test              # Vitest, domain core in plain Node
+npm run test:watch
+npm run typecheck     # tsc, plus a check that src/core imports neither the DOM nor Capacitor
+npm run build         # typecheck, then vite build into dist/
+```
+
+CI (GitHub Actions) runs the typecheck and the tests on every push. The APK is built only locally.
+
+## Release keystore
+
+The APK is always signed with our own release keystore, never the debug keystore. The keystore and its passwords live outside the repo. **Without this keystore no update can be installed over the existing app**; the app would have to be uninstalled, which wipes its data.
+
+Create it once (keep the passwords in your password manager):
+
+```sh
+mkdir -p ~/.config/nabijeni && chmod 700 ~/.config/nabijeni
+keytool -genkeypair -v -keystore ~/.config/nabijeni/nabijeni-release.jks \
+  -alias nabijeni -keyalg RSA -keysize 4096 -validity 36500
+```
+
+Then create `~/.config/nabijeni/keystore.properties` (absolute paths only, no `~`):
+
+```properties
+storeFile=/home/<you>/.config/nabijeni/nabijeni-release.jks
+storePassword=<keystore password>
+keyAlias=nabijeni
+keyPassword=<key password>
+```
+
+```sh
+chmod 600 ~/.config/nabijeni/keystore.properties
+```
+
+To keep the file elsewhere, point `NABIJENI_KEYSTORE_PROPERTIES` at it. A release build fails with a clear message if the file or one of its keys is missing.
+
+**Back up the keystore**: copy `nabijeni-release.jks` (and `keystore.properties`, or the passwords) to at least one place off the laptop, e.g. an encrypted USB stick and your password manager's file attachments. Check the backup restores: `keytool -list -keystore <copy> -alias nabijeni`.
+
+## Build the signed APK
+
+```sh
+npm run android:release
+```
+
+This builds the web app, syncs it into `android/` and runs `./gradlew assembleRelease`. The APK is `android/app/build/outputs/apk/release/app-release.apk`.
+
+For an update, raise `versionCode` (and `versionName`) in `android/app/build.gradle` before building.
+
+## Install on the phone
+
+Enable **Developer options** on the phone (tap *Build number* 7 times) and turn on **USB debugging**.
+
+**Over USB:**
+
+```sh
+adb devices                       # confirm the phone and accept the prompt on it
+adb install -r android/app/build/outputs/apk/release/app-release.apk
+```
+
+**Over Wi-Fi** (Android 11+, phone and laptop on the same network):
+
+1. On the phone: *Developer options → Wireless debugging* → on → *Pair device with pairing code*.
+2. On the laptop, with the IP, port and code shown in that dialog:
+
+   ```sh
+   adb pair <phone-ip>:<pairing-port>    # enter the pairing code
+   adb connect <phone-ip>:<port>          # the port shown on the Wireless debugging screen
+   adb install -r android/app/build/outputs/apk/release/app-release.apk
+   ```
+
+`adb install -r` replaces the app and keeps its data, as long as the APK is signed with the same release keystore.
