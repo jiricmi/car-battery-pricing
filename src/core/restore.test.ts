@@ -120,11 +120,11 @@ describe("starting empty after unreadable stored data", () => {
 });
 
 describe("first run (offering to restore on Zápis)", () => {
-  it("is a first run with the untouched default data", () => {
+  it("is a first run with the default data", () => {
     expect(isFirstRun(defaultDoc())).toBe(true);
   });
 
-  it("is a first run after restoring a Backup of untouched default data", () => {
+  it("is a first run after restoring a Backup without Sessions or Payments", () => {
     const restored = apply(restoreBackup(defaultDoc(), { text: serializeDocument(defaultDoc()) }, testContext()));
 
     expect(isFirstRun(restored)).toBe(true);
