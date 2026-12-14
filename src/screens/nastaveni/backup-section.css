@@ -1,0 +1,14 @@
+/* Nastavení → Záloha */
+
+.backup__warning {
+  padding: 8px 12px;
+  border-left: 4px solid var(--danger);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+.backup__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
