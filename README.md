@@ -58,7 +58,15 @@ npm run typecheck     # tsc, plus a check that src/core imports neither the DOM 
 npm run build         # typecheck, then vite build into dist/
 ```
 
-CI (GitHub Actions) runs the full web build (typecheck and bundling) and the tests on every push and pull request, with a read-only token and actions pinned to commit SHAs. It also checks the Gradle wrapper jar against the official checksums. Dependabot watches npm, GitHub Actions and Gradle. The APK is built only locally.
+CI (GitHub Actions) runs the full web build (typecheck and bundling) and the tests on every push and pull request, with a read-only token and actions pinned to commit SHAs. A second job checks the Gradle wrapper jar against the official checksums, builds an unsigned debug APK and fails if the APK requests any Android permission ([ADR 0003](docs/adr/0003-no-network-access-apk-requests-no-permissions.md)). Dependabot watches npm, GitHub Actions and Gradle. The signed release APK is built only locally, so the release keystore never leaves the laptop.
+
+To run the permissions check locally (in the devShell, which provides `aapt2`):
+
+```sh
+npm run android:sync
+(cd android && ./gradlew assembleDebug)
+npm run check:apk-permissions     # or pass another APK path, e.g. the release APK
+```
 
 ## Release keystore
 
