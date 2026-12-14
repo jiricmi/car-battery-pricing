@@ -58,7 +58,7 @@ npm run typecheck     # tsc, plus a check that src/core imports neither the DOM 
 npm run build         # typecheck, then vite build into dist/
 ```
 
-CI (GitHub Actions) runs the typecheck and the tests on every push. The APK is built only locally.
+CI (GitHub Actions) runs the full web build (typecheck and bundling) and the tests on every push and pull request, with a read-only token and actions pinned to commit SHAs. It also checks the Gradle wrapper jar against the official checksums. Dependabot watches npm, GitHub Actions and Gradle. The APK is built only locally.
 
 ## Release keystore
 

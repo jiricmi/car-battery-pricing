@@ -11,7 +11,7 @@ Terms in **bold** are defined in [`GLOSSARY.md`](../GLOSSARY.md). Decisions behi
 - **TypeScript** (`strict: true`) + **Vite** (`vanilla-ts`, no UI framework, no PWA plugin). `dist/` = Capacitor `webDir`. `npm run build` = `tsc --noEmit && vite build`. [ADR 0002](adr/0002-typescript-vite-instead-of-no-build.md)
 - **Dev environment**: `flake.nix` devShell with Node 24, JDK 21 (Capacitor 8 compiles with Java 21), Android SDK (nixpkgs `androidenv`; fallback: manual `cmdline-tools`), `adb`, TS language server. No ESLint; Prettier optional.
 - **Tests**: Vitest, pure domain logic only (no DOM, no Capacitor imports in tested modules). UI and Android build verified by hand ([§10](#10-verify-on-device)).
-- **CI**: GitHub Actions on push: typecheck + Vitest. The APK is built only locally (signing key stays off CI).
+- **CI**: GitHub Actions on push and pull request, read-only token, actions pinned to commit SHAs: Gradle wrapper validation, `npm run build` (typecheck + bundling), Vitest. Dependabot watches npm, GitHub Actions and Gradle. The APK is built only locally (signing key stays off CI).
 - Capacitor plugins: `@capacitor/preferences`, `@capacitor/filesystem`, `@capacitor/share`, `@capacitor/app` (back button).
 - `AndroidManifest.xml`: `android:allowBackup="false"`.
 
