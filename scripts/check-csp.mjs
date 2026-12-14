@@ -2,11 +2,18 @@
 // argument) lacks a strict Content-Security-Policy: the meta tag must come
 // before any script or stylesheet, set `default-src 'self'`, and allow no
 // source beyond 'self', 'none', data: and blob: (so no external origin).
-// Run after `vite build`. See spec #28, ticket A.
-import { readFileSync } from "node:fs";
+// Run after `npm run build`. See ticket #30.
+import { existsSync, readFileSync } from "node:fs";
 
 const FILE = process.argv[2] ?? "dist/index.html";
 const ALLOWED_SOURCES = new Set(["'self'", "'none'", "data:", "blob:"]);
+
+function fail(message) {
+  console.error(message);
+  process.exit(1);
+}
+
+if (!existsSync(FILE)) fail(`${FILE} not found. Run \`npm run build\` first.`);
 
 const html = readFileSync(FILE, "utf8");
 const metaPattern = /<meta\b[^>]*http-equiv\s*=\s*["']Content-Security-Policy["'][^>]*>/gi;
@@ -57,6 +64,5 @@ function decodeEntities(text) {
 }
 
 if (problems.length > 0) {
-  console.error(`${FILE} has no strict Content-Security-Policy:\n` + problems.join("\n"));
-  process.exit(1);
+  fail(`${FILE} has no strict Content-Security-Policy:\n` + problems.join("\n"));
 }
