@@ -1,5 +1,6 @@
 // The Car editor's fields as typed, checked into a Car's name/cap/loss
 // (docs/spec.md §5.4 validation).
+import { rejected } from "./command.ts";
 import type { Car, Doc } from "./doc.ts";
 import { parseDecimal } from "./parse.ts";
 
@@ -26,6 +27,18 @@ export function checkCarFields(doc: Doc, input: CarFieldsInput, ownId?: string):
     return rejected("Auto s tímto názvem už existuje.");
   }
 
+  const capLoss = checkCapLoss(input);
+  if (!capLoss.ok) return capLoss;
+  return { ok: true, car: { name, cap: capLoss.cap, loss: capLoss.loss } };
+}
+
+export type CheckedCapLoss = { ok: true; cap: number; loss: number } | { ok: false; error: string };
+
+/**
+ * Capacity (1–200 kWh) and losses (0–50 %) as typed: a Car's, or the
+ * snapshot of a pct Session in the Session editor.
+ */
+export function checkCapLoss(input: { cap: string; loss: string }): CheckedCapLoss {
   if (input.cap.trim() === "") return rejected("Zadejte kapacitu baterie.");
   const cap = parseDecimal(input.cap);
   if (cap === null) return rejected("Kapacita musí být číslo, např. 52,5.");
@@ -36,14 +49,10 @@ export function checkCarFields(doc: Doc, input: CarFieldsInput, ownId?: string):
   if (loss === null) return rejected("Ztráty musí být číslo, např. 12.");
   if (loss < 0 || loss > 50) return rejected("Ztráty musí být od 0 do 50 %.");
 
-  return { ok: true, car: { name, cap, loss } };
+  return { ok: true, cap, loss };
 }
 
 /** Car names are unique ignoring case ("Zoe" = "ZOE"). */
 function nameKey(name: string): string {
   return name.trim().toLocaleLowerCase("cs-CZ");
-}
-
-function rejected(error: string): CheckedCarFields {
-  return { ok: false, error };
 }

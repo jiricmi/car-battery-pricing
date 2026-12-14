@@ -14,6 +14,7 @@ export type CommandResult = { ok: true; doc: Doc } | { ok: false; error: string 
  */
 export type Command<Input> = (doc: Doc, input: Input, ctx: CommandContext) => CommandResult;
 
-export function rejected(error: string): CommandResult {
+/** A failed command or field check with its Czech error. */
+export function rejected(error: string): { ok: false; error: string } {
   return { ok: false, error };
 }

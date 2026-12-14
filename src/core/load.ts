@@ -1,7 +1,7 @@
 import type { CommandContext } from "./context.ts";
 import { CURRENT_SCHEMA_VERSION, DOC_FORMAT, type Doc } from "./doc.ts";
 import { migrateToCurrent } from "./migrations.ts";
-import { validateDocument } from "./validate.ts";
+import { isRecord, validateDocument } from "./validate.ts";
 
 export type LoadRejection = "invalid-json" | "wrong-format" | "newer-version" | "invalid-data";
 
@@ -68,8 +68,4 @@ const MESSAGES: Record<LoadRejection, string> = {
 
 function reject(reason: LoadRejection): LoadResult {
   return { ok: false, reason, message: MESSAGES[reason] };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

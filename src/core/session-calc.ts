@@ -2,6 +2,7 @@
 // Shared by logging on Zápis and the Session editor: both pass the mode's
 // raw field strings plus the rates that apply (Price per kWh, and the
 // capacity and losses for pct mode).
+import { rejected } from "./command.ts";
 import type { Session } from "./doc.ts";
 import { round2 } from "./money.ts";
 import { parseDecimal } from "./parse.ts";
@@ -60,37 +61,33 @@ type Energy = { ok: true; kwh: number; fields: SessionModeFields } | { ok: false
 function calculateEnergy(inputs: SessionInputs, rates: SessionRates): Energy {
   switch (inputs.mode) {
     case "pct": {
-      if (isBlank(inputs.p1) || isBlank(inputs.p2)) return invalid("Zadejte procenta baterie před i po nabití.");
+      if (isBlank(inputs.p1) || isBlank(inputs.p2)) return rejected("Zadejte procenta baterie před i po nabití.");
       const p1 = parseDecimal(inputs.p1);
       const p2 = parseDecimal(inputs.p2);
-      if (p1 === null || p2 === null) return invalid("Procenta musí být číslo, např. 20.");
-      if (p1 < 0 || p2 > 100) return invalid("Procenta musí být od 0 do 100.");
-      if (p2 <= p1) return invalid("Konečná procenta musí být větší než počáteční.");
+      if (p1 === null || p2 === null) return rejected("Procenta musí být číslo, např. 20.");
+      if (p1 < 0 || p2 > 100) return rejected("Procenta musí být od 0 do 100.");
+      if (p2 <= p1) return rejected("Konečná procenta musí být větší než počáteční.");
       const kwh = round2(((p2 - p1) / 100) * rates.cap * (1 + rates.loss / 100));
       return { ok: true, kwh, fields: { mode: "pct", p1, p2, cap: rates.cap, loss: rates.loss } };
     }
     case "kwh": {
-      if (isBlank(inputs.kwh)) return invalid("Zadejte množství v kWh.");
+      if (isBlank(inputs.kwh)) return rejected("Zadejte množství v kWh.");
       const entered = parseDecimal(inputs.kwh);
-      if (entered === null) return invalid("Množství musí být číslo, např. 12,5.");
+      if (entered === null) return rejected("Množství musí být číslo, např. 12,5.");
       const kwh = round2(entered);
-      if (kwh <= 0) return invalid("Množství musí být větší než 0 kWh.");
+      if (kwh <= 0) return rejected("Množství musí být větší než 0 kWh.");
       return { ok: true, kwh, fields: { mode: "kwh" } };
     }
     case "meter": {
-      if (isBlank(inputs.start) || isBlank(inputs.end)) return invalid("Zadejte stav elektroměru od i do.");
+      if (isBlank(inputs.start) || isBlank(inputs.end)) return rejected("Zadejte stav elektroměru od i do.");
       const start = parseDecimal(inputs.start);
       const end = parseDecimal(inputs.end);
-      if (start === null || end === null) return invalid("Stav elektroměru musí být číslo, např. 1250,5.");
-      if (start < 0) return invalid("Stav elektroměru nemůže být záporný.");
-      if (end <= start) return invalid("Stav „do“ musí být větší než stav „od“.");
+      if (start === null || end === null) return rejected("Stav elektroměru musí být číslo, např. 1250,5.");
+      if (start < 0) return rejected("Stav elektroměru nemůže být záporný.");
+      if (end <= start) return rejected("Stav „do“ musí být větší než stav „od“.");
       return { ok: true, kwh: round2(end - start), fields: { mode: "meter", start, end } };
     }
   }
-}
-
-function invalid(error: string): Energy {
-  return { ok: false, error };
 }
 
 function isBlank(raw: string): boolean {
