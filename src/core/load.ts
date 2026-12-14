@@ -28,8 +28,18 @@ export function defaultDocument(ctx: CommandContext): Doc {
 }
 
 /**
- * Loads the document from raw stored text or a Backup file, or `null` when
- * storage is empty. Unreadable data is never replaced by a default document.
+ * True on a first run (docs/spec.md §5.1): nothing logged or paid yet, so
+ * Zápis offers restoring from a Backup. Setting the price or editing Cars
+ * doesn't end it.
+ */
+export function isFirstRun(doc: Doc): boolean {
+  return doc.sessions.length === 0 && doc.payments.length === 0;
+}
+
+/**
+ * Loads the document from raw stored text or a Backup file. Empty storage
+ * (`raw` is `null`) gives the default document with `empty: true`.
+ * Unreadable data is never replaced by a default document.
  */
 export function loadDocument(raw: string | null, ctx: CommandContext): LoadResult {
   if (raw === null) return { ok: true, doc: defaultDocument(ctx), empty: true };

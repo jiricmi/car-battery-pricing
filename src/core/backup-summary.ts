@@ -1,7 +1,5 @@
-// Restoring from a Backup (docs/spec.md §5.1, §6): the import preview and
-// when Zápis offers it.
+// Restoring from a Backup (docs/spec.md §6): the import preview.
 import type { Doc } from "./doc.ts";
-import { DEFAULT_CAR } from "./load.ts";
 
 /** What the import preview shows before the user confirms. */
 export type BackupSummary = {
@@ -24,22 +22,4 @@ export function backupSummary(doc: Doc): BackupSummary {
     from: dates[0] ?? null,
     to: dates[dates.length - 1] ?? null,
   };
-}
-
-/**
- * True while the document is still the untouched default of a first run:
- * no Sessions or Payments, no price, only the default Car as created.
- */
-export function isFirstRun(doc: Doc): boolean {
-  const [car, ...otherCars] = doc.cars;
-  return (
-    doc.sessions.length === 0 &&
-    doc.payments.length === 0 &&
-    doc.settings.price === null &&
-    otherCars.length === 0 &&
-    car !== undefined &&
-    car.name === DEFAULT_CAR.name &&
-    car.cap === DEFAULT_CAR.cap &&
-    car.loss === DEFAULT_CAR.loss
-  );
 }

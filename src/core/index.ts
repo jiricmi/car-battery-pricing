@@ -4,7 +4,7 @@
 // Document lifecycle
 export type { CommandContext } from "./context.ts";
 export type { Car, Doc, Payment, Session, SessionMode, Settings } from "./doc.ts";
-export { loadDocument, type LoadRejection, type LoadResult } from "./load.ts";
+export { isFirstRun, loadDocument, type LoadRejection, type LoadResult } from "./load.ts";
 export { markSaved, serializeDocument } from "./serialize.ts";
 
 // Backup files
@@ -16,7 +16,7 @@ export {
 } from "./backup-files.ts";
 
 // Restore from a Backup
-export { backupSummary, isFirstRun, type BackupSummary } from "./backup-summary.ts";
+export { backupSummary, type BackupSummary } from "./backup-summary.ts";
 
 // Commands
 export type { Command, CommandResult } from "./command.ts";

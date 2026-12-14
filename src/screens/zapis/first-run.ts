@@ -4,8 +4,8 @@ import type { ScreenContext } from "../../app/screen.ts";
 import { BACKUP_FOLDER, isFirstRun } from "../../core/index.ts";
 
 /**
- * First run (untouched default data): offers restoring from a Backup,
- * e.g. after a reinstall. Gone once anything is entered or restored. Not
+ * First run (no Sessions, no Payments): offers restoring from a Backup,
+ * e.g. after a reinstall. Gone once a Session is logged or data restored. Not
  * shown while stored data is unreadable; the error banner offers it then.
  */
 export function firstRunCard(ctx: ScreenContext): HTMLElement | null {
