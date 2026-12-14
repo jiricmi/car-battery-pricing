@@ -70,7 +70,7 @@ export function startShell({ root, tabs, onExit, app }: ShellOptions): Navigator
   function render(): void {
     const page = currentRoute(state);
     const screen = page ?? tabs.find((candidate) => candidate.tab === state.tab);
-    banner.replaceChildren(storageBanner(app.status) ?? "");
+    banner.replaceChildren(storageBanner(app) ?? "");
     content.replaceChildren(screen ? screen.render(ctx) : "");
 
     tabBar.hidden = !isTabBarVisible(state);

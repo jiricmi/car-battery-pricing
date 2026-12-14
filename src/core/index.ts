@@ -15,6 +15,9 @@ export {
   sharedBackupFile,
 } from "./backup-files.ts";
 
+// Restore from a Backup
+export { backupSummary, isFirstRun, type BackupSummary } from "./backup-summary.ts";
+
 // Commands
 export type { Command, CommandResult } from "./command.ts";
 export { setPrice, type SetPriceInput } from "./commands/set-price.ts";
@@ -22,6 +25,8 @@ export { logSession, type LogSessionInput } from "./commands/log-session.ts";
 export { markPaid, type MarkPaidInput } from "./commands/mark-paid.ts";
 export { cancelPayment, type CancelPaymentInput } from "./commands/cancel-payment.ts";
 export { setPaymentDate, type SetPaymentDateInput } from "./commands/set-payment-date.ts";
+export { restoreBackup, type RestoreBackupInput } from "./commands/restore-backup.ts";
+export { startEmpty } from "./commands/start-empty.ts";
 
 // Sessions
 export {

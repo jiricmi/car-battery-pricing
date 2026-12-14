@@ -18,6 +18,8 @@ The app is a TypeScript + Vite web app wrapped in a Capacitor APK. It is built o
 
 After every change the after-persist hook in `src/app/auto-backup.ts` writes the whole document to `Documents/Nabijeni/zaloha.json` and `Documents/Nabijeni/zaloha-YYYY-MM.json` (current month, never pruned). File names come from the core (`automaticBackupFiles`, `preImportBackupFile`, `sharedBackupFile`); write any of them with `writeBackupFile(name, text)` from `src/adapters/files.ts`. A failed write only warns (toast + Nastavení); the last Backup time is kept in the Preferences keys `backup.lastSuccessAt` / `backup.failedAt`, not in the document. In `npm run dev` the files land in the browser's IndexedDB and "Sdílet zálohu" downloads the file instead of opening a share sheet.
 
+"Obnovit ze zálohy" (`src/app/restore.ts`; in Nastavení, on Zápis at first run, and in the unreadable-storage banner) picks a file, previews it (`backupSummary`) and on confirm runs `app.replace(restoreBackup, { text }, keepCopy)`: the current data (or the unreadable stored text) goes to `zaloha-pred-importem-….json` first, and if that copy fails nothing is replaced. The document is always replaced, never merged. `app.replace` is the only change allowed while stored data is unreadable; the banner's "Začít s prázdnými daty" uses it with `startEmpty`.
+
 ## Dev environment
 
 Everything comes from the Nix flake: Node 24, JDK 21, the Android SDK (platform 36, build-tools 35.0.0, `adb`) and the TypeScript language server.

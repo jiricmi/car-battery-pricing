@@ -1,0 +1,80 @@
+/* Restore from a Backup / start empty (Nastavení, Zápis first run, error banner) */
+
+.restore__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.restore__slot:empty {
+  display: none;
+}
+
+.restore__slot {
+  margin-top: 12px;
+}
+
+/* Surface colours so it also reads well inside the red error banner. */
+.restore__panel {
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.restore__panel p {
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.restore__meta {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.restore__summary {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 0 0 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.restore__summary dt {
+  color: var(--muted);
+}
+
+.restore__summary dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.restore__warning {
+  font-size: 0.875rem;
+}
+
+.restore__error {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 4px solid var(--danger);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--danger);
+}
+
+.restore__danger {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* Inside the red error banner */
+.banner__actions {
+  margin-top: 12px;
+}
+
+.banner .button:not(.restore__danger, .button--primary) {
+  color: var(--text);
+}
