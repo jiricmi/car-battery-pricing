@@ -33,12 +33,14 @@ export async function writeBackupFile(name: string, text: string): Promise<FileW
 export type SharedFile = {
   /** File name the receiving app sees, e.g. `zaloha-2026-11-30.json`. */
   name: string;
-  /** Text content, written as UTF-8. */
+  /** Text content, written as UTF-8 (a leading U+FEFF lands as the BOM EF BB BF). */
   text: string;
   /** MIME type for the browser download fallback, e.g. `application/json`. */
   mime: string;
   /** Subject / share sheet title (Czech). */
   title: string;
+  /** Message shared along with the file, e.g. in a chat app (optional). */
+  message?: string;
 };
 
 /**
@@ -47,7 +49,7 @@ export type SharedFile = {
  * app is not an error. In a desktop browser the file is downloaded instead.
  * Throws when writing or sharing fails.
  */
-export async function shareFile({ name, text, mime, title }: SharedFile): Promise<void> {
+export async function shareFile({ name, text, mime, title, message }: SharedFile): Promise<void> {
   if (!Capacitor.isNativePlatform()) {
     download(name, text, mime);
     return;
@@ -60,7 +62,7 @@ export async function shareFile({ name, text, mime, title }: SharedFile): Promis
     encoding: Encoding.UTF8,
   });
   try {
-    await Share.share({ title, files: [uri], dialogTitle: title });
+    await Share.share({ title, text: message, files: [uri], dialogTitle: title });
   } catch (error) {
     if (!isShareCanceled(error)) throw error;
   }
