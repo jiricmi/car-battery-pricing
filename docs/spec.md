@@ -9,7 +9,7 @@ Terms in **bold** are defined in [`GLOSSARY.md`](../GLOSSARY.md). Decisions behi
 - **Capacitor APK** (Capacitor 8), installed and updated from the laptop via ADB (`adb install -r`, USB or Wi-Fi). No hosting of any kind. [ADR 0001](adr/0001-capacitor-apk-instead-of-pwa.md)
 - Signed with our own **release keystore**, kept outside the repo and backed up. Never the debug keystore.
 - **TypeScript** (`strict: true`) + **Vite** (`vanilla-ts`, no UI framework, no PWA plugin). `dist/` = Capacitor `webDir`. `npm run build` = `tsc --noEmit && vite build`. [ADR 0002](adr/0002-typescript-vite-instead-of-no-build.md)
-- **Dev environment**: `flake.nix` devShell with Node 24, JDK 17, Android SDK (nixpkgs `androidenv`; fallback: manual `cmdline-tools`), `adb`, TS language server. No ESLint; Prettier optional.
+- **Dev environment**: `flake.nix` devShell with Node 24, JDK 21 (Capacitor 8 compiles with Java 21), Android SDK (nixpkgs `androidenv`; fallback: manual `cmdline-tools`), `adb`, TS language server. No ESLint; Prettier optional.
 - **Tests**: Vitest, pure domain logic only (no DOM, no Capacitor imports in tested modules). UI and Android build verified by hand ([§10](#10-verify-on-device)).
 - **CI**: GitHub Actions on push: typecheck + Vitest. The APK is built only locally (signing key stays off CI).
 - Capacitor plugins: `@capacitor/preferences`, `@capacitor/filesystem`, `@capacitor/share`, `@capacitor/app` (back button).
