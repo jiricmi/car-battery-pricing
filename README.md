@@ -66,7 +66,7 @@ keytool -genkeypair -v -keystore ~/.config/nabijeni/nabijeni-release.jks \
   -alias nabijeni -keyalg RSA -keysize 4096 -validity 36500
 ```
 
-Then create `~/.config/nabijeni/keystore.properties` (absolute paths only, no `~`):
+The keystore is PKCS12, so the key password is the same as the keystore password. Then create `~/.config/nabijeni/keystore.properties` (absolute paths only, no `~`):
 
 ```properties
 storeFile=/home/<you>/.config/nabijeni/nabijeni-release.jks
