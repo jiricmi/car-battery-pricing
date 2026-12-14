@@ -10,6 +10,29 @@ export { markSaved, serializeDocument } from "./serialize.ts";
 // Commands
 export type { Command, CommandResult } from "./command.ts";
 export { setPrice, type SetPriceInput } from "./commands/set-price.ts";
+export { logSession, type LogSessionInput } from "./commands/log-session.ts";
+
+// Sessions
+export {
+  calculateSession,
+  PRICE_NOT_SET,
+  sessionCost,
+  type SessionCalculation,
+  type SessionInputs,
+  type SessionModeFields,
+  type SessionRates,
+} from "./session-calc.ts";
+
+// Months
+export {
+  currentMonth,
+  localDate,
+  monthKwh,
+  monthOf,
+  monthTotal,
+  sessionMonth,
+  sessionsInMonth,
+} from "./months.ts";
 
 // Numbers and money
 export { formatDecimal, formatPricePerKwh } from "./format.ts";
