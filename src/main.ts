@@ -1,18 +1,28 @@
 import "./style.css";
+import "./app/forms.css";
 import { exitApp, onBackButton } from "./adapters/back-button.ts";
+import { preferencesStorage } from "./adapters/storage.ts";
+import { createController } from "./app/controller.ts";
 import { startShell } from "./app/shell.ts";
 import { autaScreen } from "./screens/auta.ts";
 import { mesiceScreen } from "./screens/mesice.ts";
 import { nastaveniScreen } from "./screens/nastaveni.ts";
 import { zapisScreen } from "./screens/zapis.ts";
 
-const root = document.querySelector<HTMLElement>("#app");
-if (!root) throw new Error("Missing #app element");
+async function main(): Promise<void> {
+  const root = document.querySelector<HTMLElement>("#app");
+  if (!root) throw new Error("Missing #app element");
 
-const nav = startShell({
-  root,
-  tabs: [zapisScreen, mesiceScreen, autaScreen, nastaveniScreen],
-  onExit: exitApp,
-});
+  const app = await createController({ storage: preferencesStorage });
 
-onBackButton(() => nav.back());
+  const nav = startShell({
+    root,
+    tabs: [zapisScreen, mesiceScreen, autaScreen, nastaveniScreen],
+    onExit: exitApp,
+    app,
+  });
+
+  onBackButton(() => nav.back());
+}
+
+void main();

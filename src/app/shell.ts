@@ -1,3 +1,4 @@
+import type { AppController } from "./controller.ts";
 import { h } from "./dom.ts";
 import {
   back,
@@ -10,6 +11,7 @@ import {
   type Tab,
 } from "./navigation.ts";
 import type { Navigator, Page, ScreenContext, TabScreen } from "./screen.ts";
+import { storageBanner } from "./storage-banner.ts";
 
 export type ShellOptions = {
   root: HTMLElement;
@@ -17,6 +19,8 @@ export type ShellOptions = {
   tabs: readonly TabScreen[];
   /** Called when back is pressed on Zápis. */
   onExit(): void;
+  /** Screens read the document from it; every change re-renders. */
+  app: AppController;
 };
 
 /**
@@ -24,12 +28,13 @@ export type ShellOptions = {
  * hides while a full-screen page is pushed. Returns the navigator so the
  * Android back button can be wired to `nav.back()`.
  */
-export function startShell({ root, tabs, onExit }: ShellOptions): Navigator {
+export function startShell({ root, tabs, onExit, app }: ShellOptions): Navigator {
   let state: Navigation<Page> = initialNavigation();
 
+  const banner = h("div", { class: "banner-slot" });
   const content = h("main", { class: "content" });
   const tabBar = h("nav", { class: "tab-bar", "aria-label": "Hlavní navigace" });
-  root.replaceChildren(content, tabBar);
+  root.replaceChildren(banner, content, tabBar);
 
   const tabButtons = new Map<Tab, HTMLButtonElement>();
   for (const screen of tabs) {
@@ -53,7 +58,8 @@ export function startShell({ root, tabs, onExit }: ShellOptions): Navigator {
     },
     refresh: render,
   };
-  const ctx: ScreenContext = { nav };
+  const ctx: ScreenContext = { nav, app };
+  app.subscribe(render);
 
   function go(next: Navigation<Page>): void {
     state = next;
@@ -64,6 +70,7 @@ export function startShell({ root, tabs, onExit }: ShellOptions): Navigator {
   function render(): void {
     const page = currentRoute(state);
     const screen = page ?? tabs.find((candidate) => candidate.tab === state.tab);
+    banner.replaceChildren(storageBanner(app.status) ?? "");
     content.replaceChildren(screen ? screen.render(ctx) : "");
 
     tabBar.hidden = !isTabBarVisible(state);

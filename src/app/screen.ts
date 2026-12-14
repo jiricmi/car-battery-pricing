@@ -1,3 +1,4 @@
+import type { AppController } from "./controller.ts";
 import type { Tab } from "./navigation.ts";
 
 /** What every screen gets to move around the app. */
@@ -13,6 +14,8 @@ export type Navigator = {
 
 export type ScreenContext = {
   nav: Navigator;
+  /** The document and the one way to change it (`app.apply(command, input)`). */
+  app: AppController;
 };
 
 /** The root screen of a tab, shown with the tab bar. */
