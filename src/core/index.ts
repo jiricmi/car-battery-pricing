@@ -45,6 +45,8 @@ export { defaultCarId } from "./default-car.ts";
 
 // Session editor
 export { editSession, type EditSessionInput } from "./commands/edit-session.ts";
+export { deleteSession, type DeleteSessionInput } from "./commands/delete-session.ts";
+export { settlePayment, type SettlePaymentInput } from "./commands/settle-payment.ts";
 export {
   editSessionInput,
   sessionEditDraft,
