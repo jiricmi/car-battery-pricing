@@ -1,0 +1,193 @@
+import { describe, expect, it } from "vitest";
+import {
+  addCar,
+  editCar,
+  editSession,
+  editSessionInput,
+  loadDocument,
+  logSession,
+  sessionEditDraft,
+  setPrice,
+  type CommandContext,
+  type CommandResult,
+  type Doc,
+  type LogSessionInput,
+  type SessionEditDraft,
+  withDraftCar,
+  withDraftMode,
+} from "./index.ts";
+
+/** Evening of 14 Dec 2026 in local time, so "today" is 2026-12-14 in any time zone. */
+function testContext(now = new Date(2026, 11, 14, 21, 15)): CommandContext {
+  return { now, newId: () => `id-${++idCounter}` };
+}
+let idCounter = 0;
+
+function apply(result: CommandResult): Doc {
+  if (!result.ok) throw new Error(`command rejected: ${result.error}`);
+  return result.doc;
+}
+
+/** The default document ("Moje auto", 77 kWh, 12 %) with the price set. */
+function docWithPrice(price = "4,03"): Doc {
+  const loaded = loadDocument(null, testContext());
+  if (!loaded.ok) throw new Error("the default document always loads");
+  return apply(setPrice(loaded.doc, { price }, testContext()));
+}
+
+function log(doc: Doc, input: Omit<LogSessionInput, "carId" | "note"> & { carId?: string }): Doc {
+  return apply(logSession(doc, { carId: doc.cars[0]!.id, note: "", ...input }, testContext()));
+}
+
+/** The editor draft of the last logged Session. */
+function draftOfLast(doc: Doc): SessionEditDraft {
+  const draft = sessionEditDraft(doc, doc.sessions[doc.sessions.length - 1]!.id);
+  if (!draft) throw new Error("the Session exists");
+  return draft;
+}
+
+function save(doc: Doc, draft: SessionEditDraft, ctx = testContext()): Doc {
+  return apply(editSession(doc, editSessionInput(draft), ctx));
+}
+
+describe("editing a pct Session (spec case 9)", () => {
+  it("recalculates kWh from the Session's cap/loss snapshot, not the Car's current values", () => {
+    let doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { mode: "pct", p1: "20", p2: "80" } });
+    doc = apply(editCar(doc, { id: doc.cars[0]!.id, name: "Moje auto", cap: "50", loss: "5" }, testContext()));
+
+    const draft = draftOfLast(doc);
+    expect(draft).toMatchObject({ mode: "pct", p1: "20", p2: "80", cap: "77", loss: "12", price: "4,03" });
+
+    const edited = save(doc, { ...draft, p2: "90" });
+
+    // 70 % of 77 kWh + 12 % = 60,368 → 60,37 kWh
+    expect(edited.sessions[0]).toMatchObject({ mode: "pct", p1: 20, p2: 90, cap: 77, loss: 12, kwh: 60.37, price: 4.03 });
+  });
+});
+
+describe("changing the Car in an edit (spec case 10)", () => {
+  it("takes the new Car's cap/loss with a note and keeps the price", () => {
+    let doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { mode: "pct", p1: "20", p2: "80" } });
+    doc = apply(addCar(doc, { name: "Zoe", cap: "52", loss: "10" }, testContext()));
+    doc = apply(setPrice(doc, { price: "5,00" }, testContext()));
+    const zoe = doc.cars[1]!.id;
+
+    const draft = withDraftCar(doc, draftOfLast(doc), zoe);
+    expect(draft).toMatchObject({ carId: zoe, cap: "52", loss: "10", price: "4,03", ratesNote: "Kapacita a ztráty převzaty z auta Zoe" });
+
+    const edited = save(doc, draft);
+
+    // 60 % of 52 kWh + 10 % = 34,32 kWh, still at the logged 4,03
+    expect(edited.sessions[0]).toMatchObject({ carId: zoe, cap: 52, loss: 10, kwh: 34.32, price: 4.03 });
+  });
+
+  it("keeps the taken cap/loss editable", () => {
+    let doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { mode: "pct", p1: "20", p2: "80" } });
+    doc = apply(addCar(doc, { name: "Zoe", cap: "52", loss: "10" }, testContext()));
+
+    const draft = { ...withDraftCar(doc, draftOfLast(doc), doc.cars[1]!.id), loss: "0" };
+
+    expect(save(doc, draft).sessions[0]).toMatchObject({ cap: 52, loss: 0, kwh: 31.2 });
+  });
+});
+
+describe("switching a Session to pct mode", () => {
+  it("takes cap/loss from its Car when the Session has no snapshot, with the same note", () => {
+    let doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { mode: "kwh", kwh: "10" } });
+    doc = apply(editCar(doc, { id: doc.cars[0]!.id, name: "Moje auto", cap: "50", loss: "5" }, testContext()));
+
+    const draft = withDraftMode(doc, draftOfLast(doc), "pct");
+    expect(draft).toMatchObject({ mode: "pct", cap: "50", loss: "5", ratesNote: "Kapacita a ztráty převzaty z auta Moje auto" });
+
+    const edited = save(doc, { ...draft, p1: "20", p2: "80" });
+
+    // 60 % of 50 kWh + 5 % = 31,5 kWh
+    expect(edited.sessions[0]).toMatchObject({ mode: "pct", p1: 20, p2: 80, cap: 50, loss: 5, kwh: 31.5, price: 4.03 });
+  });
+
+  it("keeps the Session's own snapshot when switching away from pct and back", () => {
+    let doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { mode: "pct", p1: "20", p2: "80" } });
+    doc = apply(editCar(doc, { id: doc.cars[0]!.id, name: "Moje auto", cap: "50", loss: "5" }, testContext()));
+
+    const draft = withDraftMode(doc, withDraftMode(doc, draftOfLast(doc), "kwh"), "pct");
+
+    expect(draft).toMatchObject({ cap: "77", loss: "12", ratesNote: null });
+  });
+
+  it("drops the cap/loss snapshot when switched away from pct", () => {
+    const doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { mode: "pct", p1: "20", p2: "80" } });
+
+    const edited = save(doc, { ...withDraftMode(doc, draftOfLast(doc), "meter"), start: "1250,5", end: "1268,9" });
+
+    expect(edited.sessions[0]).toEqual({
+      id: doc.sessions[0]!.id,
+      date: "2026-11-30",
+      carId: doc.cars[0]!.id,
+      kwh: 18.4,
+      price: 4.03,
+      note: "",
+      created: doc.sessions[0]!.created,
+      updated: testContext().now.toISOString(),
+      mode: "meter",
+      start: 1250.5,
+      end: 1268.9,
+    });
+  });
+});
+
+describe("a Car changed after logging (spec case 8, via the edit path)", () => {
+  it("leaves earlier Sessions alone, even when one is opened and saved unchanged", () => {
+    let doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { mode: "pct", p1: "20", p2: "80" } });
+    doc = apply(editCar(doc, { id: doc.cars[0]!.id, name: "Moje auto", cap: "40", loss: "0" }, testContext()));
+
+    const saved = save(doc, draftOfLast(doc));
+
+    expect(saved.sessions[0]).toMatchObject({ cap: 77, loss: 12, kwh: 51.74, price: 4.03 });
+  });
+});
+
+describe("saving an edit", () => {
+  it("keeps created, sets updated, trims the note and moves the Session to its new date", () => {
+    const doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { mode: "kwh", kwh: "10" } });
+    const later = testContext(new Date(2026, 11, 14, 22, 0));
+
+    const edited = save(doc, { ...draftOfLast(doc), date: "2026-12-01", note: "  opraveno  " }, later);
+
+    expect(edited.sessions[0]).toMatchObject({
+      date: "2026-12-01",
+      note: "opraveno",
+      created: doc.sessions[0]!.created,
+      updated: later.now.toISOString(),
+    });
+  });
+
+  it.each([
+    ["a future date", { date: "2026-12-15" }, "Datum nemůže být v budoucnosti."],
+    ["an unknown Car", { carId: "gone" }, "Vyberte auto."],
+    ["an empty price", { price: "" }, "Zadejte cenu za kWh."],
+    ["a zero price", { price: "0" }, "Cena musí být větší než 0."],
+    ["a price with 3 decimals", { price: "4,035" }, "Cena může mít nejvýš 2 desetinná místa."],
+    ["a capacity out of range", { cap: "0,5" }, "Kapacita musí být od 1 do 200 kWh."],
+    ["losses out of range", { loss: "51" }, "Ztráty musí být od 0 do 50 %."],
+    ["invalid pct inputs", { p1: "80", p2: "20" }, "Konečná procenta musí být větší než počáteční."],
+  ])("rejects %s", (_, change, error) => {
+    const doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { mode: "pct", p1: "20", p2: "80" } });
+
+    expect(editSession(doc, editSessionInput({ ...draftOfLast(doc), ...change }), testContext())).toEqual({ ok: false, error });
+  });
+
+  it("ignores cap/loss outside pct mode", () => {
+    const doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { mode: "kwh", kwh: "10" } });
+
+    expect(save(doc, { ...draftOfLast(doc), kwh: "12" }).sessions[0]).toMatchObject({ mode: "kwh", kwh: 12 });
+  });
+
+  it("rejects a Session that no longer exists", () => {
+    const doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { mode: "kwh", kwh: "10" } });
+
+    expect(editSession(doc, editSessionInput({ ...draftOfLast(doc), id: "gone" }), testContext())).toEqual({
+      ok: false,
+      error: "Nabíjení už neexistuje.",
+    });
+  });
+});

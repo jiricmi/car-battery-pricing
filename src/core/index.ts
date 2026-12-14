@@ -43,6 +43,16 @@ export {
 } from "./session-calc.ts";
 export { defaultCarId } from "./default-car.ts";
 
+// Session editor
+export { editSession, type EditSessionInput } from "./commands/edit-session.ts";
+export {
+  editSessionInput,
+  sessionEditDraft,
+  withDraftCar,
+  withDraftMode,
+  type SessionEditDraft,
+} from "./session-edit-draft.ts";
+
 // Cars
 export { carUsage, lastUsedCarId, type CarUsage } from "./default-car.ts";
 export type { CarFieldsInput } from "./car-fields.ts";
