@@ -6,6 +6,7 @@ import {
   carUsage,
   deleteCar,
   editCar,
+  formatTyped,
   type CarFieldsInput,
   type CommandResult,
 } from "../../core/index.ts";
@@ -36,7 +37,7 @@ export function carEditorPage({ carId, onSaved }: CarEditorOptions = {}): Page {
       const { doc } = ctx.app;
       const car = carId === undefined ? undefined : doc.cars.find((candidate) => candidate.id === carId);
       draft ??= car
-        ? { name: car.name, cap: inputNumber(car.cap), loss: inputNumber(car.loss) }
+        ? { name: car.name, cap: formatTyped(car.cap), loss: formatTyped(car.loss) }
         : { name: "", cap: "", loss: DEFAULT_LOSS };
       const fields = draft;
 
@@ -83,7 +84,7 @@ export function carEditorPage({ carId, onSaved }: CarEditorOptions = {}): Page {
         input("cap", "Kapacita baterie (kWh)", { inputmode: "decimal", placeholder: "např. 52,5" }),
         input("loss", "Ztráty při nabíjení (%)", { inputmode: "decimal", placeholder: "např. 12" }),
         error,
-        h("p", { class: "card__hint" }, "Změna se týká jen nových nabíjení, stará se nepřepočítají."),
+        h("p", { class: "card__hint" }, "Změna se týká jen nových nabíjení, stará se nepřepočítají"),
         h("div", { class: "car-editor__actions" }, submit, cancel),
       );
       form.addEventListener("submit", async (event) => {
@@ -158,9 +159,4 @@ function deleteCard(ctx: ScreenContext, carId: string): HTMLElement {
     button,
     check.ok ? null : h("p", { class: "card__hint" }, check.error),
   );
-}
-
-/** A stored number as it is typed into a field: 52.5 → "52,5". */
-function inputNumber(value: number): string {
-  return String(value).replace(".", ",");
 }
