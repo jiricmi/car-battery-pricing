@@ -58,7 +58,13 @@ export {
   type MonthStatus,
   type MonthSummary,
 } from "./month-overview.ts";
-export { monthStatusLabel } from "./month-format.ts";
+export {
+  monthDetail,
+  monthSessionsInOrder,
+  type MonthDetail,
+  type MonthSessionRow,
+} from "./month-detail.ts";
+export { formatDay, formatMonth, formatSessionInputs, monthStatusLabel } from "./month-format.ts";
 
 // Numbers and money
 export { formatCost, formatCzk, formatDecimal, formatKwh, formatPricePerKwh } from "./format.ts";
