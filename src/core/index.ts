@@ -19,6 +19,9 @@ export {
 export type { Command, CommandResult } from "./command.ts";
 export { setPrice, type SetPriceInput } from "./commands/set-price.ts";
 export { logSession, type LogSessionInput } from "./commands/log-session.ts";
+export { addCar, type AddCarInput } from "./commands/add-car.ts";
+export { editCar, type EditCarInput } from "./commands/edit-car.ts";
+export { deleteCar, type DeleteCarInput } from "./commands/delete-car.ts";
 
 // Sessions
 export {
