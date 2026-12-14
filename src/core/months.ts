@@ -12,6 +12,26 @@ export function localDate(now: Date): string {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
+/**
+ * Checks a Session's date field: a real "YYYY-MM-DD" day, not after today.
+ * Returns a Czech error, or `null` when the date is fine.
+ */
+export function sessionDateError(date: string, now: Date): string | null {
+  if (date.trim() === "") return "Zadejte datum.";
+  if (!isCalendarDate(date)) return "Zadejte platné datum.";
+  // "YYYY-MM-DD" strings compare in calendar order.
+  if (date > localDate(now)) return "Datum nemůže být v budoucnosti.";
+  return null;
+}
+
+function isCalendarDate(date: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!match) return false;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
+}
+
 /** The "YYYY-MM" month a "YYYY-MM-DD" date belongs to. */
 export function monthOf(date: string): string {
   return date.slice(0, 7);

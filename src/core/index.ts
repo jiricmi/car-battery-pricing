@@ -22,6 +22,7 @@ export {
   type SessionModeFields,
   type SessionRates,
 } from "./session-calc.ts";
+export { defaultCarId } from "./default-car.ts";
 
 // Months
 export {
@@ -30,11 +31,12 @@ export {
   monthKwh,
   monthOf,
   monthTotal,
+  sessionDateError,
   sessionMonth,
   sessionsInMonth,
 } from "./months.ts";
 
 // Numbers and money
-export { formatDecimal, formatPricePerKwh } from "./format.ts";
+export { formatCost, formatCzk, formatDecimal, formatKwh, formatPricePerKwh } from "./format.ts";
 export { round2, roundToCzk } from "./money.ts";
 export { parseDecimal } from "./parse.ts";

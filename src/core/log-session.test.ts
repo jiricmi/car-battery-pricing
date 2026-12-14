@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  calculateSession,
+  currentMonth,
+  defaultCarId,
   loadDocument,
   logSession,
   monthKwh,
   monthTotal,
   sessionCost,
+  sessionMonth,
+  sessionsInMonth,
+  serializeDocument,
   setPrice,
   type CommandContext,
   type Doc,
@@ -152,6 +158,139 @@ describe("logging a Session in Odečet mode (spec case 4)", () => {
     const doc = docWithPrice();
 
     expect(logSession(doc, kwhInput(doc, kwh), testContext())).toEqual({ ok: false, error });
+  });
+});
+
+describe("logging while the Price per kWh isn't set", () => {
+  it("is rejected with the hint to set the price first", () => {
+    const loaded = loadDocument(null, testContext());
+    if (!loaded.ok) throw new Error("the default document always loads");
+
+    expect(logSession(loaded.doc, pctInput(loaded.doc, "20", "80"), testContext())).toEqual({
+      ok: false,
+      error: "Nejdřív nastavte cenu za kWh",
+    });
+  });
+
+  it("still shows the kWh in the preview", () => {
+    const preview = calculateSession({ mode: "pct", p1: "20", p2: "80" }, { price: null, cap: 77, loss: 12 });
+
+    expect(preview).toEqual({ ok: false, error: "Nejdřív nastavte cenu za kWh", kwh: 51.74 });
+  });
+});
+
+describe("the Car preselected on Zápis", () => {
+  /** Two Cars, as a Backup would hold them (no Car commands needed). */
+  function twoCarDoc(): Doc {
+    const doc = docWithPrice();
+    const loaded = loadDocument(
+      serializeDocument({ ...doc, cars: [...doc.cars, { id: "zoe", name: "Zoe", cap: 52, loss: 10 }] }),
+      testContext(),
+    );
+    if (!loaded.ok) throw new Error(loaded.message);
+    return loaded.doc;
+  }
+
+  it("is the first Car while nothing is logged", () => {
+    const doc = twoCarDoc();
+
+    expect(defaultCarId(doc)).toBe(doc.cars[0]!.id);
+  });
+
+  it("is the Car of the last logged Session", () => {
+    const doc = twoCarDoc();
+    const first = apply(logSession(doc, { ...pctInput(doc, "20", "80"), carId: "zoe" }, testContext()));
+
+    expect(defaultCarId(first)).toBe("zoe");
+  });
+
+  it("goes by when the Session was logged (created), not by its date or list position", () => {
+    const doc = twoCarDoc();
+    const mine = doc.cars[0]!.id;
+    // Zoe is logged last but for an earlier day; then an older entry is listed after it.
+    let after = apply(
+      logSession(doc, { ...pctInput(doc, "20", "80", "2026-11-20"), carId: mine }, testContext(new Date(2026, 10, 20, 22))),
+    );
+    after = apply(
+      logSession(after, { ...pctInput(after, "20", "80", "2026-11-10"), carId: "zoe" }, testContext(new Date(2026, 10, 21, 22))),
+    );
+    const reordered = { ...after, sessions: [...after.sessions].reverse() };
+
+    expect(defaultCarId(reordered)).toBe("zoe");
+  });
+
+  it("a logged pct Session snapshots the chosen Car's capacity and losses", () => {
+    const doc = twoCarDoc();
+
+    const after = apply(logSession(doc, { ...pctInput(doc, "20", "80"), carId: "zoe" }, testContext()));
+
+    expect(after.sessions[0]).toMatchObject({ carId: "zoe", cap: 52, loss: 10, kwh: 34.32 }); // 0,6 × 52 × 1,1
+  });
+});
+
+describe("snapshots (spec case 7)", () => {
+  it("changing the price after logging leaves the earlier Session's price, cost and Month total alone", () => {
+    const doc = docWithPrice("4,03");
+    const logged = apply(logSession(doc, pctInput(doc, "20", "80"), testContext()));
+
+    const repriced = apply(setPrice(logged, { price: "4,50" }, testContext()));
+
+    expect(repriced.sessions[0]).toMatchObject({ kwh: 51.74, price: 4.03 });
+    expect(sessionCost(repriced.sessions[0]!)).toBeCloseTo(208.5122, 10);
+    expect(monthTotal(repriced, "2026-11")).toBe(209);
+  });
+
+  it("a Session logged after the change uses the new price", () => {
+    const doc = docWithPrice("4,03");
+    const logged = apply(logSession(doc, pctInput(doc, "20", "80"), testContext()));
+    const repriced = apply(setPrice(logged, { price: "4,50" }, testContext()));
+
+    const after = apply(logSession(repriced, pctInput(repriced, "20", "80"), testContext()));
+
+    expect(after.sessions.map((session) => session.price)).toEqual([4.03, 4.5]);
+    expect(monthTotal(after, "2026-11")).toBe(441); // 208,5122 + 232,83 = 441,3422
+  });
+});
+
+describe("the date of a Session", () => {
+  it("rejects tomorrow: a Session can't be in the future", () => {
+    const doc = docWithPrice();
+
+    expect(logSession(doc, pctInput(doc, "20", "80", "2026-12-01"), testContext())).toEqual({
+      ok: false,
+      error: "Datum nemůže být v budoucnosti.",
+    });
+  });
+
+  it("accepts today, judged by the local calendar day just before midnight", () => {
+    const doc = docWithPrice();
+    const lateEvening = testContext(new Date(2026, 10, 30, 23, 59));
+
+    expect(logSession(doc, pctInput(doc, "20", "80", "2026-11-30"), lateEvening).ok).toBe(true);
+  });
+
+  it.each([
+    ["", "Zadejte datum."],
+    ["30.11.2026", "Zadejte platné datum."],
+    ["2026-02-30", "Zadejte platné datum."],
+  ])("rejects %j", (date, error) => {
+    const doc = docWithPrice();
+
+    expect(logSession(doc, pctInput(doc, "20", "80", date), testContext())).toEqual({ ok: false, error });
+  });
+
+  it("puts a Session dated 2026-11-30 into 2026-11, not the month it was logged in (spec case 12)", () => {
+    const doc = docWithPrice("4,03");
+    const inDecember = testContext(new Date(2026, 11, 1, 0, 30));
+
+    const after = apply(logSession(doc, pctInput(doc, "20", "80", "2026-11-30"), inDecember));
+
+    expect(sessionMonth(after.sessions[0]!)).toBe("2026-11");
+    expect(sessionsInMonth(after, "2026-11")).toEqual(after.sessions);
+    expect(monthTotal(after, "2026-11")).toBe(209);
+    expect(sessionsInMonth(after, "2026-12")).toEqual([]);
+    expect(monthTotal(after, "2026-12")).toBe(0);
+    expect(currentMonth(inDecember.now)).toBe("2026-12");
   });
 });
 

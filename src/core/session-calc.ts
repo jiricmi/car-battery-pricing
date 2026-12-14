@@ -38,14 +38,17 @@ export type SessionCalculation =
       cost: number;
       fields: SessionModeFields;
     }
-  /** `error` is Czech and user-facing. */
-  | { ok: false; error: string };
+  /**
+   * `error` is Czech and user-facing. `kwh` is set when only the price is
+   * missing, so a preview can still show the energy.
+   */
+  | { ok: false; error: string; kwh?: number };
 
 /** Validates the mode's inputs and works out kWh and cost. */
 export function calculateSession(inputs: SessionInputs, rates: SessionRates): SessionCalculation {
   const energy = calculateEnergy(inputs, rates);
   if (!energy.ok) return energy;
-  if (rates.price === null) return { ok: false, error: PRICE_NOT_SET };
+  if (rates.price === null) return { ok: false, error: PRICE_NOT_SET, kwh: energy.kwh };
   return { ...energy, price: rates.price, cost: energy.kwh * rates.price };
 }
 
