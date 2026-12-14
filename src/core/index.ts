@@ -4,4 +4,5 @@ export type { CommandContext } from "./context.ts";
 export type { Car, Doc, Payment, Session, SessionMode, Settings } from "./doc.ts";
 export { loadDocument, type LoadRejection, type LoadResult } from "./load.ts";
 export { round2, roundToCzk } from "./money.ts";
+export { parseDecimal } from "./parse.ts";
 export { markSaved, serializeDocument } from "./serialize.ts";
