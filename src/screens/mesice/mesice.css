@@ -1,0 +1,153 @@
+/* Měsíce: Outstanding, the month list and the month detail. */
+
+.outstanding,
+.month-summary {
+  text-align: center;
+}
+
+.outstanding__label,
+.month-summary__label {
+  margin: 0;
+  color: var(--muted);
+}
+
+.outstanding__amount {
+  margin: 4px 0 0;
+  font-size: 2.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.month-list,
+.session-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.month-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  text-align: start;
+  cursor: pointer;
+}
+
+.month-row__name {
+  font-weight: 600;
+}
+
+.month-row__total {
+  font-weight: 600;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.month-row__kwh {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.month-row .month-status {
+  text-align: end;
+}
+
+.month-status {
+  font-size: 0.875rem;
+}
+
+.month-status--unpaid,
+.month-status--underpaid {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.month-status--paid,
+.month-status--overpaid {
+  color: var(--accent);
+}
+
+/* Month detail */
+.month-detail__body {
+  padding: 16px;
+}
+
+.month-summary__total {
+  margin: 4px 0 0;
+  font-size: 2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.month-summary__kwh {
+  margin: 0;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.month-payment {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.month-payment .field {
+  margin: 0;
+}
+
+.month-payment__paid {
+  margin: 0;
+  font-weight: 600;
+}
+
+.month-payment .month-status {
+  margin: 0;
+}
+
+.session-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.session-row--button {
+  width: 100%;
+  text-align: start;
+  cursor: pointer;
+}
+
+.session-row__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-weight: 600;
+}
+
+.session-row__edited {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  font-style: italic;
+}
+
+.session-row__detail,
+.session-row__note {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.session-row__cost {
+  font-variant-numeric: tabular-nums;
+}
