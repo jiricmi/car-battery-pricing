@@ -7,6 +7,14 @@ export type { Car, Doc, Payment, Session, SessionMode, Settings } from "./doc.ts
 export { loadDocument, type LoadRejection, type LoadResult } from "./load.ts";
 export { markSaved, serializeDocument } from "./serialize.ts";
 
+// Backup files
+export {
+  automaticBackupFiles,
+  BACKUP_FOLDER,
+  preImportBackupFile,
+  sharedBackupFile,
+} from "./backup-files.ts";
+
 // Commands
 export type { Command, CommandResult } from "./command.ts";
 export { setPrice, type SetPriceInput } from "./commands/set-price.ts";
