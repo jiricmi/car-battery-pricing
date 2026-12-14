@@ -11,9 +11,9 @@ Terms in **bold** are defined in [`GLOSSARY.md`](../GLOSSARY.md). Decisions behi
 - **TypeScript** (`strict: true`) + **Vite** (`vanilla-ts`, no UI framework, no PWA plugin). `dist/` = Capacitor `webDir`. `npm run build` = `tsc --noEmit && vite build`. [ADR 0002](adr/0002-typescript-vite-instead-of-no-build.md)
 - **Dev environment**: `flake.nix` devShell with Node 24, JDK 21 (Capacitor 8 compiles with Java 21), Android SDK (nixpkgs `androidenv`; fallback: manual `cmdline-tools`), `adb`, TS language server. No ESLint; Prettier optional.
 - **Tests**: Vitest, pure domain logic only (no DOM, no Capacitor imports in tested modules). UI and Android build verified by hand ([§10](#10-verify-on-device)).
-- **CI**: GitHub Actions on push and pull request, read-only token, actions pinned to commit SHAs: job `web`: `npm run build` (typecheck + bundling), Vitest; job `android`: Gradle wrapper validation, an unsigned debug APK (JDK 21, no keystore, no secrets) and a check that it requests no permissions. Dependabot watches npm, GitHub Actions and Gradle. The signed release APK is built only locally (signing key stays off CI).
+- **CI**: GitHub Actions (`.github/workflows/ci.yml`, hardened per spec [#28](https://github.com/jiricmi/car-battery-pricing/issues/28)): job `web` builds, checks the CSP and runs Vitest; job `android` builds an unsigned debug APK and checks it requests no permissions ([ADR 0003](adr/0003-no-network-access-apk-requests-no-permissions.md)). The signed release APK is built only locally (signing key stays off CI).
 - Capacitor plugins: `@capacitor/preferences`, `@capacitor/filesystem`, `@capacitor/share`, `@capacitor/app` (back button).
-- `AndroidManifest.xml`: `android:allowBackup="false"`; no permissions at all, `INTERNET` and any library-added permission removed with `tools:node="remove"`. [ADR 0003](adr/0003-no-network-access-apk-requests-no-permissions.md)
+- `AndroidManifest.xml`: `android:allowBackup="false"`; no permissions ([ADR 0003](adr/0003-no-network-access-apk-requests-no-permissions.md)).
 
 ## 2. General UI rules
 
