@@ -1,0 +1,63 @@
+{
+  description = "Nabíjení: dev shell with Node, JDK, Android SDK and adb";
+
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+
+  outputs =
+    { nixpkgs, ... }:
+    let
+      systems = [ "x86_64-linux" ];
+      forAllSystems =
+        f:
+        nixpkgs.lib.genAttrs systems (
+          system:
+          f (
+            import nixpkgs {
+              inherit system;
+              config = {
+                allowUnfree = true;
+                android_sdk.accept_license = true;
+              };
+            }
+          )
+        );
+    in
+    {
+      devShells = forAllSystems (
+        pkgs:
+        let
+          # Must match android/variables.gradle (compileSdkVersion) and the
+          # build-tools version the Android Gradle Plugin expects.
+          platformVersion = "36";
+          buildToolsVersion = "35.0.0";
+
+          android = pkgs.androidenv.composeAndroidPackages {
+            platformVersions = [ platformVersion ];
+            buildToolsVersions = [ buildToolsVersion ];
+            includeEmulator = false;
+            includeSystemImages = false;
+            includeNDK = false;
+          };
+          sdk = "${android.androidsdk}/libexec/android-sdk";
+          # Capacitor 8 compiles with Java 21 (sourceCompatibility VERSION_21).
+          jdk = pkgs.jdk21;
+        in
+        {
+          default = pkgs.mkShell {
+            packages = [
+              pkgs.nodejs_24
+              jdk
+              android.androidsdk # includes platform-tools, i.e. adb
+              pkgs.typescript-language-server
+            ];
+
+            ANDROID_HOME = sdk;
+            ANDROID_SDK_ROOT = sdk;
+            JAVA_HOME = jdk.home;
+            # Gradle's downloaded aapt2 doesn't run on NixOS; use the SDK's one.
+            GRADLE_OPTS = "-Dorg.gradle.project.android.aapt2FromMavenOverride=${sdk}/build-tools/${buildToolsVersion}/aapt2";
+          };
+        }
+      );
+    };
+}
