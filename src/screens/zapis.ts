@@ -1,13 +1,13 @@
 import "./zapis/zapis.css";
 import {
-  calculateSession,
   currentMonth,
   formatCost,
   formatCzk,
   formatKwh,
-  formatPricePerKwh,
   localDate,
+  logPreview,
   logSession,
+  logSessionInput,
   monthKwh,
   monthTotal,
   PRICE_NOT_SET,
@@ -20,17 +20,7 @@ import { carEditorPage } from "./auta/car-editor.ts";
 import { ADD_CAR_OPTION, carSelect } from "./zapis/car-select.ts";
 import { MODE_FIELDS, MODES, type ModeField } from "./session-modes.ts";
 import { firstRunCard } from "./zapis/first-run.ts";
-import {
-  clearDraft,
-  currentDraft,
-  draftInputs,
-  draftToInput,
-  isUntouched,
-  selectDraftCar,
-  type ZapisDraft,
-} from "./zapis/draft.ts";
-
-type TextField = ModeField;
+import { clearDraft, currentDraft, selectDraftCar, type ZapisDraft } from "./zapis/draft.ts";
 
 export const zapisScreen: TabScreen = {
   tab: "zapis",
@@ -129,24 +119,12 @@ function logForm(ctx: ScreenContext): HTMLElement {
     );
   }
 
-  /** Recomputes the preview and whether the Session can be logged. */
+  /** Shows the core's preview and whether the Session can be logged. */
   function update(): void {
-    const selectedCar = doc.cars.find((candidate) => candidate.id === draft.carId);
-    const rates = { price: doc.settings.price, cap: selectedCar?.cap ?? 0, loss: selectedCar?.loss ?? 0 };
-    const calc = calculateSession(draftInputs(draft), rates);
-    const check = logSession(doc, draftToInput(draft), ctx.app.context());
-    submit.disabled = !check.ok;
-
-    if (calc.ok) {
-      preview.textContent = `${formatKwh(calc.kwh)} × ${formatPricePerKwh(calc.price)} = ${formatCost(calc.cost)}`;
-    } else {
-      // Without a price only the energy is known; the hint below explains why.
-      preview.textContent = calc.kwh === undefined ? "" : formatKwh(calc.kwh);
-    }
-    // Explain what blocks logging, but not before the user typed anything,
-    // and not the missing price, which has its own hint.
-    const quiet = check.ok || check.error === PRICE_NOT_SET || (!calc.ok && isUntouched(draft));
-    error.textContent = quiet ? "" : check.error;
+    const result = logPreview(doc, draft, ctx.app.context());
+    submit.disabled = !result.canLog;
+    preview.textContent = result.text;
+    error.textContent = result.error;
   }
 
   const form = h(
@@ -166,7 +144,7 @@ function logForm(ctx: ScreenContext): HTMLElement {
     event.preventDefault();
     if (submit.disabled) return;
     submit.disabled = true;
-    const result = await ctx.app.apply(logSession, draftToInput(draft));
+    const result = await ctx.app.apply(logSession, logSessionInput(draft));
     if (!result.ok) {
       submit.disabled = false;
       showToast(result.error, "error");
@@ -189,7 +167,7 @@ function field(id: string, label: string, input: HTMLElement): HTMLElement {
 
 function numberField(
   draft: ZapisDraft,
-  name: TextField,
+  name: ModeField,
   label: string,
   placeholder: string,
   onInput: () => void,

@@ -42,6 +42,7 @@ export {
   type SessionRates,
 } from "./session-calc.ts";
 export { defaultCarId } from "./default-car.ts";
+export { logPreview, logSessionInput, type LogDraft, type LogPreview } from "./log-preview.ts";
 
 // Session editor
 export { editSession, type EditSessionInput } from "./commands/edit-session.ts";

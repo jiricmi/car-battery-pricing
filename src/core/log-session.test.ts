@@ -5,7 +5,9 @@ import {
   currentMonth,
   defaultCarId,
   loadDocument,
+  logPreview,
   logSession,
+  logSessionInput,
   monthKwh,
   monthTotal,
   sessionCost,
@@ -14,6 +16,7 @@ import {
   setPrice,
   type CommandContext,
   type Doc,
+  type LogDraft,
   type LogSessionInput,
 } from "./index.ts";
 
@@ -314,5 +317,102 @@ describe("Session cost and Month total (spec case 1)", () => {
 
     expect(monthTotal(doc, "2026-11")).toBe(209);
     expect(monthKwh(doc, "2026-11")).toBe(51.86);
+  });
+});
+
+describe("the live preview on Zápis", () => {
+  /** A Zápis draft for the default Car on 2026-11-30, all fields empty. */
+  function draft(doc: Doc, fields: Partial<LogDraft> = {}): LogDraft {
+    return {
+      date: "2026-11-30",
+      carId: doc.cars[0]!.id,
+      note: "",
+      mode: "pct",
+      p1: "",
+      p2: "",
+      kwh: "",
+      start: "",
+      end: "",
+      ...fields,
+    };
+  }
+
+  it("shows kWh × price = cost and allows logging", () => {
+    const doc = docWithPrice("4,03");
+
+    expect(logPreview(doc, draft(doc, { p1: "20", p2: "80" }), testContext())).toEqual({
+      canLog: true,
+      kwh: 51.74,
+      price: 4.03,
+      cost: 51.74 * 4.03,
+      text: "51,74 kWh × 4,03 Kč/kWh = 208,51 Kč",
+      error: "",
+    });
+  });
+
+  it("converts percentages with the selected Car's capacity and losses", () => {
+    const doc = apply(addCar(docWithPrice("4,03"), { name: "Zoe", cap: "52", loss: "10" }, { ...testContext(), newId: () => "zoe" }));
+
+    const preview = logPreview(doc, draft(doc, { carId: "zoe", p1: "20", p2: "80" }), testContext());
+
+    expect(preview).toMatchObject({ canLog: true, kwh: 34.32, text: "34,32 kWh × 4,03 Kč/kWh = 138,31 Kč" });
+  });
+
+  it("shows only the kWh while the price isn't set, without an error (the price hint explains it)", () => {
+    const loaded = loadDocument(null, testContext());
+    if (!loaded.ok) throw new Error("the default document always loads");
+
+    expect(logPreview(loaded.doc, draft(loaded.doc, { p1: "20", p2: "80" }), testContext())).toEqual({
+      canLog: false,
+      kwh: 51.74,
+      price: null,
+      cost: null,
+      text: "51,74 kWh",
+      error: "",
+    });
+  });
+
+  it("stays quiet before anything is typed", () => {
+    const doc = docWithPrice();
+
+    expect(logPreview(doc, draft(doc, { mode: "meter" }), testContext())).toEqual({
+      canLog: false,
+      kwh: null,
+      price: null,
+      cost: null,
+      text: "",
+      error: "",
+    });
+  });
+
+  it("explains invalid inputs once something is typed", () => {
+    const doc = docWithPrice();
+
+    expect(logPreview(doc, draft(doc, { p1: "80", p2: "20" }), testContext())).toMatchObject({
+      canLog: false,
+      text: "",
+      error: "Konečná procenta musí být větší než počáteční.",
+    });
+  });
+
+  it("keeps the calculation but blocks logging on a future date", () => {
+    const doc = docWithPrice("4,03");
+
+    expect(logPreview(doc, draft(doc, { date: "2026-12-01", kwh: "10", mode: "kwh" }), testContext())).toMatchObject({
+      canLog: false,
+      text: "10,00 kWh × 4,03 Kč/kWh = 40,30 Kč",
+      error: "Datum nemůže být v budoucnosti.",
+    });
+  });
+
+  it("gives logSession the active mode's fields only", () => {
+    const doc = docWithPrice();
+
+    expect(logSessionInput(draft(doc, { mode: "kwh", kwh: "12,5", p1: "20", note: "x" }))).toEqual({
+      date: "2026-11-30",
+      carId: doc.cars[0]!.id,
+      note: "x",
+      inputs: { mode: "kwh", kwh: "12,5" },
+    });
   });
 });

@@ -5,7 +5,7 @@
 // Session without a cap/loss snapshot to pct, takes cap/loss from a Car.
 import type { EditSessionInput } from "./commands/edit-session.ts";
 import type { Doc, Session, SessionMode } from "./doc.ts";
-import type { SessionInputs } from "./session-calc.ts";
+import { draftInputs } from "./session-draft.ts";
 
 export type SessionEditDraft = {
   /** The Session being edited. */
@@ -92,17 +92,6 @@ export function editSessionInput(draft: SessionEditDraft): EditSessionInput {
     cap: draft.cap,
     loss: draft.loss,
   };
-}
-
-function draftInputs(draft: SessionEditDraft): SessionInputs {
-  switch (draft.mode) {
-    case "pct":
-      return { mode: "pct", p1: draft.p1, p2: draft.p2 };
-    case "kwh":
-      return { mode: "kwh", kwh: draft.kwh };
-    case "meter":
-      return { mode: "meter", start: draft.start, end: draft.end };
-  }
 }
 
 /** A stored number as it is typed into a field: 4.03 → "4,03". */
