@@ -17,6 +17,7 @@ import {
 import type { AppController, KeepCopy } from "./controller.ts";
 import { h } from "./dom.ts";
 import { showToast } from "./toast.ts";
+import { twoStepButton } from "./two-step-button.ts";
 
 const dateTime = new Intl.DateTimeFormat("cs-CZ", { dateStyle: "medium", timeStyle: "short" });
 
@@ -59,39 +60,37 @@ export function restoreFromBackup(app: AppController): ActionWithPanel {
 }
 
 /**
- * "Začít s prázdnými daty" for the unreadable-storage banner: replaces the
- * stored data with the default document after an explicit confirmation.
+ * "Začít s prázdnými daty" for the unreadable-storage banner: opens (or
+ * closes) a panel explaining what happens, with the two-step "Smazat a
+ * začít znovu" that replaces the stored data with the default document.
  */
 export function startEmptyAction(app: AppController): ActionWithPanel {
   const button = h("button", { class: "button", type: "button" }, "Začít s prázdnými daty");
   const panel = h("div", { class: "restore__slot" });
 
   button.addEventListener("click", () => {
-    const confirm = h("button", { class: "button restore__danger", type: "button" }, "Smazat a začít znovu");
-    const cancel = h("button", { class: "button", type: "button" }, "Zrušit");
-    cancel.addEventListener("click", () => panel.replaceChildren());
-    confirm.addEventListener("click", async () => {
-      confirm.disabled = true;
-      const result = await app.replace(startEmpty, undefined, keepPreImportCopy);
-      if (result.ok) showToast("Začínáte s prázdnými daty");
-      else {
-        confirm.disabled = false;
-        showToast(result.error, "error");
-      }
+    if (panel.hasChildNodes()) {
+      panel.replaceChildren();
+      return;
+    }
+    const confirm = twoStepButton({
+      label: "Smazat a začít znovu",
+      onConfirm: async () => {
+        const result = await app.replace(startEmpty, undefined, keepPreImportCopy);
+        showToast(result.ok ? "Začínáte s prázdnými daty" : result.error, result.ok ? "info" : "error");
+      },
     });
-
     panel.replaceChildren(
       h(
         "div",
         { class: "restore__panel", role: "group", "aria-label": "Začít s prázdnými daty" },
-        h("p", {}, h("strong", {}, "Opravdu začít s prázdnými daty?")),
         h(
           "p",
           {},
           "Uložená data se přepíšou výchozími (jedno auto, žádná nabíjení ani platby). ",
           `Nečitelná data se předtím uloží do složky Dokumenty/${BACKUP_FOLDER}.`,
         ),
-        h("div", { class: "restore__actions" }, confirm, cancel),
+        confirm,
       ),
     );
   });

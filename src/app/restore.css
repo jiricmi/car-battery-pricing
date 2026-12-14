@@ -63,18 +63,11 @@
   color: var(--danger);
 }
 
-.restore__danger {
-  border-color: var(--danger);
-  background: var(--danger);
-  color: #ffffff;
-  font-weight: 600;
-}
-
 /* Inside the red error banner */
 .banner__actions {
   margin-top: 12px;
 }
 
-.banner .button:not(.restore__danger, .button--primary) {
+.banner .button:not(.two-step, .button--primary) {
   color: var(--text);
 }
