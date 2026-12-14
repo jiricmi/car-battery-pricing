@@ -18,6 +18,7 @@ import { h } from "../app/dom.ts";
 import type { ScreenContext, TabScreen } from "../app/screen.ts";
 import { showToast } from "../app/toast.ts";
 import { carSelect } from "./zapis/car-select.ts";
+import { firstRunCard } from "./zapis/first-run.ts";
 import { clearDraft, currentDraft, draftInputs, draftToInput, isUntouched, type ZapisDraft } from "./zapis/draft.ts";
 
 const MODES: readonly { mode: SessionMode; label: string }[] = [
@@ -45,7 +46,14 @@ export const zapisScreen: TabScreen = {
   tab: "zapis",
   label: "Zápis",
   render: (ctx) =>
-    h("section", { class: "screen" }, h("h1", { class: "screen__title" }, "Zápis"), monthLine(ctx), logForm(ctx)),
+    h(
+      "section",
+      { class: "screen" },
+      h("h1", { class: "screen__title" }, "Zápis"),
+      monthLine(ctx),
+      firstRunCard(ctx),
+      logForm(ctx),
+    ),
 };
 
 /** "Tento měsíc: X kWh · Y Kč" */

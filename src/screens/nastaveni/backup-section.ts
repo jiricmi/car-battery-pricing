@@ -2,13 +2,14 @@ import "./backup-section.css";
 import { shareFile } from "../../adapters/files.ts";
 import { backupStatus, type BackupStatus } from "../../app/auto-backup.ts";
 import { h } from "../../app/dom.ts";
+import { restoreFromBackup } from "../../app/restore.ts";
 import type { ScreenContext } from "../../app/screen.ts";
 import { showToast } from "../../app/toast.ts";
 import { serializeDocument, sharedBackupFile } from "../../core/index.ts";
 
 const dateTime = new Intl.DateTimeFormat("cs-CZ", { dateStyle: "medium", timeStyle: "short" });
 
-/** "Záloha" card: automatic Backup status and "Sdílet zálohu". */
+/** "Záloha" card: automatic Backup status, "Sdílet zálohu" and "Obnovit ze zálohy". */
 export function backupSection(ctx: ScreenContext): HTMLElement {
   const share = h("button", { class: "button", type: "button" }, "Sdílet zálohu");
   // While stored data is unreadable the app only shows a placeholder document.
@@ -32,12 +33,15 @@ export function backupSection(ctx: ScreenContext): HTMLElement {
     }
   });
 
+  const restore = restoreFromBackup(ctx.app);
+
   return h(
     "section",
     { class: "card" },
     h("h2", { class: "card__title" }, "Záloha"),
     statusLine(backupStatus()),
-    h("div", { class: "backup__actions" }, share),
+    h("div", { class: "backup__actions" }, share, restore.button),
+    restore.panel,
     h(
       "p",
       { class: "card__hint" },
