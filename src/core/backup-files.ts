@@ -1,6 +1,7 @@
 // Names of the Backup files (docs/spec.md §6, §11). The writer lives in
-// `src/adapters/backup.ts`; the names live here so they are tested and
+// `src/adapters/files.ts`; the names live here so they are tested and
 // shared by the automatic Backup, sharing and the pre-import copy.
+import { currentMonth, localDate, localTime } from "./dates.ts";
 
 /** Folder inside the phone's public `Documents/` that holds every Backup file. */
 export const BACKUP_FOLDER = "Nabijeni";
@@ -14,7 +15,7 @@ const LATEST_BACKUP = "zaloha.json";
  * state of that month; never pruned).
  */
 export function automaticBackupFiles(now: Date): string[] {
-  return [LATEST_BACKUP, `zaloha-${yearMonth(now)}.json`];
+  return [LATEST_BACKUP, `zaloha-${currentMonth(now)}.json`];
 }
 
 /**
@@ -22,23 +23,10 @@ export function automaticBackupFiles(now: Date): string[] {
  * in local time: `zaloha-pred-importem-YYYY-MM-DD-HHmmss.json`.
  */
 export function preImportBackupFile(now: Date): string {
-  const time = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-  return `zaloha-pred-importem-${yearMonthDay(now)}-${time}.json`;
+  return `zaloha-pred-importem-${localDate(now)}-${localTime(now)}.json`;
 }
 
 /** Name of the on-demand Backup handed to the share sheet: `zaloha-YYYY-MM-DD.json`. */
 export function sharedBackupFile(now: Date): string {
-  return `zaloha-${yearMonthDay(now)}.json`;
-}
-
-function yearMonthDay(date: Date): string {
-  return `${yearMonth(date)}-${pad(date.getDate())}`;
-}
-
-function yearMonth(date: Date): string {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}`;
-}
-
-function pad(value: number): string {
-  return String(value).padStart(2, "0");
+  return `zaloha-${localDate(now)}.json`;
 }

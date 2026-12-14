@@ -1,6 +1,6 @@
 import { rejected, type Command } from "../command.ts";
 import type { Session } from "../doc.ts";
-import { sessionDateError } from "../months.ts";
+import { pastDateError } from "../dates.ts";
 import { calculateSession, type SessionInputs } from "../session-calc.ts";
 
 export type LogSessionInput = {
@@ -17,7 +17,7 @@ export type LogSessionInput = {
  * snapshots the Car's capacity and losses.
  */
 export const logSession: Command<LogSessionInput> = (doc, input, ctx) => {
-  const dateError = sessionDateError(input.date, ctx.now);
+  const dateError = pastDateError(input.date, ctx.now);
   if (dateError) return rejected(dateError);
 
   const car = doc.cars.find((candidate) => candidate.id === input.carId);

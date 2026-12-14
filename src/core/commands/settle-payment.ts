@@ -1,7 +1,7 @@
 import { rejected, type Command } from "../command.ts";
 import { monthStatus } from "../month-overview.ts";
 import { monthTotal } from "../months.ts";
-import { paymentDateError } from "../payment-date.ts";
+import { pastDateError } from "../dates.ts";
 
 export type SettlePaymentInput = {
   /** "YYYY-MM". */
@@ -18,7 +18,7 @@ export const settlePayment: Command<SettlePaymentInput> = (doc, input, ctx) => {
   const status = monthStatus(doc, input.month);
   if (status.kind === "unpaid") return rejected("Měsíc nemá platbu.");
   if (status.kind !== "underpaid") return rejected("Měsíc nemá co doplatit.");
-  const dateError = paymentDateError(input.date, ctx.now);
+  const dateError = pastDateError(input.date, ctx.now);
   if (dateError) return rejected(dateError);
 
   const settled = { month: input.month, date: input.date, amount: monthTotal(doc, input.month) };

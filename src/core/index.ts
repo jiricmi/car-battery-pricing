@@ -61,17 +61,9 @@ export { sessionEditImpact, type MonthImpact, type SessionEditImpact } from "./s
 export { carUsage, lastUsedCarId, type CarUsage } from "./default-car.ts";
 export type { CarFieldsInput } from "./car-fields.ts";
 
-// Months
-export {
-  currentMonth,
-  localDate,
-  monthKwh,
-  monthOf,
-  monthTotal,
-  sessionDateError,
-  sessionMonth,
-  sessionsInMonth,
-} from "./months.ts";
+// Dates and months
+export { currentMonth, localDate, monthOf } from "./dates.ts";
+export { monthKwh, monthTotal, sessionMonth, sessionsInMonth } from "./months.ts";
 
 // Měsíce: month list, status, Outstanding
 export {

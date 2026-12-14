@@ -1,6 +1,6 @@
 import { rejected, type Command } from "../command.ts";
 import { monthPayment } from "../month-overview.ts";
-import { paymentDateError } from "../payment-date.ts";
+import { pastDateError } from "../dates.ts";
 
 export type SetPaymentDateInput = {
   /** "YYYY-MM". */
@@ -13,7 +13,7 @@ export type SetPaymentDateInput = {
 export const setPaymentDate: Command<SetPaymentDateInput> = (doc, input, ctx) => {
   const payment = monthPayment(doc, input.month);
   if (!payment) return rejected("Měsíc nemá platbu.");
-  const dateError = paymentDateError(input.date, ctx.now);
+  const dateError = pastDateError(input.date, ctx.now);
   if (dateError) return rejected(dateError);
 
   const changed = { ...payment, date: input.date };

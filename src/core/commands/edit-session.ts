@@ -1,6 +1,6 @@
 import { rejected, type Command } from "../command.ts";
 import type { Session } from "../doc.ts";
-import { sessionDateError } from "../months.ts";
+import { pastDateError } from "../dates.ts";
 import { decimalPlaces, parseDecimal } from "../parse.ts";
 import { calculateSession, type SessionInputs } from "../session-calc.ts";
 
@@ -31,7 +31,7 @@ export const editSession: Command<EditSessionInput> = (doc, input, ctx) => {
   const existing = doc.sessions.find((session) => session.id === input.id);
   if (!existing) return rejected("Nabíjení už neexistuje.");
 
-  const dateError = sessionDateError(input.date, ctx.now);
+  const dateError = pastDateError(input.date, ctx.now);
   if (dateError) return rejected(dateError);
   if (!doc.cars.some((car) => car.id === input.carId)) return rejected("Vyberte auto.");
 

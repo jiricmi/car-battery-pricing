@@ -1,7 +1,7 @@
 import { rejected, type Command } from "../command.ts";
 import { monthPayment } from "../month-overview.ts";
 import { monthTotal, sessionsInMonth } from "../months.ts";
-import { paymentDateError } from "../payment-date.ts";
+import { pastDateError } from "../dates.ts";
 
 export type MarkPaidInput = {
   /** "YYYY-MM". */
@@ -14,7 +14,7 @@ export type MarkPaidInput = {
 export const markPaid: Command<MarkPaidInput> = (doc, input, ctx) => {
   if (sessionsInMonth(doc, input.month).length === 0) return rejected("Měsíc nemá žádná nabíjení.");
   if (monthPayment(doc, input.month)) return rejected("Měsíc už je zaplacený.");
-  const dateError = paymentDateError(input.date, ctx.now);
+  const dateError = pastDateError(input.date, ctx.now);
   if (dateError) return rejected(dateError);
 
   const payment = { month: input.month, date: input.date, amount: monthTotal(doc, input.month) };
