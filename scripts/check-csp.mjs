@@ -20,7 +20,7 @@ if (metas.length === 0) {
 } else {
   const [meta] = metas;
   const content = /\bcontent\s*=\s*"([^"]*)"|\bcontent\s*=\s*'([^']*)'/i.exec(meta[0]);
-  const policy = content ? (content[1] ?? content[2]) : "";
+  const policy = decodeEntities(content ? (content[1] ?? content[2]) : "");
   const directives = new Map(
     policy
       .split(";")
@@ -45,6 +45,15 @@ if (metas.length === 0) {
   if (firstResource !== -1 && firstResource < meta.index) {
     problems.push("the CSP meta tag must come before the first script or stylesheet");
   }
+}
+
+// The browser decodes character references in attribute values (&#39; is ').
+function decodeEntities(text) {
+  const named = { amp: "&", apos: "'", quot: '"', lt: "<", gt: ">" };
+  return text.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (entity, ref) => {
+    if (ref[0] !== "#") return named[ref.toLowerCase()] ?? entity;
+    return String.fromCodePoint(ref[1] === "x" || ref[1] === "X" ? parseInt(ref.slice(2), 16) : Number(ref.slice(1)));
+  });
 }
 
 if (problems.length > 0) {
