@@ -13,6 +13,7 @@ import {
   monthDetail,
   monthStatusLabel,
   setPaymentDate,
+  settlePayment,
   type MonthDetail,
   type MonthSessionRow,
 } from "../../core/index.ts";
@@ -22,6 +23,7 @@ import type { Page, ScreenContext } from "../../app/screen.ts";
 import { showToast } from "../../app/toast.ts";
 import { twoStepButton } from "../../app/two-step-button.ts";
 import { capitalize } from "./capitalize.ts";
+import { sessionEditorPage } from "./session-editor.ts";
 
 /** The detail of one "YYYY-MM" month; re-reads the document on every render. */
 export function monthDetailPage(month: string): Page {
@@ -37,7 +39,7 @@ export function monthDetailPage(month: string): Page {
           { class: "month-detail__body" },
           summaryCard(detail),
           paymentCard(ctx, detail),
-          sessionList(detail),
+          sessionList(ctx, detail),
         ),
       );
     },
@@ -98,7 +100,7 @@ function paymentCard(ctx: ScreenContext, detail: MonthDetail): HTMLElement | nul
       ? null
       : h("p", { class: `month-status month-status--${status.kind}` }, monthStatusLabel(status)),
     field("payment-date", "Datum platby", date),
-    // Slot for "Vyrovnat" (#19), shown only on Doplatit.
+    status.kind === "underpaid" ? settleButton(ctx, detail) : null,
     cancel,
   );
 }
@@ -123,12 +125,26 @@ function markPaidForm(ctx: ScreenContext, detail: MonthDetail): HTMLElement {
   return form;
 }
 
-function sessionList(detail: MonthDetail): HTMLElement {
+/**
+ * "Vyrovnat" (only on Doplatit): the Payment takes the current Month total
+ * and today's date, which stays editable in the date field above.
+ */
+function settleButton(ctx: ScreenContext, detail: MonthDetail): HTMLElement {
+  const button = h("button", { class: "button button--primary", type: "button" }, "Vyrovnat");
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    const today = localDate(ctx.app.context().now);
+    const result = await ctx.app.apply(settlePayment, { month: detail.month, date: today });
+    button.disabled = false;
+    showToast(result.ok ? `Vyrovnáno: ${formatCzk(detail.total)}` : result.error, result.ok ? "info" : "error");
+  });
+  return button;
+}
+
+function sessionList(ctx: ScreenContext, detail: MonthDetail): HTMLElement {
   if (detail.sessions.length === 0) return h("p", { class: "screen__empty" }, "Měsíc nemá žádná nabíjení.");
-  // Slot for #19: pass the ScreenContext in and give each row
-  // `onOpen: (row) => ctx.nav.push(sessionEditorPage(row.session))`
-  // to open the Session editor on tap.
-  return h("ul", { class: "session-list" }, ...detail.sessions.map((row) => sessionRow(row)));
+  const onOpen = (row: MonthSessionRow): void => ctx.nav.push(sessionEditorPage(row.id));
+  return h("ul", { class: "session-list" }, ...detail.sessions.map((row) => sessionRow(row, onOpen)));
 }
 
 /** One Session: date, Car, inputs, `kWh × price = cost`, note. Tappable when `onOpen` is given. */
