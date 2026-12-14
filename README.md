@@ -1,5 +1,124 @@
 # car-battery-pricing
 
-Offline Android app for logging electric car charging sessions and calculating what to pay for the electricity at the night (low) tariff price.
+Offline Android app **Nabíjení** for logging electric car charging sessions and calculating what to pay for the electricity at the night (low) tariff price.
 
-Planning happens in [GitHub Issues](https://github.com/jiricmi/car-battery-pricing/issues/1); decisions in [`docs/adr/`](docs/adr/).
+Planning happens in [GitHub Issues](https://github.com/jiricmi/car-battery-pricing/issues/1); the detailed spec is [`docs/spec.md`](docs/spec.md), terms are in [`GLOSSARY.md`](GLOSSARY.md), decisions in [`docs/adr/`](docs/adr/).
+
+The app is a TypeScript + Vite web app wrapped in a Capacitor APK. It is built on the laptop and installed over ADB; it is not hosted or published anywhere ([ADR 0001](docs/adr/0001-capacitor-apk-instead-of-pwa.md)).
+
+## Code layout
+
+- `src/core/`: the domain core. Pure TypeScript, no DOM, no Capacitor; the only automatically tested module. Import it only through `src/core/index.ts`. Every change is a command in `src/core/commands/` (`(doc, rawInput, ctx) → { ok, doc } | { ok: false, error }`, never mutating); "now" and the ID generator come in through `ctx`.
+- `src/adapters/`: thin wrappers around Capacitor plugins (back button, Preferences storage, Backup files and the share sheet in `files.ts`, Backup status).
+- `src/screens/`: the tab screens and full-screen pages. They read `ctx.app.doc` and change it only through `ctx.app.apply(command, input)`.
+- `src/app/`: the shell (navigation stack, bottom tab bar), the app controller (load, apply command → persist → after-persist hooks → re-render), toasts and shared DOM helpers and styles. Destructive actions use `twoStepButton({ label, onConfirm })` from `src/app/two-step-button.ts`, never `confirm()`.
+- `android/`: the generated Capacitor Android project.
+
+### Backup
+
+After every change the after-persist hook in `src/app/auto-backup.ts` writes the whole document to `Documents/Nabijeni/zaloha.json` and `Documents/Nabijeni/zaloha-YYYY-MM.json` (current month, never pruned). File names come from the core (`automaticBackupFiles`, `preImportBackupFile`, `sharedBackupFile`); write any of them with `writeBackupFile(name, text)` from `src/adapters/files.ts`. A failed write only warns (toast + Nastavení); the last Backup time is kept in the Preferences keys `backup.lastSuccessAt` / `backup.failedAt`, not in the document. In `npm run dev` the files land in the browser's IndexedDB and "Sdílet zálohu" downloads the file instead of opening a share sheet.
+
+"Obnovit ze zálohy" (`src/app/restore.ts`; in Nastavení, on Zápis at first run, and in the unreadable-storage banner) picks a file, previews it (`backupSummary`) and on confirm runs `app.replace(restoreBackup, { text }, keepCopy)`: the current data (or the unreadable stored text) goes to `zaloha-pred-importem-….json` first, and if that copy fails nothing is replaced. The document is always replaced, never merged. `app.replace` is the only change allowed while stored data is unreadable; the banner's "Začít s prázdnými daty" uses it with `startEmpty`.
+
+## Dev environment
+
+Everything comes from the Nix flake: Node 24, JDK 21, the Android SDK (platform 36, build-tools 35.0.0, `adb`) and the TypeScript language server.
+
+```sh
+nix develop          # enter the devShell
+npm install          # first time, or after package.json changes
+```
+
+The first `nix develop` downloads the Android SDK (a few hundred MB).
+
+Capacitor 8 compiles with Java 21, so the devShell provides JDK 21 rather than JDK 17.
+
+**Fallback without `androidenv`** (e.g. a newer SDK version nixpkgs doesn't have yet): download the Android [command-line tools](https://developer.android.com/studio#command-line-tools-only), unpack them to `~/Android/Sdk/cmdline-tools/latest/`, then:
+
+```sh
+export ANDROID_HOME=~/Android/Sdk
+~/Android/Sdk/cmdline-tools/latest/bin/sdkmanager "platforms;android-36" "build-tools;35.0.0" "platform-tools"
+export PATH="$ANDROID_HOME/platform-tools:$PATH"
+```
+
+## Run in a desktop browser
+
+```sh
+npm run dev
+```
+
+Open the printed URL. Use the browser's device toolbar with a 360 px wide viewport to check the phone layout. The Escape key stands in for the Android back button.
+
+## Tests and typecheck
+
+```sh
+npm test              # Vitest, domain core in plain Node
+npm run test:watch
+npm run typecheck     # tsc, plus a check that src/core imports neither the DOM nor Capacitor
+npm run build         # typecheck, then vite build into dist/
+```
+
+CI (GitHub Actions) runs the typecheck and the tests on every push. The APK is built only locally.
+
+## Release keystore
+
+The APK is always signed with our own release keystore, never the debug keystore. The keystore and its passwords live outside the repo. **Without this keystore no update can be installed over the existing app**; the app would have to be uninstalled, which wipes its data.
+
+Create it once (keep the passwords in your password manager):
+
+```sh
+mkdir -p ~/.config/nabijeni && chmod 700 ~/.config/nabijeni
+keytool -genkeypair -v -keystore ~/.config/nabijeni/nabijeni-release.jks \
+  -alias nabijeni -keyalg RSA -keysize 4096 -validity 36500
+```
+
+The keystore is PKCS12, so the key password is the same as the keystore password. Then create `~/.config/nabijeni/keystore.properties` (absolute paths only, no `~`):
+
+```properties
+storeFile=/home/<you>/.config/nabijeni/nabijeni-release.jks
+storePassword=<keystore password>
+keyAlias=nabijeni
+keyPassword=<key password>
+```
+
+```sh
+chmod 600 ~/.config/nabijeni/keystore.properties
+```
+
+To keep the file elsewhere, point `NABIJENI_KEYSTORE_PROPERTIES` at it. A release build fails with a clear message if the file or one of its keys is missing.
+
+**Back up the keystore**: copy `nabijeni-release.jks` (and `keystore.properties`, or the passwords) to at least one place off the laptop, e.g. an encrypted USB stick and your password manager's file attachments. Check the backup restores: `keytool -list -keystore <copy> -alias nabijeni`.
+
+## Build the signed APK
+
+```sh
+npm run android:release
+```
+
+This builds the web app, syncs it into `android/` and runs `./gradlew assembleRelease`. The APK is `android/app/build/outputs/apk/release/app-release.apk`.
+
+For an update, raise `versionCode` (and `versionName`) in `android/app/build.gradle` before building.
+
+## Install on the phone
+
+Enable **Developer options** on the phone (tap *Build number* 7 times) and turn on **USB debugging**.
+
+**Over USB:**
+
+```sh
+adb devices                       # confirm the phone and accept the prompt on it
+adb install -r android/app/build/outputs/apk/release/app-release.apk
+```
+
+**Over Wi-Fi** (Android 11+, phone and laptop on the same network):
+
+1. On the phone: *Developer options → Wireless debugging* → on → *Pair device with pairing code*.
+2. On the laptop, with the IP, port and code shown in that dialog:
+
+   ```sh
+   adb pair <phone-ip>:<pairing-port>    # enter the pairing code
+   adb connect <phone-ip>:<port>          # the port shown on the Wireless debugging screen
+   adb install -r android/app/build/outputs/apk/release/app-release.apk
+   ```
+
+`adb install -r` replaces the app and keeps its data, as long as the APK is signed with the same release keystore.

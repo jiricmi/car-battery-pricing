@@ -1,0 +1,152 @@
+import { describe, expect, it } from "vitest";
+import { loadDocument, markSaved, serializeDocument, type CommandContext, type Doc } from "./index.ts";
+
+/** A fixed clock and a predictable ID generator, as the app would inject. */
+function testContext(now = "2026-11-30T21:15:00.000Z"): CommandContext {
+  let counter = 0;
+  return { now: new Date(now), newId: () => `id-${++counter}` };
+}
+
+describe("loading the document from storage", () => {
+  it("empty storage yields the default document: Moje auto, 77 kWh, 12 %, no price", () => {
+    const result = loadDocument(null, testContext());
+
+    expect(result).toEqual({
+      ok: true,
+      empty: true,
+      doc: {
+        format: "car-battery-pricing",
+        schemaVersion: 1,
+        savedAt: "2026-11-30T21:15:00.000Z",
+        settings: { price: null },
+        cars: [{ id: "id-1", name: "Moje auto", cap: 77, loss: 12 }],
+        sessions: [],
+        payments: [],
+      },
+    });
+  });
+});
+
+/** A document using every kind of record, as a Backup from real use would. */
+const fullDoc: Doc = {
+  format: "car-battery-pricing",
+  schemaVersion: 1,
+  savedAt: "2026-12-01T07:00:00.000Z",
+  settings: { price: 4.03 },
+  cars: [
+    { id: "car-1", name: "Moje auto", cap: 77, loss: 12 },
+    { id: "car-2", name: "Zoe", cap: 52, loss: 10.5 },
+  ],
+  sessions: [
+    {
+      id: "s-1",
+      date: "2026-11-02",
+      carId: "car-1",
+      kwh: 51.74,
+      price: 4.03,
+      note: "",
+      created: "2026-11-02T22:00:00.000Z",
+      mode: "pct",
+      p1: 20,
+      p2: 80,
+      cap: 77,
+      loss: 12,
+    },
+    {
+      id: "s-2",
+      date: "2026-11-15",
+      carId: "car-2",
+      kwh: 12.5,
+      price: 4.03,
+      note: "z nabíječky; \"rychle\"",
+      created: "2026-11-15T20:00:00.000Z",
+      updated: "2026-11-16T08:00:00.000Z",
+      mode: "kwh",
+    },
+    {
+      id: "s-3",
+      date: "2026-11-30",
+      carId: "car-1",
+      kwh: 18.4,
+      price: 4.5,
+      note: "přes půlnoc\ndo prosince",
+      created: "2026-11-30T23:30:00.000Z",
+      mode: "meter",
+      start: 1250.5,
+      end: 1268.9,
+    },
+  ],
+  payments: [{ month: "2026-11", date: "2026-12-01", amount: 340 }],
+};
+
+describe("serializing and loading back", () => {
+  it("returns the same document (export followed by import = same data)", () => {
+    const result = loadDocument(serializeDocument(fullDoc), testContext());
+
+    expect(result).toEqual({ ok: true, empty: false, doc: fullDoc });
+  });
+
+  it("stamps the time of the write into savedAt and keeps everything else", () => {
+    const saved = markSaved(fullDoc, new Date("2026-12-14T18:30:00.000Z"));
+
+    expect(saved).toEqual({ ...fullDoc, savedAt: "2026-12-14T18:30:00.000Z" });
+    expect(fullDoc.savedAt).toBe("2026-12-01T07:00:00.000Z");
+  });
+});
+
+describe("rejecting data the app can't read", () => {
+  it("rejects invalid JSON with a message instead of falling back to the default document", () => {
+    expect(loadDocument('{"format": "car-battery-pricing",', testContext())).toEqual({
+      ok: false,
+      reason: "invalid-json",
+      message: "Data nejsou platný JSON.",
+    });
+  });
+
+  it.each([
+    ["another app's format", JSON.stringify({ ...fullDoc, format: "something-else" })],
+    ["the original brief's settings/session/paid format", JSON.stringify({ settings: { price: 4.03, cap: 77, loss: 12 }, sessions: [], paid: {} })],
+    ["JSON that isn't an object", "[1, 2, 3]"],
+    ["JSON null", "null"],
+  ])("rejects %s as a wrong format", (_case, raw) => {
+    expect(loadDocument(raw, testContext())).toEqual({
+      ok: false,
+      reason: "wrong-format",
+      message: "Nejde o data aplikace Nabíjení.",
+    });
+  });
+
+  it("rejects a Backup from a newer app version (higher schemaVersion)", () => {
+    const fromTheFuture = JSON.stringify({ ...fullDoc, schemaVersion: 2, newField: true });
+
+    expect(loadDocument(fromTheFuture, testContext())).toEqual({
+      ok: false,
+      reason: "newer-version",
+      message: "Záloha je z novější verze aplikace",
+    });
+  });
+
+  const [pctSession, kwhSession, meterSession] = fullDoc.sessions;
+  it.each([
+    ["no schemaVersion", { ...fullDoc, schemaVersion: undefined }],
+    ["schemaVersion 0", { ...fullDoc, schemaVersion: 0 }],
+    ["a price given as text", { ...fullDoc, settings: { price: "4,03" } }],
+    ["no settings", { ...fullDoc, settings: undefined }],
+    ["cars that aren't a list", { ...fullDoc, cars: {} }],
+    ["no Car at all", { ...fullDoc, cars: [] }],
+    ["a Car without a name", { ...fullDoc, cars: [{ id: "car-1", cap: 77, loss: 12 }] }],
+    ["a Session of an unknown mode", { ...fullDoc, sessions: [{ ...kwhSession, mode: "reading" }] }],
+    ["a pct Session without its snapshot", { ...fullDoc, sessions: [{ ...pctSession, cap: undefined }] }],
+    ["a meter Session without its end", { ...fullDoc, sessions: [{ ...meterSession, end: null }] }],
+    ["a Session with a malformed date", { ...fullDoc, sessions: [{ ...kwhSession, date: "15.11.2026" }] }],
+    ["a Session of a missing Car", { ...fullDoc, sessions: [{ ...kwhSession, carId: "car-9" }] }],
+    ["a Payment without an amount", { ...fullDoc, payments: [{ month: "2026-11", date: "2026-12-01" }] }],
+    ["two Payments for one month", { ...fullDoc, payments: [fullDoc.payments[0], fullDoc.payments[0]] }],
+  ])("rejects a document with %s as damaged", (_case, damaged) => {
+    expect(loadDocument(JSON.stringify(damaged), testContext())).toEqual({
+      ok: false,
+      reason: "invalid-data",
+      message: "Data jsou poškozená.",
+    });
+  });
+});

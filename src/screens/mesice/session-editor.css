@@ -1,0 +1,38 @@
+/* Session editor: full screen, with a sticky before → after panel. */
+
+.session-editor__row,
+.session-editor__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  column-gap: 12px;
+}
+
+.session-editor__error {
+  margin: 0 0 16px;
+}
+
+.session-editor__delete {
+  width: 100%;
+}
+
+.session-editor__panel {
+  position: sticky;
+  bottom: var(--inset-bottom);
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  font-variant-numeric: tabular-nums;
+}
+
+.session-editor__line {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.session-editor__line + .session-editor__line {
+  margin-top: 4px;
+}
+
+.session-editor__line--session {
+  font-weight: 600;
+}

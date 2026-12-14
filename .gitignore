@@ -1,1 +1,11 @@
 .scratch/
+node_modules/
+dist/
+*.local
+.DS_Store
+result
+
+# Release signing material never goes into the repo
+*.jks
+*.keystore
+keystore.properties

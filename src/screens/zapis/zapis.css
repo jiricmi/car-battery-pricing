@@ -1,0 +1,78 @@
+/* Zápis: logging a Session. */
+
+.zapis__month {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+
+.zapis__month strong {
+  color: var(--text);
+}
+
+.zapis__row {
+  display: grid;
+  /* Stacks below ~360 px of card width so "Moje auto (77 kWh)" fits. */
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  column-gap: 12px;
+}
+
+.zapis__mode-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  column-gap: 12px;
+}
+
+.zapis__preview {
+  min-height: 1.4em;
+  margin: 4px 0 12px;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.zapis__error {
+  margin: 0 0 12px;
+}
+
+.zapis__submit {
+  width: 100%;
+}
+
+.zapis__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.mode-switch {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.mode-switch__option {
+  min-height: 44px;
+  padding: 4px 6px;
+  border: 0;
+  border-inline-start: 1px solid var(--border);
+  background: var(--bg);
+  font-size: 0.875rem;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.mode-switch__option:first-child {
+  border-inline-start: 0;
+}
+
+.mode-switch__option[aria-checked="true"] {
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
