@@ -11,6 +11,7 @@ import {
   type CommandResult,
 } from "../../core/index.ts";
 import { h } from "../../app/dom.ts";
+import { field } from "../../app/field.ts";
 import { pageHeader } from "../../app/page-header.ts";
 import type { Page, ScreenContext } from "../../app/screen.ts";
 import { showToast } from "../../app/toast.ts";
@@ -74,7 +75,7 @@ export function carEditorPage({ carId, onSaved }: CarEditorOptions = {}): Page {
           touched = true;
           update();
         });
-        return h("div", { class: "field" }, h("label", { class: "field__label", for: id }, label), element);
+        return field(id, label, element);
       };
 
       const form = h(

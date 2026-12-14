@@ -1,5 +1,6 @@
 import { formatDecimal, formatPricePerKwh, setPrice } from "../../core/index.ts";
 import { h } from "../../app/dom.ts";
+import { field } from "../../app/field.ts";
 import type { ScreenContext } from "../../app/screen.ts";
 import { showToast } from "../../app/toast.ts";
 
@@ -35,13 +36,7 @@ export function priceSection(ctx: ScreenContext): PriceSection {
       {},
       price === null ? "Cena zatím není nastavená." : `Aktuální cena: ${formatPricePerKwh(price)}`,
     ),
-    h(
-      "div",
-      { class: "field" },
-      h("label", { class: "field__label", for: "price" }, "Nová cena (Kč/kWh, včetně DPH)"),
-      input,
-      error,
-    ),
+    field("price", "Nová cena (Kč/kWh, včetně DPH)", input, error),
     save,
     h("p", { class: "card__hint" }, "Změna platí jen pro nová nabíjení, zapsaná se nepřepočítají."),
   );

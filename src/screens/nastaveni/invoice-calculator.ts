@@ -1,6 +1,7 @@
 import "./invoice-calculator.css";
 import { formatPricePerKwh, invoicePrice, type InvoicePriceInput } from "../../core/index.ts";
 import { h } from "../../app/dom.ts";
+import { field } from "../../app/field.ts";
 
 type ItemKey = Exclude<keyof InvoicePriceInput, "pricesExcludeVat">;
 
@@ -28,13 +29,7 @@ export function invoiceCalculator(onUse: (price: number) => void): HTMLElement {
       autocomplete: "off",
       placeholder,
     });
-    const field = h(
-      "div",
-      { class: "field" },
-      h("label", { class: "field__label", for: `invoice-${key}` }, `${label} (Kč/MWh)`),
-      input,
-    );
-    return { key, input, field };
+    return { key, input, element: field(`invoice-${key}`, `${label} (Kč/MWh)`, input) };
   });
 
   const excludesVat = h("input", { type: "checkbox", id: "invoice-vat", checked: true });
@@ -70,7 +65,7 @@ export function invoiceCalculator(onUse: (price: number) => void): HTMLElement {
       { class: "card__hint invoice__intro" },
       "Opište ceny za nízký tarif v Kč/MWh. Stálé měsíční platby nezadávejte.",
     ),
-    ...inputs.map(({ field }) => field),
+    ...inputs.map(({ element }) => element),
     h("label", { class: "invoice__toggle", for: "invoice-vat" }, excludesVat, "Ceny jsou bez DPH"),
     result,
     use,

@@ -14,6 +14,7 @@ import {
   sessionCost,
 } from "../core/index.ts";
 import { h } from "../app/dom.ts";
+import { field } from "../app/field.ts";
 import type { ScreenContext, TabScreen } from "../app/screen.ts";
 import { showToast } from "../app/toast.ts";
 import { carEditorPage } from "./auta/car-editor.ts";
@@ -159,10 +160,6 @@ function logForm(ctx: ScreenContext): HTMLElement {
   renderMode();
   update();
   return form;
-}
-
-function field(id: string, label: string, input: HTMLElement): HTMLElement {
-  return h("div", { class: "field" }, h("label", { class: "field__label", for: id }, label), input);
 }
 
 function numberField(

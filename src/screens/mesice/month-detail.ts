@@ -18,6 +18,7 @@ import {
   type MonthSessionRow,
 } from "../../core/index.ts";
 import { h } from "../../app/dom.ts";
+import { field } from "../../app/field.ts";
 import { pageHeader } from "../../app/page-header.ts";
 import type { Page, ScreenContext } from "../../app/screen.ts";
 import { showToast } from "../../app/toast.ts";
@@ -178,8 +179,4 @@ function dateInput(id: string, value: string, ctx: ScreenContext): HTMLInputElem
     value,
     max: localDate(ctx.app.context().now),
   });
-}
-
-function field(id: string, label: string, input: HTMLElement): HTMLElement {
-  return h("div", { class: "field" }, h("label", { class: "field__label", for: id }, label), input);
 }

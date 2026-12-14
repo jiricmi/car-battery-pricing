@@ -16,6 +16,7 @@ import {
   type SessionEditDraft,
 } from "../../core/index.ts";
 import { h } from "../../app/dom.ts";
+import { field } from "../../app/field.ts";
 import { pageHeader } from "../../app/page-header.ts";
 import type { Page, ScreenContext } from "../../app/screen.ts";
 import { showToast } from "../../app/toast.ts";
@@ -203,8 +204,4 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
     ),
     panel,
   );
-}
-
-function field(id: string, label: string, input: HTMLElement): HTMLElement {
-  return h("div", { class: "field" }, h("label", { class: "field__label", for: id }, label), input);
 }
