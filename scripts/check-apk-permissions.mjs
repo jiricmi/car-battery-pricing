@@ -1,4 +1,4 @@
-// Fails if the built APK requests any Android permission (ADR 0003).
+// Fails if the built APK requests any Android permission (ADR 0003, ticket #31).
 // Reads what the APK actually requests after manifest merging, so it also
 // catches permissions added by Capacitor, plugins or libraries.
 // Usage: node scripts/check-apk-permissions.mjs [path/to/app.apk]
@@ -28,9 +28,18 @@ function findAapt2() {
   return join(buildTools, versions[0], "aapt2");
 }
 
-if (!existsSync(apk)) fail(`APK not found: ${apk}. Build it first (see README).`);
+if (!existsSync(apk)) fail(`${apk} not found. Build it first (see README).`);
 
-const dump = execFileSync(findAapt2(), ["dump", "permissions", apk], { encoding: "utf8" });
+const aapt2 = findAapt2();
+let dump;
+try {
+  dump = execFileSync(aapt2, ["dump", "permissions", apk], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+} catch (error) {
+  fail(`Running ${aapt2} on ${apk} failed: ${error.stderr?.trim() || error.message}`);
+}
 const requested = [...dump.matchAll(/^uses-permission(?:-sdk-23)?: name='([^']+)'/gm)].map(
   (match) => match[1],
 );
@@ -42,4 +51,3 @@ if (requested.length > 0) {
       '\nRemove each in android/app/src/main/AndroidManifest.xml with tools:node="remove".',
   );
 }
-console.log(`${apk} requests no permissions.`);
