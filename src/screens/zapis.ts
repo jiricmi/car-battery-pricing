@@ -12,13 +12,13 @@ import {
   monthTotal,
   PRICE_NOT_SET,
   sessionCost,
-  type SessionMode,
 } from "../core/index.ts";
 import { h } from "../app/dom.ts";
 import type { ScreenContext, TabScreen } from "../app/screen.ts";
 import { showToast } from "../app/toast.ts";
 import { carEditorPage } from "./auta/car-editor.ts";
 import { ADD_CAR_OPTION, carSelect } from "./zapis/car-select.ts";
+import { MODE_FIELDS, MODES, type ModeField } from "./session-modes.ts";
 import { firstRunCard } from "./zapis/first-run.ts";
 import {
   clearDraft,
@@ -30,26 +30,7 @@ import {
   type ZapisDraft,
 } from "./zapis/draft.ts";
 
-const MODES: readonly { mode: SessionMode; label: string }[] = [
-  { mode: "pct", label: "Procenta baterie" },
-  { mode: "kwh", label: "Odečet" },
-  { mode: "meter", label: "Elektroměr od–do" },
-];
-
-type TextField = "p1" | "p2" | "kwh" | "start" | "end";
-
-/** The inputs of each mode: draft field, label, placeholder. */
-const MODE_FIELDS: Record<SessionMode, readonly { field: TextField; label: string; placeholder: string }[]> = {
-  pct: [
-    { field: "p1", label: "Baterie před nabitím (%)", placeholder: "např. 20" },
-    { field: "p2", label: "Baterie po nabití (%)", placeholder: "např. 80" },
-  ],
-  kwh: [{ field: "kwh", label: "Odečteno (kWh)", placeholder: "např. 12,5" }],
-  meter: [
-    { field: "start", label: "Elektroměr od (kWh)", placeholder: "např. 1250,5" },
-    { field: "end", label: "Elektroměr do (kWh)", placeholder: "např. 1268,9" },
-  ],
-};
+type TextField = ModeField;
 
 export const zapisScreen: TabScreen = {
   tab: "zapis",
