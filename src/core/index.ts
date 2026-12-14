@@ -35,6 +35,10 @@ export {
 } from "./session-calc.ts";
 export { defaultCarId } from "./default-car.ts";
 
+// Cars
+export { carUsage, lastUsedCarId, type CarUsage } from "./default-car.ts";
+export type { CarFieldsInput } from "./car-fields.ts";
+
 // Months
 export {
   currentMonth,

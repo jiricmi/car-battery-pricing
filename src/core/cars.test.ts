@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   addCar,
+  carUsage,
   deleteCar,
   editCar,
+  lastUsedCarId,
   loadDocument,
   logSession,
   setPrice,
@@ -140,6 +142,29 @@ describe("deleting a Car (spec case 17)", () => {
       ok: false,
       error: "Nelze smazat poslední auto",
     });
+  });
+});
+
+describe("Car usage on the Auta list", () => {
+  it("counts each Car's Sessions and total kWh, and marks the Car of the last logged Session", () => {
+    let doc = apply(setPrice(defaultDoc(), { price: "4,03" }, testContext()));
+    doc = apply(addCar(doc, { name: "Zoe", cap: "52", loss: "10" }, testContext()));
+    const [mine, zoe] = doc.cars.map((car) => car.id) as [string, string];
+    const at = (hour: number) => testContext(new Date(2026, 10, 30, hour));
+    doc = apply(logSession(doc, pctInput(mine), at(8))); // 51,74 kWh
+    doc = apply(logSession(doc, { ...pctInput(mine), inputs: { mode: "kwh", kwh: "10,26" } }, at(10)));
+    doc = apply(logSession(doc, pctInput(zoe), at(9))); // 60 % × 52 × 1,10 = 34,32 kWh
+
+    expect(carUsage(doc, mine)).toEqual({ sessions: 2, kwh: 62 });
+    expect(carUsage(doc, zoe)).toEqual({ sessions: 1, kwh: 34.32 });
+    expect(lastUsedCarId(doc)).toBe(mine);
+  });
+
+  it("has no last used Car and zero usage while nothing is logged", () => {
+    const doc = defaultDoc();
+
+    expect(carUsage(doc, doc.cars[0]!.id)).toEqual({ sessions: 0, kwh: 0 });
+    expect(lastUsedCarId(doc)).toBeNull();
   });
 });
 
