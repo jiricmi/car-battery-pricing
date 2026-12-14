@@ -1,10 +1,12 @@
 // Public interface of the domain core. Screens, adapters and the app
 // controller import from here only, never from the core's internal files.
+// Export only what they (or the core's tests) use; command input types
+// stay exported as part of each command's contract.
 
 // Document lifecycle
 export type { CommandContext } from "./context.ts";
-export type { Car, Doc, Payment, Session, SessionMode, Settings } from "./doc.ts";
-export { isFirstRun, loadDocument, type LoadRejection, type LoadResult } from "./load.ts";
+export type { Car, Doc, Payment, Session, SessionMode } from "./doc.ts";
+export { isFirstRun, loadDocument } from "./load.ts";
 export { markSaved, serializeDocument } from "./serialize.ts";
 
 // Backup files
@@ -32,17 +34,9 @@ export { editCar, type EditCarInput } from "./commands/edit-car.ts";
 export { deleteCar, type DeleteCarInput } from "./commands/delete-car.ts";
 
 // Sessions
-export {
-  calculateSession,
-  PRICE_NOT_SET,
-  sessionCost,
-  type SessionCalculation,
-  type SessionInputs,
-  type SessionModeFields,
-  type SessionRates,
-} from "./session-calc.ts";
+export { calculateSession, PRICE_NOT_SET, sessionCost, type SessionInputs } from "./session-calc.ts";
 export { defaultCarId } from "./default-car.ts";
-export { logPreview, logSessionInput, type LogDraft, type LogPreview } from "./log-preview.ts";
+export { logPreview, logSessionInput, type LogDraft } from "./log-preview.ts";
 
 // Session editor
 export { editSession, type EditSessionInput } from "./commands/edit-session.ts";
@@ -55,7 +49,7 @@ export {
   withDraftMode,
   type SessionEditDraft,
 } from "./session-edit-draft.ts";
-export { sessionEditImpact, type MonthImpact, type SessionEditImpact } from "./session-edit-impact.ts";
+export { sessionEditImpact } from "./session-edit-impact.ts";
 
 // Cars
 export { carUsage, type CarUsage } from "./cars.ts";
@@ -63,33 +57,13 @@ export { lastUsedCarId } from "./default-car.ts";
 export type { CarFieldsInput } from "./car-fields.ts";
 
 // Dates and months
-export { currentMonth, localDate, monthOf } from "./dates.ts";
+export { currentMonth, localDate } from "./dates.ts";
 export { monthKwh, monthTotal, sessionMonth, sessionsInMonth } from "./months.ts";
 
 // Měsíce: month list, status, Outstanding
-export {
-  listedMonths,
-  listMonths,
-  monthDifference,
-  monthPayment,
-  monthStatus,
-  outstanding,
-  type MonthStatus,
-  type MonthSummary,
-} from "./month-overview.ts";
-export {
-  monthDetail,
-  monthSessionsInOrder,
-  type MonthDetail,
-  type MonthSessionRow,
-} from "./month-detail.ts";
-export {
-  formatDay,
-  formatMonth,
-  formatSessionInputs,
-  monthStatusLabel,
-  SESSION_MODES,
-} from "./month-format.ts";
+export { listMonths, outstanding, type MonthSummary } from "./month-overview.ts";
+export { monthDetail, type MonthDetail, type MonthSessionRow } from "./month-detail.ts";
+export { formatDay, formatMonth, monthStatusLabel, SESSION_MODES } from "./month-format.ts";
 
 // Statement CSV (Vyúčtování)
 export { statement, type Statement } from "./statement.ts";
@@ -109,8 +83,4 @@ export { round2, roundToCzk } from "./money.ts";
 export { parseDecimal } from "./parse.ts";
 
 // Invoice price calculator
-export {
-  invoicePrice,
-  type InvoicePriceInput,
-  type InvoicePriceResult,
-} from "./invoice-price.ts";
+export { invoicePrice, type InvoicePriceInput } from "./invoice-price.ts";

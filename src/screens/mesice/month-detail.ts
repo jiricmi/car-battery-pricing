@@ -146,9 +146,11 @@ function sessionList(ctx: ScreenContext, detail: MonthDetail): HTMLElement {
   return h("ul", { class: "session-list" }, ...detail.sessions.map((row) => sessionRow(row, onOpen)));
 }
 
-/** One Session: date, Car, inputs, `kWh × price = cost`, note. Tappable when `onOpen` is given. */
-function sessionRow(row: MonthSessionRow, onOpen?: (row: MonthSessionRow) => void): HTMLElement {
-  const content: (HTMLElement | null)[] = [
+/** One Session: date, Car, inputs, `kWh × price = cost`, note; tapping it calls `onOpen`. */
+function sessionRow(row: MonthSessionRow, onOpen: (row: MonthSessionRow) => void): HTMLElement {
+  const button = h(
+    "button",
+    { class: "session-row session-row--button", type: "button" },
     h(
       "span",
       { class: "session-row__head" },
@@ -163,10 +165,7 @@ function sessionRow(row: MonthSessionRow, onOpen?: (row: MonthSessionRow) => voi
       `${formatKwh(row.kwh)} × ${formatPricePerKwh(row.price)} = ${formatCost(row.cost)}`,
     ),
     row.note ? h("span", { class: "session-row__note" }, row.note) : null,
-  ];
-  if (!onOpen) return h("li", { class: "session-row" }, ...content);
-
-  const button = h("button", { class: "session-row session-row--button", type: "button" }, ...content);
+  );
   button.addEventListener("click", () => onOpen(row));
   return h("li", {}, button);
 }
