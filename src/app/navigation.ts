@@ -1,6 +1,6 @@
 // Pure navigation state: the selected tab plus a stack of full-screen
-// screens (month detail, editors) pushed on top of it. No DOM here, so the
-// back-button rules are testable in plain Node.
+// screens (month detail, editors) pushed on top of it. No DOM here: the
+// shell renders it and is verified by hand (docs/spec.md §10).
 
 export type Tab = "zapis" | "mesice" | "auta" | "nastaveni";
 
