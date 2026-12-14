@@ -3,6 +3,8 @@
 import type { Doc, Session } from "./doc.ts";
 import { formatSessionInputs } from "./month-format.ts";
 import { monthSessionsInOrder } from "./month-detail.ts";
+import { monthDifference, monthPayment } from "./month-overview.ts";
+import { monthKwh, monthTotal } from "./months.ts";
 import { roundHalfAwayFromZero } from "./money.ts";
 import { sessionCost } from "./session-calc.ts";
 
@@ -22,10 +24,19 @@ const MODE_NAMES: Record<Session["mode"], string> = {
   meter: "Elektroměr od–do",
 };
 
-/** The Statement of `month` ("YYYY-MM"): one row per Session, sorted by date then `created`. */
+/**
+ * The Statement of `month` ("YYYY-MM"): one row per Session, sorted by date
+ * then `created`, then after an empty row `Celkem` (Σ kWh, Σ Částka),
+ * `K úhradě` (Month total) and, with a Payment, `Zaplaceno dne` and `Rozdíl`.
+ */
 export function statement(doc: Doc, month: string): Statement {
   const sessions = monthSessionsInOrder(doc, month);
-  const lines = [HEADER, ...sessions.map((session) => sessionRow(doc, session))];
+  const lines = [
+    HEADER,
+    ...sessions.map((session) => sessionRow(doc, session)),
+    [],
+    ...summaryRows(doc, month, sessions),
+  ];
   return {
     fileName: `vyuctovani-${month}.csv`,
     csv: BOM + lines.map((fields) => `${fields.map(quote).join(";")}\r\n`).join(""),
@@ -43,6 +54,27 @@ function sessionRow(doc: Doc, session: Session): string[] {
     decimal(sessionCost(session), 2),
     session.note,
   ];
+}
+
+function summaryRows(doc: Doc, month: string, sessions: Session[]): string[][] {
+  const costs = sessions.reduce((sum, session) => sum + sessionCost(session), 0);
+  const rows = [
+    summaryRow("Celkem", { kwh: decimal(monthKwh(doc, month), 2), amount: decimal(costs, 2) }),
+    summaryRow("K úhradě", { amount: decimal(monthTotal(doc, month), 0) }),
+  ];
+  const payment = monthPayment(doc, month);
+  if (payment) {
+    rows.push(
+      summaryRow("Zaplaceno dne", { date: csvDate(payment.date), amount: decimal(payment.amount, 0) }),
+      summaryRow("Rozdíl", { amount: decimal(monthDifference(doc, month), 0) }),
+    );
+  }
+  return rows;
+}
+
+/** A summary row: label under Datum, values under Auto, kWh and Částka. */
+function summaryRow(label: string, values: { date?: string; kwh?: string; amount: string }): string[] {
+  return [label, values.date ?? "", "", "", values.kwh ?? "", "", values.amount, ""];
 }
 
 /** pct `20 → 80 % · 77 kWh · ztráty 12 %` (the snapshot), meter `1250,5 → 1268,9`, kwh empty. */

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   loadDocument,
   logSession,
+  markPaid,
+  serializeDocument,
   setPrice,
   statement,
   type CommandContext,
@@ -30,6 +32,14 @@ function docWithPrice(price = "4,03"): Doc {
 
 function log(doc: Doc, date: string, inputs: SessionInputs, note = "", ctx = testContext()): Doc {
   return apply(logSession(doc, { date, carId: doc.cars[0]!.id, note, inputs }, ctx));
+}
+
+/** `doc` as if restored from a Backup that also holds `payments`. */
+function withPayments(doc: Doc, payments: Doc["payments"]): Doc {
+  const raw = { ...JSON.parse(serializeDocument(doc)), payments };
+  const loaded = loadDocument(JSON.stringify(raw), testContext());
+  if (!loaded.ok) throw new Error(`document rejected: ${loaded.message}`);
+  return loaded.doc;
 }
 
 /** The CSV without its BOM, split into rows. */
@@ -85,5 +95,44 @@ describe("Statement CSV", () => {
     expect(csv).toContain(';4,00;"u ""Nováků"""\r\n');
     expect(csv).toContain(';4,00;"první\nřádek"\r\n');
     expect(csv).toContain(";4,00;obyčejná\r\n");
+  });
+});
+
+describe("Statement summary", () => {
+  /** November 2026: 80,14 kWh, Σ 322,9642 Kč → Month total 323 Kč. */
+  function november(): Doc {
+    let doc = docWithPrice("4,03");
+    doc = log(doc, "2026-11-30", { mode: "pct", p1: "20", p2: "80" });
+    doc = log(doc, "2026-11-05", { mode: "meter", start: "1250,5", end: "1268,9" });
+    doc = log(doc, "2026-11-12", { mode: "kwh", kwh: "10" });
+    return doc;
+  }
+
+  it("follows the Sessions after an empty row: Celkem and K úhradě", () => {
+    const lines = rows(statement(november(), "2026-11").csv);
+
+    expect(lines.slice(4)).toEqual(["", "Celkem;;;;80,14;;322,96;", "K úhradě;;;;;;323;", ""]);
+  });
+
+  it("adds Zaplaceno dne and Rozdíl when the month has a Payment", () => {
+    let doc = apply(markPaid(november(), { month: "2026-11", date: "2026-12-01" }, testContext()));
+    doc = log(doc, "2026-11-20", { mode: "kwh", kwh: "1" });
+
+    const lines = rows(statement(doc, "2026-11").csv);
+
+    expect(lines.slice(5)).toEqual([
+      "",
+      "Celkem;;;;81,14;;326,99;",
+      "K úhradě;;;;;;327;",
+      "Zaplaceno dne;01.12.2026;;;;;323;",
+      "Rozdíl;;;;;;4;",
+      "",
+    ]);
+  });
+
+  it("shows an overpaid month as a negative Rozdíl", () => {
+    const doc = withPayments(november(), [{ month: "2026-11", date: "2026-12-01", amount: 330 }]);
+
+    expect(rows(statement(doc, "2026-11").csv).at(-2)).toBe("Rozdíl;;;;;;-7;");
   });
 });
