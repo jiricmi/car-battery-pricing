@@ -17,9 +17,18 @@ import {
 import { h } from "../app/dom.ts";
 import type { ScreenContext, TabScreen } from "../app/screen.ts";
 import { showToast } from "../app/toast.ts";
-import { carSelect } from "./zapis/car-select.ts";
+import { carEditorPage } from "./auta/car-editor.ts";
+import { ADD_CAR_OPTION, carSelect } from "./zapis/car-select.ts";
 import { firstRunCard } from "./zapis/first-run.ts";
-import { clearDraft, currentDraft, draftInputs, draftToInput, isUntouched, type ZapisDraft } from "./zapis/draft.ts";
+import {
+  clearDraft,
+  currentDraft,
+  draftInputs,
+  draftToInput,
+  isUntouched,
+  selectDraftCar,
+  type ZapisDraft,
+} from "./zapis/draft.ts";
 
 const MODES: readonly { mode: SessionMode; label: string }[] = [
   { mode: "pct", label: "Procenta baterie" },
@@ -90,8 +99,20 @@ function logForm(ctx: ScreenContext): HTMLElement {
     update();
   });
 
-  const car = carSelect(doc.cars, draft.carId, "zapis-car");
+  const car = carSelect(doc.cars, draft.carId, "zapis-car", true);
   car.addEventListener("change", () => {
+    if (car.value === ADD_CAR_OPTION) {
+      car.value = draft.carId;
+      ctx.nav.push(
+        carEditorPage({
+          onSaved(carId, pageCtx) {
+            selectDraftCar(carId);
+            pageCtx.nav.back();
+          },
+        }),
+      );
+      return;
+    }
     draft.carId = car.value;
     update();
   });

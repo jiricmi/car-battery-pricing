@@ -1,0 +1,45 @@
+/* Auta tab and the Car editor. */
+
+.auta__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.auta__car {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+
+.auta__name {
+  font-weight: 600;
+}
+
+.auta__spec,
+.auta__usage {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.auta__last-used {
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.auta__add {
+  width: 100%;
+}
+
+.car-editor__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.car-editor__history {
+  margin: 0;
+}

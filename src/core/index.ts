@@ -24,6 +24,9 @@ export { setPrice, type SetPriceInput } from "./commands/set-price.ts";
 export { logSession, type LogSessionInput } from "./commands/log-session.ts";
 export { restoreBackup, type RestoreBackupInput } from "./commands/restore-backup.ts";
 export { startEmpty } from "./commands/start-empty.ts";
+export { addCar, type AddCarInput } from "./commands/add-car.ts";
+export { editCar, type EditCarInput } from "./commands/edit-car.ts";
+export { deleteCar, type DeleteCarInput } from "./commands/delete-car.ts";
 
 // Sessions
 export {
@@ -36,6 +39,10 @@ export {
   type SessionRates,
 } from "./session-calc.ts";
 export { defaultCarId } from "./default-car.ts";
+
+// Cars
+export { carUsage, lastUsedCarId, type CarUsage } from "./default-car.ts";
+export type { CarFieldsInput } from "./car-fields.ts";
 
 // Months
 export {
