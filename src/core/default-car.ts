@@ -1,5 +1,4 @@
 import type { Doc } from "./doc.ts";
-import { round2 } from "./money.ts";
 
 /**
  * The Car of the most recently logged Session (by `created`): the
@@ -22,17 +21,4 @@ export function lastUsedCarId(doc: Doc): string | null {
 export function defaultCarId(doc: Doc): string {
   // A document always has at least one Car (validated on load).
   return lastUsedCarId(doc) ?? doc.cars[0]!.id;
-}
-
-export type CarUsage = {
-  /** Number of Sessions logged with the Car. */
-  sessions: number;
-  /** Their total kWh, 2 dp. */
-  kwh: number;
-};
-
-/** How much a Car has been used: its Sessions and their kWh. */
-export function carUsage(doc: Doc, carId: string): CarUsage {
-  const sessions = doc.sessions.filter((session) => session.carId === carId);
-  return { sessions: sessions.length, kwh: round2(sessions.reduce((sum, session) => sum + session.kwh, 0)) };
 }

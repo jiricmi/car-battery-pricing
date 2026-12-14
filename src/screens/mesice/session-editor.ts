@@ -10,6 +10,7 @@ import {
   formatMonth,
   localDate,
   sessionEditDraft,
+  SESSION_MODES,
   sessionEditImpact,
   withDraftCar,
   withDraftMode,
@@ -21,7 +22,7 @@ import { pageHeader } from "../../app/page-header.ts";
 import type { Page, ScreenContext } from "../../app/screen.ts";
 import { showToast } from "../../app/toast.ts";
 import { twoStepButton } from "../../app/two-step-button.ts";
-import { MODE_FIELDS, MODES } from "../session-modes.ts";
+import { MODE_FIELDS } from "../session-modes.ts";
 import { carSelect } from "../zapis/car-select.ts";
 import { capitalize } from "./capitalize.ts";
 
@@ -82,7 +83,7 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
   });
 
   const modeSwitch = h("div", { class: "mode-switch", role: "radiogroup", "aria-label": "Způsob zápisu" });
-  for (const { mode, label } of MODES) {
+  for (const { mode, label } of SESSION_MODES) {
     const button = h("button", { class: "mode-switch__option", type: "button", role: "radio" }, label);
     button.addEventListener("click", () => {
       set(withDraftMode(ctx.app.doc, draft, mode));
@@ -113,7 +114,7 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
 
   function renderMode(): void {
     modeSwitch.querySelectorAll<HTMLButtonElement>(".mode-switch__option").forEach((button, index) => {
-      button.setAttribute("aria-checked", String(MODES[index]?.mode === draft.mode));
+      button.setAttribute("aria-checked", String(SESSION_MODES[index]?.mode === draft.mode));
     });
     modeFields.replaceChildren(
       ...MODE_FIELDS[draft.mode].map(({ field: name, label, placeholder }) => textInput(name, label, placeholder)),

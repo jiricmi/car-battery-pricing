@@ -1,11 +1,6 @@
-// The Session modes as shown in the Zápis form and the Session editor.
+// The inputs of the Session modes in the Zápis form and the Session editor.
+// The modes and their labels come from the core (`SESSION_MODES`).
 import type { SessionMode } from "../core/index.ts";
-
-export const MODES: readonly { mode: SessionMode; label: string }[] = [
-  { mode: "pct", label: "Procenta baterie" },
-  { mode: "kwh", label: "Odečet" },
-  { mode: "meter", label: "Elektroměr od–do" },
-];
 
 /** The text fields of the modes' inputs. */
 export type ModeField = "p1" | "p2" | "kwh" | "start" | "end";

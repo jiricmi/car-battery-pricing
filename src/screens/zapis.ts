@@ -12,6 +12,7 @@ import {
   monthTotal,
   PRICE_NOT_SET,
   sessionCost,
+  SESSION_MODES,
 } from "../core/index.ts";
 import { h } from "../app/dom.ts";
 import { field } from "../app/field.ts";
@@ -19,7 +20,7 @@ import type { ScreenContext, TabScreen } from "../app/screen.ts";
 import { showToast } from "../app/toast.ts";
 import { carEditorPage } from "./auta/car-editor.ts";
 import { ADD_CAR_OPTION, carSelect } from "./zapis/car-select.ts";
-import { MODE_FIELDS, MODES, type ModeField } from "./session-modes.ts";
+import { MODE_FIELDS, type ModeField } from "./session-modes.ts";
 import { firstRunCard } from "./zapis/first-run.ts";
 import { clearDraft, currentDraft, selectDraftCar, type ZapisDraft } from "./zapis/draft.ts";
 
@@ -101,7 +102,7 @@ function logForm(ctx: ScreenContext): HTMLElement {
   });
 
   const modeSwitch = h("div", { class: "mode-switch", role: "radiogroup", "aria-label": "Způsob zápisu" });
-  for (const { mode, label } of MODES) {
+  for (const { mode, label } of SESSION_MODES) {
     const button = h("button", { class: "mode-switch__option", type: "button", role: "radio" }, label);
     button.addEventListener("click", () => {
       draft.mode = mode;
@@ -113,7 +114,7 @@ function logForm(ctx: ScreenContext): HTMLElement {
 
   function renderMode(): void {
     modeSwitch.querySelectorAll<HTMLButtonElement>(".mode-switch__option").forEach((button, index) => {
-      button.setAttribute("aria-checked", String(MODES[index]?.mode === draft.mode));
+      button.setAttribute("aria-checked", String(SESSION_MODES[index]?.mode === draft.mode));
     });
     modeFields.replaceChildren(
       ...MODE_FIELDS[draft.mode].map(({ field, label, placeholder }) => numberField(draft, field, label, placeholder, update)),

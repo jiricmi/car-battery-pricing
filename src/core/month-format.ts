@@ -1,6 +1,6 @@
-// Czech display of months, days, Session inputs and month statuses
-// (docs/spec.md §2, §5.2).
-import type { Session } from "./doc.ts";
+// Czech display of months, days, Session modes and inputs and month
+// statuses (docs/spec.md §2, §5.2).
+import type { Session, SessionMode } from "./doc.ts";
 import { formatCzk, formatTyped } from "./format.ts";
 import type { MonthStatus } from "./month-overview.ts";
 
@@ -43,6 +43,18 @@ export function formatMonth(month: string): string {
 export function formatDay(date: string): string {
   const [year, month, day] = date.split("-");
   return `${Number(day)}. ${Number(month)}. ${year}`;
+}
+
+/** The Session modes in the order of the mode switch, with their labels. */
+export const SESSION_MODES: readonly { mode: SessionMode; label: string }[] = [
+  { mode: "pct", label: "Procenta baterie" },
+  { mode: "kwh", label: "Odečet" },
+  { mode: "meter", label: "Elektroměr od–do" },
+];
+
+/** "Procenta baterie", "Odečet" or "Elektroměr od–do". */
+export function sessionModeLabel(mode: SessionMode): string {
+  return SESSION_MODES.find((candidate) => candidate.mode === mode)!.label;
 }
 
 /** A Session's inputs as typed (meter readings like on the meter, ungrouped): pct "20 → 80 %", meter "1250,5 → 1268,9", kwh "". */

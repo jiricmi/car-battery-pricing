@@ -1,8 +1,9 @@
 // The Statement (UI "Vyúčtování") of one month as a CSV for Czech Excel and
 // Google Sheets (docs/spec.md §7).
+import { carName } from "./cars.ts";
 import type { Doc, Session } from "./doc.ts";
 import { formatCzk, formatKwh, formatTyped } from "./format.ts";
-import { formatMonth, formatSessionInputs } from "./month-format.ts";
+import { formatMonth, formatSessionInputs, sessionModeLabel } from "./month-format.ts";
 import { monthSessionsInOrder } from "./month-detail.ts";
 import { monthDifference, monthPayment } from "./month-overview.ts";
 import { monthKwh, monthTotal } from "./months.ts";
@@ -20,12 +21,6 @@ export type Statement = {
 
 const BOM = "﻿";
 const HEADER = ["Datum", "Auto", "Způsob", "Detail", "kWh", "Cena za kWh", "Částka", "Poznámka"];
-
-const MODE_NAMES: Record<Session["mode"], string> = {
-  pct: "Procenta baterie",
-  kwh: "Odečet",
-  meter: "Elektroměr od–do",
-};
 
 /**
  * The Statement of `month` ("YYYY-MM"): one row per Session, sorted by date
@@ -50,8 +45,8 @@ export function statement(doc: Doc, month: string): Statement {
 function sessionRow(doc: Doc, session: Session): string[] {
   return [
     csvDate(session.date),
-    doc.cars.find((car) => car.id === session.carId)?.name ?? "",
-    MODE_NAMES[session.mode],
+    carName(doc, session.carId),
+    sessionModeLabel(session.mode),
     detail(session),
     decimal(session.kwh, 2),
     decimal(session.price, 2),

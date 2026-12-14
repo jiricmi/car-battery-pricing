@@ -58,7 +58,8 @@ export {
 export { sessionEditImpact, type MonthImpact, type SessionEditImpact } from "./session-edit-impact.ts";
 
 // Cars
-export { carUsage, lastUsedCarId, type CarUsage } from "./default-car.ts";
+export { carUsage, type CarUsage } from "./cars.ts";
+export { lastUsedCarId } from "./default-car.ts";
 export type { CarFieldsInput } from "./car-fields.ts";
 
 // Dates and months
@@ -82,7 +83,13 @@ export {
   type MonthDetail,
   type MonthSessionRow,
 } from "./month-detail.ts";
-export { formatDay, formatMonth, formatSessionInputs, monthStatusLabel } from "./month-format.ts";
+export {
+  formatDay,
+  formatMonth,
+  formatSessionInputs,
+  monthStatusLabel,
+  SESSION_MODES,
+} from "./month-format.ts";
 
 // Statement CSV (Vyúčtování)
 export { statement, type Statement } from "./statement.ts";

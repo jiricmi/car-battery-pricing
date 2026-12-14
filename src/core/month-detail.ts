@@ -1,5 +1,6 @@
 // The month detail of Měsíce (docs/spec.md §5.2): its Sessions as display
 // rows, its totals and status, and what can be done with its Payment.
+import { carName } from "./cars.ts";
 import type { Doc, Session, SessionMode } from "./doc.ts";
 import { monthStatus, type MonthStatus } from "./month-overview.ts";
 import { formatSessionInputs } from "./month-format.ts";
@@ -72,7 +73,7 @@ function sessionRow(doc: Doc, session: Session): MonthSessionRow {
   return {
     id: session.id,
     date: session.date,
-    carName: doc.cars.find((car) => car.id === session.carId)?.name ?? "",
+    carName: carName(doc, session.carId),
     mode: session.mode,
     detail: formatSessionInputs(session),
     kwh: session.kwh,
