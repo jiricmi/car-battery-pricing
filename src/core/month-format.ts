@@ -1,7 +1,7 @@
 // Czech display of months, days, Session inputs and month statuses
 // (docs/spec.md §2, §5.2).
 import type { Session } from "./doc.ts";
-import { formatCzk } from "./format.ts";
+import { formatCzk, formatTyped } from "./format.ts";
 import type { MonthStatus } from "./month-overview.ts";
 
 /** The status shown in the month list: "Nezaplaceno", "Doplatit 35 Kč", ... */
@@ -45,16 +45,13 @@ export function formatDay(date: string): string {
   return `${Number(day)}. ${Number(month)}. ${year}`;
 }
 
-// Meter readings read like on the meter: "1250,5", not "1 250,5".
-const plain = new Intl.NumberFormat("cs-CZ", { maximumFractionDigits: 6, useGrouping: false });
-
-/** A Session's inputs as typed: pct "20 → 80 %", meter "1250,5 → 1268,9", kwh "". */
+/** A Session's inputs as typed (meter readings like on the meter, ungrouped): pct "20 → 80 %", meter "1250,5 → 1268,9", kwh "". */
 export function formatSessionInputs(session: Session): string {
   switch (session.mode) {
     case "pct":
-      return `${plain.format(session.p1)} → ${plain.format(session.p2)} %`;
+      return `${formatTyped(session.p1)} → ${formatTyped(session.p2)} %`;
     case "meter":
-      return `${plain.format(session.start)} → ${plain.format(session.end)}`;
+      return `${formatTyped(session.start)} → ${formatTyped(session.end)}`;
     case "kwh":
       return "";
   }

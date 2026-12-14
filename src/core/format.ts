@@ -36,3 +36,25 @@ export function formatCzk(amount: number): string {
 export function formatPricePerKwh(price: number): string {
   return `${formatDecimal(price, 2)} Kč/kWh`;
 }
+
+/**
+ * A stored number as it is typed into a field (and shown that way, e.g. a
+ * meter reading): no grouping, no padding: 1250.5 → "1250,5".
+ */
+export function formatTyped(value: number): string {
+  return String(value).replace(".", ",");
+}
+
+const upTo2 = new Intl.NumberFormat("cs-CZ", { maximumFractionDigits: 2 });
+
+/** At most 2 decimals, no trailing zeros, e.g. a Car's capacity: 52.5 → "52,5", 77 → "77". */
+export function formatUpTo2Decimals(value: number): string {
+  return upTo2.format(roundHalfAwayFromZero(value, 2));
+}
+
+const dateTime = new Intl.DateTimeFormat("cs-CZ", { dateStyle: "medium", timeStyle: "short" });
+
+/** A local date and time: "30. 11. 2026 14:05". */
+export function formatDateTime(date: Date): string {
+  return dateTime.format(date);
+}

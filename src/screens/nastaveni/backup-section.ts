@@ -5,9 +5,7 @@ import { h } from "../../app/dom.ts";
 import { restoreFromBackup } from "../../app/restore.ts";
 import type { ScreenContext } from "../../app/screen.ts";
 import { showToast } from "../../app/toast.ts";
-import { serializeDocument, sharedBackupFile } from "../../core/index.ts";
-
-const dateTime = new Intl.DateTimeFormat("cs-CZ", { dateStyle: "medium", timeStyle: "short" });
+import { BACKUP_FOLDER, formatDateTime, serializeDocument, sharedBackupFile } from "../../core/index.ts";
 
 /** "Záloha" card: automatic Backup status, "Sdílet zálohu" and "Obnovit ze zálohy". */
 export function backupSection(ctx: ScreenContext): HTMLElement {
@@ -45,18 +43,18 @@ export function backupSection(ctx: ScreenContext): HTMLElement {
     h(
       "p",
       { class: "card__hint" },
-      "Po každé změně se data uloží do telefonu do složky Dokumenty/Nabijeni.",
+      `Po každé změně se data uloží do telefonu do složky Dokumenty/${BACKUP_FOLDER}.`,
     ),
   );
 }
 
 function statusLine({ lastSuccessAt, failedAt }: BackupStatus): HTMLElement {
-  const last = lastSuccessAt ? `Poslední záloha: ${dateTime.format(lastSuccessAt)}.` : null;
+  const last = lastSuccessAt ? `Poslední záloha: ${formatDateTime(lastSuccessAt)}.` : null;
   if (failedAt) {
     return h(
       "p",
       { class: "backup__warning", role: "alert" },
-      h("strong", {}, `Poslední záloha se nepovedla (${dateTime.format(failedAt)}).`),
+      h("strong", {}, `Poslední záloha se nepovedla (${formatDateTime(failedAt)}).`),
       " ",
       last ?? "Zatím žádná záloha se nepovedla.",
       " Data v aplikaci jsou uložená; zkuste „Sdílet zálohu“.",

@@ -5,6 +5,7 @@
 // Session without a cap/loss snapshot to pct, takes cap/loss from a Car.
 import type { EditSessionInput } from "./commands/edit-session.ts";
 import type { Doc, Session, SessionMode } from "./doc.ts";
+import { formatTyped } from "./format.ts";
 import { draftInputs } from "./session-draft.ts";
 
 export type SessionEditDraft = {
@@ -42,12 +43,12 @@ export function sessionEditDraft(doc: Doc, sessionId: string): SessionEditDraft 
     carId: session.carId,
     note: session.note,
     mode: session.mode,
-    p1: session.mode === "pct" ? typed(session.p1) : "",
-    p2: session.mode === "pct" ? typed(session.p2) : "",
-    kwh: typed(session.kwh),
-    start: session.mode === "meter" ? typed(session.start) : "",
-    end: session.mode === "meter" ? typed(session.end) : "",
-    price: typed(session.price),
+    p1: session.mode === "pct" ? formatTyped(session.p1) : "",
+    p2: session.mode === "pct" ? formatTyped(session.p2) : "",
+    kwh: formatTyped(session.kwh),
+    start: session.mode === "meter" ? formatTyped(session.start) : "",
+    end: session.mode === "meter" ? formatTyped(session.end) : "",
+    price: formatTyped(session.price),
     ...snapshotRates(session),
     ratesNote: null,
   };
@@ -55,7 +56,7 @@ export function sessionEditDraft(doc: Doc, sessionId: string): SessionEditDraft 
 
 /** The Session's cap/loss snapshot as typed; empty outside pct mode. */
 function snapshotRates(session: Session): { cap: string; loss: string } {
-  return session.mode === "pct" ? { cap: typed(session.cap), loss: typed(session.loss) } : { cap: "", loss: "" };
+  return session.mode === "pct" ? { cap: formatTyped(session.cap), loss: formatTyped(session.loss) } : { cap: "", loss: "" };
 }
 
 /** Selecting another Car: takes its cap/loss (with the note), leaves the price alone. */
@@ -77,7 +78,7 @@ export function withDraftMode(doc: Doc, draft: SessionEditDraft, mode: SessionMo
 function ratesFromCar(doc: Doc, carId: string): Partial<Pick<SessionEditDraft, "cap" | "loss" | "ratesNote">> {
   const car = doc.cars.find((candidate) => candidate.id === carId);
   if (!car) return {};
-  return { cap: typed(car.cap), loss: typed(car.loss), ratesNote: `Kapacita a ztráty převzaty z auta ${car.name}` };
+  return { cap: formatTyped(car.cap), loss: formatTyped(car.loss), ratesNote: `Kapacita a ztráty převzaty z auta ${car.name}` };
 }
 
 /** What "Uložit" sends to `editSession`. */
@@ -92,9 +93,4 @@ export function editSessionInput(draft: SessionEditDraft): EditSessionInput {
     cap: draft.cap,
     loss: draft.loss,
   };
-}
-
-/** A stored number as it is typed into a field: 4.03 → "4,03". */
-function typed(value: number): string {
-  return String(value).replace(".", ",");
 }

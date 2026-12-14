@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { formatCost, formatCzk, formatDecimal, formatKwh, formatPricePerKwh } from "./index.ts";
+import {
+  formatCost,
+  formatCzk,
+  formatDateTime,
+  formatDecimal,
+  formatKwh,
+  formatPricePerKwh,
+  formatTyped,
+  formatUpTo2Decimals,
+} from "./index.ts";
 
 describe("Czech number display", () => {
   it.each([
@@ -30,5 +39,30 @@ describe("Czech number display", () => {
     expect(formatDecimal(4.03, 2)).toBe("4,03");
     expect(formatDecimal(51.744, 2)).toBe("51,74");
     expect(formatDecimal(209, 0)).toBe("209");
+  });
+});
+
+describe("numbers as typed and short numbers", () => {
+  it.each([
+    [1250.5, "1250,5"],
+    [52, "52"],
+    [4.03, "4,03"],
+  ])("puts a stored %d back into a field as %j", (value, text) => {
+    expect(formatTyped(value)).toBe(text);
+  });
+
+  it.each([
+    [77, "77"],
+    [52.5, "52,5"],
+    [12.345, "12,35"],
+    [1250.5, "1\u00a0250,5"],
+  ])("shows %d with at most 2 decimals as %j", (value, text) => {
+    expect(formatUpTo2Decimals(value)).toBe(text);
+  });
+});
+
+describe("date and time display", () => {
+  it("shows a local date and time: 30. 11. 2026 14:05", () => {
+    expect(formatDateTime(new Date(2026, 10, 30, 14, 5))).toBe("30. 11. 2026 14:05");
   });
 });

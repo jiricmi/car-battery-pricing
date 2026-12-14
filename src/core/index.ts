@@ -96,7 +96,16 @@ export { formatDay, formatMonth, formatSessionInputs, monthStatusLabel } from ".
 export { statement, type Statement } from "./statement.ts";
 
 // Numbers and money
-export { formatCost, formatCzk, formatDecimal, formatKwh, formatPricePerKwh } from "./format.ts";
+export {
+  formatCost,
+  formatCzk,
+  formatDateTime,
+  formatDecimal,
+  formatKwh,
+  formatPricePerKwh,
+  formatTyped,
+  formatUpTo2Decimals,
+} from "./format.ts";
 export { round2, roundToCzk } from "./money.ts";
 export { parseDecimal } from "./parse.ts";
 

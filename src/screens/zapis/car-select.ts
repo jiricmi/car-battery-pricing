@@ -1,11 +1,9 @@
-import type { Car } from "../../core/index.ts";
+import { formatUpTo2Decimals, type Car } from "../../core/index.ts";
 import { h } from "../../app/dom.ts";
-
-const capacity = new Intl.NumberFormat("cs-CZ", { maximumFractionDigits: 2 });
 
 /** "Moje auto (77 kWh)" */
 export function carLabel(car: Car): string {
-  return `${car.name} (${capacity.format(car.cap)} kWh)`;
+  return `${car.name} (${formatUpTo2Decimals(car.cap)} kWh)`;
 }
 
 /** Value of the last option "＋ Přidat auto…" (never a Car ID). */

@@ -1,7 +1,7 @@
 // The Statement (UI "Vyúčtování") of one month as a CSV for Czech Excel and
 // Google Sheets (docs/spec.md §7).
 import type { Doc, Session } from "./doc.ts";
-import { formatCzk, formatKwh } from "./format.ts";
+import { formatCzk, formatKwh, formatTyped } from "./format.ts";
 import { formatMonth, formatSessionInputs } from "./month-format.ts";
 import { monthSessionsInOrder } from "./month-detail.ts";
 import { monthDifference, monthPayment } from "./month-overview.ts";
@@ -85,7 +85,7 @@ function summaryRow(label: string, values: { date?: string; kwh?: string; amount
 function detail(session: Session): string {
   const inputs = formatSessionInputs(session);
   if (session.mode !== "pct") return inputs;
-  return `${inputs} · ${plain(session.cap)} kWh · ztráty ${plain(session.loss)} %`;
+  return `${inputs} · ${formatTyped(session.cap)} kWh · ztráty ${formatTyped(session.loss)} %`;
 }
 
 /** "2026-11-30" → "30.11.2026". */
@@ -97,11 +97,6 @@ function csvDate(date: string): string {
 /** Decimal comma, no thousands separator, exactly `decimals` decimals: 1234.5 → "1234,50". */
 function decimal(value: number, decimals: number): string {
   return roundHalfAwayFromZero(value, decimals).toFixed(decimals).replace(".", ",");
-}
-
-/** A number as typed, without padding: 52.5 → "52,5". */
-function plain(value: number): string {
-  return String(value).replace(".", ",");
 }
 
 /** RFC 4180: quote a field containing `;`, `"` or a line break, doubling its quotes. */

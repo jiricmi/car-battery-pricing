@@ -1,10 +1,8 @@
-import { formatKwh, type Car, type CarUsage } from "../../core/index.ts";
-
-const upTo2 = new Intl.NumberFormat("cs-CZ", { maximumFractionDigits: 2 });
+import { formatKwh, formatUpTo2Decimals, type Car, type CarUsage } from "../../core/index.ts";
 
 /** "77 kWh · 12 %" */
 export function formatCarSpec(car: Car): string {
-  return `${upTo2.format(car.cap)} kWh · ${upTo2.format(car.loss)} %`;
+  return `${formatUpTo2Decimals(car.cap)} kWh · ${formatUpTo2Decimals(car.loss)} %`;
 }
 
 /** "3 nabíjení · 120,50 kWh" */

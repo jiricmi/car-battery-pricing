@@ -7,6 +7,8 @@ import { writeBackupFile } from "../adapters/files.ts";
 import {
   BACKUP_FOLDER,
   backupSummary,
+  formatDateTime,
+  formatDay,
   loadDocument,
   preImportBackupFile,
   restoreBackup,
@@ -18,8 +20,6 @@ import type { AppController, KeepCopy } from "./controller.ts";
 import { h } from "./dom.ts";
 import { showToast } from "./toast.ts";
 import { twoStepButton } from "./two-step-button.ts";
-
-const dateTime = new Intl.DateTimeFormat("cs-CZ", { dateStyle: "medium", timeStyle: "short" });
 
 /** Writes the current data to `Documents/Nabijeni/zaloha-pred-importem-….json`. */
 const keepPreImportCopy: KeepCopy = (text, now) => writeBackupFile(preImportBackupFile(now), text);
@@ -140,7 +140,7 @@ function summaryList({ cars, sessions, payments, from, to }: BackupSummary): HTM
     h("dt", {}, "Platby"),
     h("dd", {}, String(payments)),
     h("dt", {}, "Období"),
-    h("dd", {}, from && to ? `${czechDate(from)} – ${czechDate(to)}` : "bez nabíjení"),
+    h("dd", {}, from && to ? `${formatDay(from)} – ${formatDay(to)}` : "bez nabíjení"),
   );
 }
 
@@ -148,15 +148,9 @@ function rejection(message: string): HTMLElement {
   return h("p", { class: "restore__error", role: "alert" }, `Zálohu nejde obnovit: ${message}`);
 }
 
-/** "2026-11-30" → "30. 11. 2026" */
-function czechDate(date: string): string {
-  const [year, month, day] = date.split("-");
-  return `${Number(day)}. ${Number(month)}. ${year}`;
-}
-
 function savedAt(iso: string): string {
   const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? iso : dateTime.format(date);
+  return Number.isNaN(date.getTime()) ? iso : formatDateTime(date);
 }
 
 /**
