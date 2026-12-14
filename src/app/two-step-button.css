@@ -1,0 +1,13 @@
+/* Two-step destructive button, see two-step-button.ts. */
+
+.button--danger {
+  border-color: var(--danger);
+  background: none;
+  color: var(--danger);
+}
+
+.button--danger.button--armed {
+  background: var(--danger);
+  color: #ffffff;
+  font-weight: 600;
+}
