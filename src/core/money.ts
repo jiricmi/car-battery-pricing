@@ -5,7 +5,7 @@
  * Domain amounts have at most 4 meaningful decimals (2 dp kWh × 2 dp price),
  * so the scaled value is first snapped to 6 decimals to strip float noise.
  */
-function roundHalfAwayFromZero(value: number, decimals: number): number {
+export function roundHalfAwayFromZero(value: number, decimals: number): number {
   const factor = 10 ** decimals;
   const scaled = Number((Math.abs(value) * factor).toFixed(6));
   const rounded = Math.round(scaled);

@@ -1,0 +1,19 @@
+import type { CommandContext } from "./context.ts";
+import type { Doc } from "./doc.ts";
+
+/** Either the new document, or a Czech user-facing validation error. */
+export type CommandResult = { ok: true; doc: Doc } | { ok: false; error: string };
+
+/**
+ * A change to the document. Takes the current document, the raw form input
+ * (strings as typed) and the injected clock/ID generator. Never mutates
+ * `doc`: on success it returns a new document, otherwise an error.
+ *
+ * Every command follows this shape (see `commands/set-price.ts`), so the
+ * app controller can run them all through one path.
+ */
+export type Command<Input> = (doc: Doc, input: Input, ctx: CommandContext) => CommandResult;
+
+export function rejected(error: string): CommandResult {
+  return { ok: false, error };
+}

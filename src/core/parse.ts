@@ -13,3 +13,9 @@ export function parseDecimal(raw: string): number | null {
   if (!DECIMAL.test(text)) return null;
   return Number(text.replace(",", "."));
 }
+
+/** Number of digits after the decimal separator of a valid `parseDecimal` input. */
+export function decimalPlaces(raw: string): number {
+  const match = /[.,](\d+)$/.exec(raw.trim());
+  return match?.[1]?.length ?? 0;
+}
