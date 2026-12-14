@@ -1,0 +1,24 @@
+# No network access: the APK requests no permissions
+
+The app promises that data never leaves the phone, but the APK used to request `INTERNET` (Capacitor adds it by default), so a compromised dependency could send the data anywhere. Now Android itself enforces the promise: the APK requests no permissions at all. The manifest removes `INTERNET` explicitly (`tools:node="remove"`) instead of just leaving it out, because Capacitor and libraries merge it back in. CI builds an unsigned debug APK on every push and pull request and fails if the APK requests any permission (`scripts/check-apk-permissions.mjs`). The WebView loads the app from Capacitor's local `https://localhost` asset loader, which is not network access. Details: spec [#28](https://github.com/jiricmi/car-battery-pricing/issues/28), ticket [#31](https://github.com/jiricmi/car-battery-pricing/issues/31).
+
+## Threat model
+
+- **In scope:**
+  - **Data**: Sessions, Payments and Cars never leave the phone, except as a file the user shares explicitly (a Backup or a Statement through the share sheet).
+  - **Supply chain**: dependencies from npm, Gradle and GitHub Actions are verified and watched.
+  - **Repository**: no secrets get into the repo, and nothing reaches `main` without green CI.
+- **Out of scope:** encrypting data on the device; an attacker who has the unlocked phone. The data isn't sensitive, and Android's app sandbox is enough.
+
+## Considered Options
+
+- **Check the manifest file in the repo**: misses permissions that Capacitor, plugins and libraries merge in at build time. Rejected: the check reads what the built APK requests (`aapt2 dump permissions`).
+- **Allowlist permissions a library adds**: androidx.core adds `<applicationId>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. It's a signature permission the app declares for itself, used only by `ContextCompat.registerReceiver` with `RECEIVER_NOT_EXPORTED` below Android 13. The only caller in the APK, the Share plugin, registers with `RECEIVER_EXPORTED`, so it's removed like `INTERNET` instead of being allowlisted. The check has no allowlist.
+- **Rely on the Content-Security-Policy alone**: the CSP only covers the WebView, not native code. Rejected as the only layer, kept as the second one.
+
+## Consequences
+
+- Second layer: the built web app carries a strict Content-Security-Policy (`default-src 'self'`, no external origins), which CI also checks. Even inside the WebView, no script or request can reach an external origin.
+- A Capacitor update or a new plugin that adds a permission fails CI. Don't "fix" it by adding `INTERNET` back. Remove the permission in `AndroidManifest.xml`, or record here why the app needs it.
+- If a library ever calls `ContextCompat.registerReceiver` with `RECEIVER_NOT_EXPORTED`, it crashes below Android 13 without the removed permission. Check new plugins for this.
+- No feature may need the network. Sharing and restoring a Backup go through the share sheet and the system file picker, which run in other apps.

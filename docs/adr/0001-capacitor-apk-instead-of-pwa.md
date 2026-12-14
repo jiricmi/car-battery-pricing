@@ -11,7 +11,7 @@ The brief asks for a PWA. But the user doesn't want the app hosted anywhere, not
 
 ## Consequences
 
-- The laptop needs an Android toolchain (JDK 17, Android SDK, Gradle, Node), on the order of GBs.
+- The laptop needs an Android toolchain (JDK 21 for Capacitor 8, Android SDK, Gradle, Node), on the order of GBs.
 - The APK is signed with our own release keystore, kept outside the repo and backed up. Without it no update can be shipped; uninstalling is then required, which wipes the data.
 - Uninstalling the app wipes the data; the only safeguard is a manual JSON export.
 - Install only via ADB, because ADB is exempt from Android developer verification (global from 2027). Installing an APK as a file is subject to verification from 2027.
