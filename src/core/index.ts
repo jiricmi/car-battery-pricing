@@ -91,6 +91,9 @@ export {
 } from "./month-detail.ts";
 export { formatDay, formatMonth, formatSessionInputs, monthStatusLabel } from "./month-format.ts";
 
+// Statement CSV (Vyúčtování)
+export { statement, type Statement } from "./statement.ts";
+
 // Numbers and money
 export { formatCost, formatCzk, formatDecimal, formatKwh, formatPricePerKwh } from "./format.ts";
 export { round2, roundToCzk } from "./money.ts";

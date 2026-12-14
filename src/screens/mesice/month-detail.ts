@@ -24,6 +24,7 @@ import { showToast } from "../../app/toast.ts";
 import { twoStepButton } from "../../app/two-step-button.ts";
 import { capitalize } from "./capitalize.ts";
 import { sessionEditorPage } from "./session-editor.ts";
+import { statementButton } from "./statement-button.ts";
 
 /** The detail of one "YYYY-MM" month; re-reads the document on every render. */
 export function monthDetailPage(month: string): Page {
@@ -46,12 +47,9 @@ export function monthDetailPage(month: string): Page {
   };
 }
 
-/**
- * Actions in the page header. Slot for "Vyúčtování" (#22): share the
- * Statement CSV, hidden when the month has no Sessions.
- */
-function headerActions(_ctx: ScreenContext, _detail: MonthDetail): HTMLElement[] {
-  return [];
+/** Actions in the page header: "Vyúčtování", hidden when the month has no Sessions. */
+function headerActions(ctx: ScreenContext, detail: MonthDetail): HTMLElement[] {
+  return detail.sessions.length > 0 ? [statementButton(ctx, detail.month)] : [];
 }
 
 /** "K úhradě" and the month's kWh. */
