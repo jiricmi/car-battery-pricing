@@ -54,6 +54,7 @@ export {
   withDraftMode,
   type SessionEditDraft,
 } from "./session-edit-draft.ts";
+export { sessionEditImpact, type MonthImpact, type SessionEditImpact } from "./session-edit-impact.ts";
 
 // Cars
 export { carUsage, lastUsedCarId, type CarUsage } from "./default-car.ts";
