@@ -2,6 +2,7 @@ import "./style.css";
 import "./app/forms.css";
 import { exitApp, onBackButton } from "./adapters/back-button.ts";
 import { preferencesStorage } from "./adapters/storage.ts";
+import { backUpAfterChange, loadBackupStatus } from "./app/auto-backup.ts";
 import { createController } from "./app/controller.ts";
 import { startShell } from "./app/shell.ts";
 import { autaScreen } from "./screens/auta.ts";
@@ -14,6 +15,10 @@ async function main(): Promise<void> {
   if (!root) throw new Error("Missing #app element");
 
   const app = await createController({ storage: preferencesStorage });
+
+  // Automatic Backup to Documents/Nabijeni/ after every change.
+  await loadBackupStatus();
+  app.onPersisted(backUpAfterChange);
 
   const nav = startShell({
     root,
