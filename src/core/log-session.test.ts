@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  addCar,
   calculateSession,
   currentMonth,
   defaultCarId,
@@ -10,7 +11,6 @@ import {
   sessionCost,
   sessionMonth,
   sessionsInMonth,
-  serializeDocument,
   setPrice,
   type CommandContext,
   type Doc,
@@ -180,15 +180,10 @@ describe("logging while the Price per kWh isn't set", () => {
 });
 
 describe("the Car preselected on Zápis", () => {
-  /** Two Cars, as a Backup would hold them (no Car commands needed). */
+  /** "Moje auto" and Zoe (52 kWh, 10 %, ID "zoe"). */
   function twoCarDoc(): Doc {
-    const doc = docWithPrice();
-    const loaded = loadDocument(
-      serializeDocument({ ...doc, cars: [...doc.cars, { id: "zoe", name: "Zoe", cap: 52, loss: 10 }] }),
-      testContext(),
-    );
-    if (!loaded.ok) throw new Error(loaded.message);
-    return loaded.doc;
+    const ctx = { now: new Date(2026, 10, 30, 21, 15), newId: () => "zoe" };
+    return apply(addCar(docWithPrice(), { name: "Zoe", cap: "52", loss: "10" }, ctx));
   }
 
   it("is the first Car while nothing is logged", () => {
@@ -207,16 +202,16 @@ describe("the Car preselected on Zápis", () => {
   it("goes by when the Session was logged (created), not by its date or list position", () => {
     const doc = twoCarDoc();
     const mine = doc.cars[0]!.id;
-    // Zoe is logged last but for an earlier day; then an older entry is listed after it.
+    // Mine is logged later (created) but for an earlier day. Zoe is listed last
+    // and has the later date: the clock was set back before logging it.
     let after = apply(
-      logSession(doc, { ...pctInput(doc, "20", "80", "2026-11-20"), carId: mine }, testContext(new Date(2026, 10, 20, 22))),
+      logSession(doc, { ...pctInput(doc, "20", "80", "2026-11-10"), carId: mine }, testContext(new Date(2026, 10, 21, 22))),
     );
     after = apply(
-      logSession(after, { ...pctInput(after, "20", "80", "2026-11-10"), carId: "zoe" }, testContext(new Date(2026, 10, 21, 22))),
+      logSession(after, { ...pctInput(after, "20", "80", "2026-11-20"), carId: "zoe" }, testContext(new Date(2026, 10, 20, 22))),
     );
-    const reordered = { ...after, sessions: [...after.sessions].reverse() };
 
-    expect(defaultCarId(reordered)).toBe("zoe");
+    expect(defaultCarId(after)).toBe(mine);
   });
 
   it("a logged pct Session snapshots the chosen Car's capacity and losses", () => {

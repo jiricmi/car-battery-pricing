@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   cancelPayment,
+  deleteSession,
   listMonths,
   loadDocument,
   logSession,
@@ -10,7 +11,6 @@ import {
   monthDetail,
   monthStatusLabel,
   outstanding,
-  serializeDocument,
   setPaymentDate,
   setPrice,
   type CommandContext,
@@ -46,12 +46,24 @@ function paidOn(doc: Doc, month: string, date: string): Doc {
   return apply(markPaid(doc, { month, date }, testContext()));
 }
 
-/** `doc` as if restored from a Backup that also holds `payments`. */
-function withPayments(doc: Doc, payments: Doc["payments"]): Doc {
-  const raw = { ...JSON.parse(serializeDocument(doc)), payments };
-  const loaded = loadDocument(JSON.stringify(raw), testContext());
-  if (!loaded.ok) throw new Error(`document rejected: ${loaded.message}`);
-  return loaded.doc;
+/** Deletes the Session logged on `date`; its month keeps any Payment. */
+function deleteOn(doc: Doc, date: string): Doc {
+  const session = doc.sessions.find((candidate) => candidate.date === date);
+  if (!session) throw new Error(`no Session on ${date}`);
+  return apply(deleteSession(doc, { id: session.id }, testContext()));
+}
+
+/** A September 2026 paid 120 Kč on 2026-10-01 whose only Session was then deleted. */
+function onlyPaymentInSeptember(doc: Doc): Doc {
+  const paid = paidOn(logKwh(doc, "2026-09-15", "29,78"), "2026-09", "2026-10-01"); // 120,0134 → 120 Kč
+  return deleteOn(paid, "2026-09-15");
+}
+
+/** November 2026 paid 150 Kč on 2026-12-05, then shrunk to one Session of 25,93 kWh (104 Kč). */
+function shrunkAfterPaying(doc: Doc): Doc {
+  let paid = logKwh(doc, "2026-11-02", "25,93");
+  paid = paidOn(logKwh(paid, "2026-11-03", "11,29"), "2026-11", "2026-12-05"); // 104,4979 + 45,4987 → 150 Kč
+  return deleteOn(paid, "2026-11-03");
 }
 
 describe("month list", () => {
@@ -72,7 +84,7 @@ describe("month list", () => {
   it("also lists a month that has only a Payment, with a Month total of 0", () => {
     let doc = docWithPrice("4,03");
     doc = logKwh(doc, "2026-11-10", "10");
-    doc = withPayments(doc, [{ month: "2026-09", date: "2026-10-01", amount: 120 }]);
+    doc = onlyPaymentInSeptember(doc);
 
     const rows = listMonths(doc);
 
@@ -196,9 +208,7 @@ describe("a month that changed after its Payment", () => {
   });
 
   it("is overpaid when it shrank: Přeplaceno, and Outstanding can go negative", () => {
-    const doc = withPayments(logKwh(docWithPrice("4,03"), "2026-11-02", "25,93"), [
-      { month: "2026-11", date: "2026-12-05", amount: 150 },
-    ]);
+    const doc = shrunkAfterPaying(docWithPrice("4,03"));
 
     const status = listMonths(doc)[0]!.status;
 
@@ -218,9 +228,7 @@ describe("a month that changed after its Payment", () => {
 
 describe("cancelling a Payment of a changed month", () => {
   it("is allowed even when the month no longer matches the Payment", () => {
-    const doc = withPayments(logKwh(docWithPrice("4,03"), "2026-11-02", "25,93"), [
-      { month: "2026-11", date: "2026-12-05", amount: 150 },
-    ]);
+    const doc = shrunkAfterPaying(docWithPrice("4,03"));
 
     expect(outstanding(apply(cancelPayment(doc, { month: "2026-11" }, testContext())))).toBe(104);
   });
@@ -256,7 +264,7 @@ describe("month detail", () => {
   });
 
   it("can't be marked paid without Sessions, e.g. a month left with only its Payment", () => {
-    const doc = withPayments(docWithPrice(), [{ month: "2026-09", date: "2026-10-01", amount: 120 }]);
+    const doc = onlyPaymentInSeptember(docWithPrice());
 
     expect(monthDetail(doc, "2026-09")).toMatchObject({
       sessions: [],
