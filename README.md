@@ -6,6 +6,16 @@ Planning happens in [GitHub Issues](https://github.com/jiricmi/car-battery-prici
 
 The app is a TypeScript + Vite web app wrapped in a Capacitor APK. It is built on the laptop and installed over ADB; it is not hosted or published anywhere ([ADR 0001](docs/adr/0001-capacitor-apk-instead-of-pwa.md)).
 
+Issues are welcome; pull requests only after agreeing on them in an issue. See [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+## Disclaimer
+
+The amounts the app calculates are indicative. Nobody guarantees the payments between the people who use it; check the numbers yourself. The code is written with AI coding agents.
+
+## Privacy
+
+The APK requests no Android permissions, so it has no network access. Sessions, Payments and Cars stay on the phone; they leave it only as a Backup or a Statement that you share yourself through the share sheet. Why, and what this does and doesn't protect against: [ADR 0003](docs/adr/0003-no-network-access-apk-requests-no-permissions.md).
+
 ## Code layout
 
 - `src/core/`: the domain core. Pure TypeScript, no DOM, no Capacitor; the only automatically tested module. Import it only through `src/core/index.ts`. Every change is a command in `src/core/commands/` (`(doc, rawInput, ctx) → { ok, doc } | { ok: false, error }`, never mutating); "now" and the ID generator come in through `ctx`.
@@ -56,9 +66,18 @@ npm test              # Vitest, domain core in plain Node
 npm run test:watch
 npm run typecheck     # tsc, plus a check that src/core imports neither the DOM nor Capacitor
 npm run build         # typecheck, then vite build into dist/
+npm run check:csp     # after build: dist/index.html has a strict Content-Security-Policy
 ```
 
-CI (GitHub Actions) runs the typecheck and the tests on every push. The APK is built only locally.
+CI (GitHub Actions) runs the build, `check:csp` and the tests on every push and pull request, with a read-only token and actions pinned to commit SHAs. A second job validates the Gradle wrapper and builds an unsigned debug APK for `check:apk-permissions` ([ADR 0003](docs/adr/0003-no-network-access-apk-requests-no-permissions.md)). Dependabot watches npm, GitHub Actions and Gradle. The signed release APK is built only locally, so the release keystore never leaves the laptop.
+
+To run the permissions check locally (in the devShell, which provides `aapt2`):
+
+```sh
+npm run android:sync
+(cd android && ./gradlew assembleDebug)
+npm run check:apk-permissions     # or pass another APK path, e.g. the release APK
+```
 
 ## Release keystore
 
