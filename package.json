@@ -25,7 +25,7 @@
   "dependencies": {
     "@capacitor/android": "^8.7.1",
     "@capacitor/app": "^8.1.2",
-    "@capacitor/core": "^8.7.1",
+    "@capacitor/core": "^9.2.0",
     "@capacitor/filesystem": "^8.1.6",
     "@capacitor/preferences": "^8.0.1",
     "@capacitor/share": "^8.0.3"
