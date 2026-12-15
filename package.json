@@ -28,6 +28,6 @@
     "@capacitor/core": "^8.7.1",
     "@capacitor/filesystem": "^8.1.6",
     "@capacitor/preferences": "^8.0.1",
-    "@capacitor/share": "^8.0.3"
+    "@capacitor/share": "^9.0.2"
   }
 }
