@@ -3,7 +3,7 @@
 // raw field strings plus what it is priced with (Price per kWh, and the
 // capacity and losses for pct mode); Public passes its kWh and amount.
 import { rejected } from "./command.ts";
-import type { PublicDetails, Session, Settings } from "./doc.ts";
+import type { PublicDetails, PublicSession, Session, Settings } from "./doc.ts";
 import { round2 } from "./money.ts";
 import { decimalPlaces, isBlank, parseDecimal } from "./parse.ts";
 import { checkPublicDetails, type PublicDetailsDraft } from "./public-details.ts";
@@ -139,6 +139,14 @@ export function calculatePublic(inputs: PublicInputs): PublicCalculation {
   const details = checkPublicDetails(inputs.details);
   if (!details.ok) return details;
   return { ok: true, kwh: kwh.kwh, amount, details: details.details };
+}
+
+/** The Public Session to store: what every Session has, and a valid calculation's kWh, amount and details. */
+export function publicSession(
+  common: Pick<PublicSession, "id" | "date" | "note" | "created" | "updated">,
+  calc: Extract<PublicCalculation, { ok: true }>,
+): PublicSession {
+  return { ...common, kind: "public", kwh: calc.kwh, amount: calc.amount, ...calc.details };
 }
 
 /**
