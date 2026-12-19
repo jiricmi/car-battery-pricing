@@ -47,7 +47,7 @@ export function sessionEditImpact(doc: Doc, input: EditSessionInput, ctx: Comman
   if (!result.ok) {
     return {
       ok: false,
-      session: `Nabíjení: ${formatCost(sessionCost(before))} (${formatKwh(before.kwh)})`,
+      session: `Nabíjení: ${formatSessionCost(before)} (${formatKwh(before.kwh)})`,
       error: result.error,
     };
   }
@@ -69,12 +69,19 @@ export function sessionEditImpact(doc: Doc, input: EditSessionInput, ctx: Comman
   };
 }
 
-/** "Nabíjení: 208,51 → 243,29 Kč (60,37 kWh)"; with the kinds when it changes. */
+/**
+ * "Nabíjení: 208,51 → 243,29 Kč (60,37 kWh)"; a free side in full,
+ * "364,80 Kč → zdarma"; with the kinds when it changes.
+ */
 function sessionLine(before: Session, after: Session): string {
-  const costs =
-    before.kind === after.kind
-      ? change(sessionCost(before), sessionCost(after))
-      : `${sessionKindLabel(before.kind)} ${formatSessionCost(before)} → ${sessionKindLabel(after.kind)} ${formatSessionCost(after)}`;
+  let costs: string;
+  if (before.kind !== after.kind) {
+    costs = `${sessionKindLabel(before.kind)} ${formatSessionCost(before)} → ${sessionKindLabel(after.kind)} ${formatSessionCost(after)}`;
+  } else if (sessionCost(before) !== 0 && sessionCost(after) !== 0) {
+    costs = change(sessionCost(before), sessionCost(after));
+  } else {
+    costs = `${formatSessionCost(before)} → ${formatSessionCost(after)}`;
+  }
   return `Nabíjení: ${costs} (${formatKwh(after.kwh)})`;
 }
 

@@ -62,6 +62,31 @@ describe("the Session line", () => {
   });
 });
 
+describe("a free Public Session", () => {
+  /** November 2026: one Public Session of 38,40 kWh for `amount` Kč. */
+  function publicNovember(amount: string): Doc {
+    const loaded = loadDocument(null, testContext());
+    if (!loaded.ok) throw new Error("the default document always loads");
+    const input = { date: "2026-11-30", note: "", inputs: { kind: "public" as const, kwh: "38,4", amount } };
+    return apply(logSession(loaded.doc, input, testContext()));
+  }
+
+  it("shows a cost of 0 as zdarma on the Session line", () => {
+    expect(impact(publicNovember("364,8"), { amount: "0" })).toMatchObject({
+      ok: true,
+      session: "Nabíjení: 364,80 Kč → zdarma (38,40 kWh)",
+    });
+  });
+
+  it("shows zdarma on the Session line while the edit can't be saved", () => {
+    expect(impact(publicNovember("0"), { amount: "-1" })).toEqual({
+      ok: false,
+      session: "Nabíjení: zdarma (38,40 kWh)",
+      error: "Částka nemůže být záporná.",
+    });
+  });
+});
+
 describe("a Session switched between Home and Public", () => {
   /** December 2026 at 4,03 Kč/kWh: Home 20 → 80 % = 51,74 kWh (208,5122 Kč), then Public 38,40 kWh for 364,80 Kč. */
   function december(): Doc {
