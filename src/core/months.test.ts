@@ -123,9 +123,9 @@ describe("month detail", () => {
     const detail = monthDetail(doc, "2026-11");
 
     expect(detail.sessions.map(({ id: _id, session: _session, ...row }) => row)).toEqual([
-      { date: "2026-11-02", kind: "home", detail: "12,50 kWh · 4,03 Kč/kWh", cost: expect.closeTo(50.375, 9), costText: "50,38 Kč", note: "", edited: false },
-      { date: "2026-11-30", kind: "home", detail: "1250,5 → 1268,9 · 18,40 kWh · 4,03 Kč/kWh", cost: expect.closeTo(74.152, 9), costText: "74,15 Kč", note: "", edited: false },
-      { date: "2026-11-30", kind: "home", detail: "20 → 80 % · 51,74 kWh · 4,03 Kč/kWh", cost: expect.closeTo(208.5122, 9), costText: "208,51 Kč", note: "přes noc", edited: false },
+      { date: "2026-11-02", dateLine: "2. 11. 2026", kind: "home", detail: "12,50 kWh · 4,03 Kč/kWh", cost: expect.closeTo(50.375, 9), costText: "50,38 Kč", note: "", edited: false },
+      { date: "2026-11-30", dateLine: "30. 11. 2026", kind: "home", detail: "1250,5 → 1268,9 · 18,40 kWh · 4,03 Kč/kWh", cost: expect.closeTo(74.152, 9), costText: "74,15 Kč", note: "", edited: false },
+      { date: "2026-11-30", dateLine: "30. 11. 2026", kind: "home", detail: "20 → 80 % · 51,74 kWh · 4,03 Kč/kWh", cost: expect.closeTo(208.5122, 9), costText: "208,51 Kč", note: "přes noc", edited: false },
     ]);
     expect(detail).toEqual({
       month: "2026-11",
@@ -137,15 +137,25 @@ describe("month detail", () => {
     });
   });
 
-  it("shows a Public Session with its effective price, and a free one as zdarma", () => {
+  it("shows a Public Session with its effective price, and a free one as zdarma; veřejně in the date line without a Place", () => {
     let doc = docWithPrice("4,03");
     doc = log(doc, new Date(2026, 11, 1), { date: "2026-11-10", note: "Ionity", inputs: { kind: "public", kwh: "38,40", amount: "364,80" } });
     doc = log(doc, new Date(2026, 11, 1), { date: "2026-11-11", note: "", inputs: { kind: "public", kwh: "20", amount: "0" } });
 
     expect(monthDetail(doc, "2026-11").sessions.map(({ id: _id, session: _session, ...row }) => row)).toEqual([
-      { date: "2026-11-10", kind: "public", detail: "38,40 kWh · 9,50 Kč/kWh · veřejně", cost: 364.8, costText: "364,80 Kč", note: "Ionity", edited: false },
-      { date: "2026-11-11", kind: "public", detail: "20,00 kWh · veřejně", cost: 0, costText: "zdarma", note: "", edited: false },
+      { date: "2026-11-10", dateLine: "10. 11. 2026 · veřejně", kind: "public", detail: "38,40 kWh · 9,50 Kč/kWh", cost: 364.8, costText: "364,80 Kč", note: "Ionity", edited: false },
+      { date: "2026-11-11", dateLine: "11. 11. 2026 · veřejně", kind: "public", detail: "20,00 kWh", cost: 0, costText: "zdarma", note: "", edited: false },
     ]);
+  });
+
+  it("shows the Place of a Public Session in the date line", () => {
+    const at = { kind: "public" as const, kwh: "38,40", amount: "364,80", details: { place: "Humpolec, Shell u D1" } };
+    const doc = log(docWithPrice("4,03"), new Date(2026, 11, 1), { date: "2026-11-10", note: "", inputs: at });
+
+    expect(monthDetail(doc, "2026-11").sessions[0]).toMatchObject({
+      dateLine: "10. 11. 2026 · Humpolec, Shell u D1",
+      detail: "38,40 kWh · 9,50 Kč/kWh",
+    });
   });
 });
 
