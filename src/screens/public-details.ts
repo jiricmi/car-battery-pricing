@@ -17,7 +17,7 @@ import {
   type OperatorOption,
   type PublicDetailsDraft,
 } from "../core/index.ts";
-import { chip, chipRow } from "../app/chip.ts";
+import { actionChip, chip, chipRow } from "../app/chip.ts";
 import { h } from "../app/dom.ts";
 import { field } from "../app/field.ts";
 
@@ -101,13 +101,6 @@ function placeInput(
   return field(placeId, "Místo (nepovinné)", input, suggestions);
 }
 
-/** A chip that is an action, not a toggle (a Place from history, "Další… (N)"). */
-function actionChip(label: string, onTap: () => void, modifier: string): HTMLElement {
-  const button = chip(label, false, onTap, modifier);
-  button.removeAttribute("aria-pressed");
-  return button;
-}
-
 /**
  * Provozovatel: chips in groups, collapsed to the first Česko ones and
  * "Další… (N)". Once expanded (by the user, or because the picked Operator
@@ -189,7 +182,6 @@ function chipGroup(title: string | null, chips: HTMLElement[]): HTMLElement {
     chipRow(...chips),
   );
 }
-
 
 /**
  * Výkon stanice: a chip per quick pick and `jiný` with its own kW field.

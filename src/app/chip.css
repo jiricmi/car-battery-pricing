@@ -1,4 +1,4 @@
-/* Quick-pick chips (chip.ts): toggle buttons in a wrapping row. */
+/* Chips (chip.ts): toggle and action buttons in a wrapping row. */
 
 .chips {
   display: flex;
