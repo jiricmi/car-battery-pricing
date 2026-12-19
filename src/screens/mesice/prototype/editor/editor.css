@@ -1,0 +1,146 @@
+/* PROTOTYPE (throwaway, never merge): Session editor Home / Public, ticket #52. */
+
+.proto-ed-kind {
+  margin-bottom: 12px;
+}
+
+.proto-ed-kind .mode-switch__option[aria-checked="true"]:nth-child(2) {
+  background: var(--proto-public);
+  border-color: var(--proto-public);
+}
+
+.proto-ed-from {
+  margin: 4px 0 0;
+  color: var(--proto-public);
+  font-style: italic;
+}
+
+.proto-ed-panel {
+  padding-bottom: calc(12px + 56px);
+}
+
+/* B */
+.proto-ed-tables {
+  display: grid;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.proto-ed-tables--two {
+  grid-template-columns: 1fr 1fr;
+}
+
+.proto-ed-table {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 2px 12px;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.proto-ed-head {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.proto-ed-num {
+  text-align: end;
+}
+
+.proto-ed-cell {
+  color: var(--muted);
+}
+
+.proto-ed-cell--changed {
+  color: inherit;
+  font-weight: 600;
+}
+
+.proto-ed-cell--total {
+  border-top: 1px solid var(--border);
+  padding-top: 2px;
+}
+
+/* C */
+.proto-ed-kindcard {
+  border-inline-start-width: 5px;
+}
+
+.proto-ed-kindcard--home {
+  border-inline-start-color: var(--proto-home);
+}
+
+.proto-ed-kindcard--public {
+  border-inline-start-color: var(--proto-public);
+}
+
+.proto-ed-kindtitle {
+  margin: 0 0 8px;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.proto-ed-convert {
+  width: 100%;
+  margin-bottom: 16px;
+}
+
+.proto-ed-banner {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  border-inline-start-width: 5px;
+}
+
+.proto-ed-banner p {
+  margin: 0;
+}
+
+.proto-ed-banner--home {
+  border-inline-start-color: var(--proto-home);
+}
+
+.proto-ed-banner--public {
+  border-inline-start-color: var(--proto-public);
+}
+
+.proto-ed-delta {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin: 0 0 6px;
+}
+
+.proto-ed-delta strong {
+  font-size: 1.375rem;
+}
+
+.proto-ed-delta__sub {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.proto-ed-month + .proto-ed-month {
+  margin-top: 8px;
+}
+
+.proto-ed-bars {
+  display: grid;
+  gap: 3px;
+  margin-top: 4px;
+}
+
+.proto-ed-bar--before {
+  opacity: 0.4;
+}
+
+.proto-ed-bar--before .proto-bar {
+  height: 4px;
+}
+
+.proto-ed-debug {
+  max-height: 200px;
+  overflow: auto;
+  font-size: 0.6875rem;
+}

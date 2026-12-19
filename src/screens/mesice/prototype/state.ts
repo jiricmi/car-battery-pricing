@@ -20,12 +20,28 @@ export type ProtoSession = {
   detail: string;
   note: string;
   sample: boolean;
+  /** Home only: the inputs and the cap/loss snapshot, for the editor prototype. */
+  home: HomeInputs | null;
 };
+
+export type HomeMode = "pct" | "kwh" | "meter";
+export type HomeInputs = {
+  mode: HomeMode;
+  p1: number | null;
+  p2: number | null;
+  start: number | null;
+  end: number | null;
+  cap: number | null;
+  loss: number | null;
+};
+
+/** The prototype's "Nastavení": current Price per kWh and the one Car. */
+export type ProtoSettings = { price: number; carName: string; cap: number; loss: number };
 
 export type Sum = { kwh: number; cost: number };
 export type Sums = { home: Sum; public: Sum; total: Sum };
 
-export type ProtoState = { sessions: ProtoSession[]; realCount: number };
+export type ProtoState = { sessions: ProtoSession[]; realCount: number; settings: ProtoSettings };
 
 let state: ProtoState | null = null;
 
@@ -41,8 +57,24 @@ export function protoState(doc: Doc, now: Date): ProtoState {
     detail: formatSessionInputs(s),
     note: s.note,
     sample: false,
+    home: {
+      mode: s.mode,
+      p1: s.mode === "pct" ? s.p1 : null,
+      p2: s.mode === "pct" ? s.p2 : null,
+      start: s.mode === "meter" ? s.start : null,
+      end: s.mode === "meter" ? s.end : null,
+      cap: s.mode === "pct" ? s.cap : null,
+      loss: s.mode === "pct" ? s.loss : null,
+    },
   }));
-  state = { sessions: [...real, ...samples(real, now)], realCount: real.length };
+  const car = doc.cars[0];
+  const settings: ProtoSettings = {
+    price: doc.settings.price ?? 4.03,
+    carName: car?.name ?? "Auto",
+    cap: car?.cap ?? 77,
+    loss: car?.loss ?? 10,
+  };
+  state = { sessions: [...real, ...samples(real, now)], realCount: real.length, settings };
   return state;
 }
 
@@ -63,17 +95,22 @@ export function protoNow(now: Date): Date {
 }
 
 let seq = 0;
-const home = (date: string, p1: number, p2: number, kwh: number, note = ""): ProtoSession => ({
-  id: `s${seq++}`,
-  kind: "home",
-  date,
-  kwh,
-  cost: kwh * 4.03,
-  price: 4.03,
-  detail: `${p1} → ${p2} %`,
-  note,
-  sample: true,
-});
+/** Sample Home Sessions: pct, 75 kWh / 10 %, logged at 3,95 Kč/kWh (Nastavení may differ). */
+const home = (date: string, p1: number, p2: number, _kwh: number, note = ""): ProtoSession => {
+  const kwh = Math.round(((p2 - p1) / 100) * 75 * 1.1 * 100) / 100;
+  return {
+    id: `s${seq++}`,
+    kind: "home",
+    date,
+    kwh,
+    cost: kwh * 3.95,
+    price: 3.95,
+    detail: `${p1} → ${p2} %`,
+    note,
+    sample: true,
+    home: { mode: "pct", p1, p2, start: null, end: null, cap: 75, loss: 10 },
+  };
+};
 const pub = (date: string, kwh: number, cost: number, note: string): ProtoSession => ({
   id: `s${seq++}`,
   kind: "public",
@@ -84,6 +121,7 @@ const pub = (date: string, kwh: number, cost: number, note: string): ProtoSessio
   detail: "",
   note,
   sample: true,
+  home: null,
 });
 
 /**

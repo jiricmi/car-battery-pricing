@@ -37,7 +37,14 @@ function statement(month: string, cls = "button"): HTMLElement {
   return b;
 }
 
+/** Set by the month detail: opens the Session editor prototype (ticket #52). */
+export let editorHook: ((x: ProtoSession) => void) | null = null;
+export function setEditorHook(hook: ((x: ProtoSession) => void) | null): void {
+  editorHook = hook;
+}
+
 function openEditor(x: ProtoSession): void {
+  if (editorHook) return editorHook(x);
   showToast(`PROTOTYP: editor nabíjení ${formatDay(x.date)} (${KIND[x.kind]})`);
 }
 
@@ -230,7 +237,7 @@ const B: Variant = {
 
 // ───────────────────────────── C: bar ──────────────────────────────
 
-function splitBar(x: Sums, by: "cost" | "kwh" = "cost"): HTMLElement {
+export function splitBar(x: Sums, by: "cost" | "kwh" = "cost"): HTMLElement {
   if (x.total.kwh === 0) return h("span", { class: "proto-bar" });
   const pct = x.total[by] > 0 ? (x.home[by] / x.total[by]) * 100 : x.home.kwh > 0 ? 100 : 0;
   return h(
@@ -429,7 +436,7 @@ const hero = (y: Sums, legends: HTMLElement): HTMLElement =>
   );
 
 /** Doma / Veřejně × kWh / Kč as a small aligned grid, dot in front. */
-const miniTable = (x: Sums): HTMLElement =>
+export const miniTable = (x: Sums): HTMLElement =>
   h(
     "span",
     { class: "proto-mini" },

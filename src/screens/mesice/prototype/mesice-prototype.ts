@@ -6,11 +6,12 @@ import "./prototype.css";
 import { formatCost, formatDay, formatKwh, formatMonth } from "../../../core/index.ts";
 import { h } from "../../../app/dom.ts";
 import { pageHeader } from "../../../app/page-header.ts";
-import { prototypeSwitcher, prototypeVariant } from "../../../app/prototype-switcher.ts";
+import { prototypeEditor, prototypeSwitcher, prototypeVariant } from "../../../app/prototype-switcher.ts";
+import { editorPage } from "./editor/editor-prototype.ts";
 import type { Page, ScreenContext } from "../../../app/screen.ts";
 import { capitalize } from "../capitalize.ts";
 import { protoState, resetProto, setSimulateNextMonth, simulateNextMonth, type ProtoState } from "./state.ts";
-import { VARIANTS, type Variant } from "./variants.ts";
+import { setEditorHook, VARIANTS, type Variant } from "./variants.ts";
 
 const pick = (key: string | null): Variant => VARIANTS.find((v) => v.key === key) ?? VARIANTS[0]!;
 
@@ -24,13 +25,15 @@ export function mesicePrototype(ctx: ScreenContext, key: string): HTMLElement {
     h("h1", { class: "screen__title" }, "Měsíce"),
     ...variant.list(ctx, s, (month) => ctx.nav.push(detailPage(month))),
     statePanel(s, rerender),
-    prototypeSwitcher(VARIANTS, variant.key, rerender),
+    prototypeEditor() ? null : prototypeSwitcher(VARIANTS, variant.key, rerender),
   );
 }
 
-function detailPage(month: string): Page {
+export function detailPage(month: string): Page {
   return {
     render(ctx) {
+      // Ticket #52: with `?editor=`, Session rows open the editor prototype.
+      setEditorHook(prototypeEditor() ? (x) => ctx.nav.push(editorPage(x.id)) : null);
       const s = protoState(ctx.app.doc, ctx.app.context().now);
       const variant = pick(prototypeVariant());
       const { header, body } = variant.detail(ctx, s, month);
@@ -39,7 +42,7 @@ function detailPage(month: string): Page {
         { class: "month-detail" },
         pageHeader(ctx, capitalize(formatMonth(month)), ...header),
         h("div", { class: "month-detail__body" }, ...body, statePanel(s, () => ctx.nav.refresh())),
-        prototypeSwitcher(VARIANTS, variant.key, () => ctx.nav.refresh()),
+        prototypeEditor() ? null : prototypeSwitcher(VARIANTS, variant.key, () => ctx.nav.refresh()),
       );
     },
   };

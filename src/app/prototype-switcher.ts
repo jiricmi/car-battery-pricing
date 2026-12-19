@@ -13,13 +13,18 @@ export function prototypeVariant(): string | null {
 }
 
 /** Fixed bottom-centre pill: ← "B (name)" →. Also ← / → keys outside inputs. */
-export function prototypeSwitcher(variants: readonly PrototypeVariant[], current: string, onChange: () => void): HTMLElement {
+export function prototypeSwitcher(
+  variants: readonly PrototypeVariant[],
+  current: string,
+  onChange: () => void,
+  param = "variant",
+): HTMLElement {
   const index = Math.max(0, variants.findIndex((variant) => variant.key === current));
   const go = (step: number): void => {
     const next = variants[(index + step + variants.length) % variants.length];
     if (!next) return;
     const url = new URL(location.href);
-    url.searchParams.set("variant", next.key);
+    url.searchParams.set(param, next.key);
     history.replaceState(null, "", url);
     onChange();
   };
@@ -57,4 +62,10 @@ const BUTTON = "width:36px;height:36px;border:0;border-radius:50%;background:rgb
 export function prototypeTab(): string | null {
   if (!import.meta.env.DEV) return null;
   return new URLSearchParams(location.search).get("tab");
+}
+
+/** `?editor=` key for the Session editor prototype (ticket #52), dev server only. */
+export function prototypeEditor(): string | null {
+  if (!import.meta.env.DEV) return null;
+  return new URLSearchParams(location.search).get("editor");
 }

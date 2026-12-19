@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "prototype:editor": "vite --open '/?variant=C2c&tab=mesice&editor=A'",
     "prototype:mesice": "vite --open '/?variant=C2c&tab=mesice'",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
