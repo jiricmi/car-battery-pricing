@@ -4,10 +4,11 @@
 // always matches what "Uložit" would store.
 import type { CommandContext } from "./context.ts";
 import { editSession, type EditSessionInput } from "./commands/edit-session.ts";
-import type { Doc, Session, SessionKind } from "./doc.ts";
+import type { Doc, Session } from "./doc.ts";
 import { formatCost, formatDecimal, formatKwh } from "./format.ts";
 import { formatMonth, formatSessionCost, SESSION_KINDS, sessionKindLabel } from "./month-format.ts";
-import { monthTotal, sessionMonth, sessionsInMonth } from "./months.ts";
+import { monthSums } from "./month-sums.ts";
+import { sessionMonth } from "./months.ts";
 import { sessionCost } from "./session-calc.ts";
 
 /** One month touched by the edit. */
@@ -52,16 +53,19 @@ export function sessionEditImpact(doc: Doc, input: EditSessionInput, ctx: Comman
   }
 
   const after = result.doc.sessions.find((session) => session.id === input.id)!;
-  const months = [...new Set([sessionMonth(before), sessionMonth(after)])];
-  const totals = months.map((month) => `Celkem ${change(monthTotal(doc, month), monthTotal(result.doc, month))}`);
+  const months = [...new Set([sessionMonth(before), sessionMonth(after)])].map((month) => {
+    const sumsBefore = monthSums(doc, month);
+    const sumsAfter = monthSums(result.doc, month);
+    const kinds = SESSION_KINDS.filter(({ kind }) => sumsBefore[kind].cost !== sumsAfter[kind].cost).map(
+      ({ kind, label }) => `${label} ${change(sumsBefore[kind].cost, sumsAfter[kind].cost)}`,
+    );
+    return { month, kinds, total: `Celkem ${change(sumsBefore.total, sumsAfter.total)}` };
+  });
   return {
     ok: true,
     session: sessionLine(before, after),
-    months: months.map((month, index) => ({
-      month,
-      text: [...kindChanges(doc, result.doc, month), totals[index]!].join(" · "),
-    })),
-    toast: `Uloženo · ${months.map((month, index) => `${monthTitle(month)}: ${totals[index]}`).join(", ")}`,
+    months: months.map(({ month, kinds, total }) => ({ month, text: [...kinds, total].join(" · ") })),
+    toast: `Uloženo · ${months.map(({ month, total }) => `${monthTitle(month)}: ${total}`).join(", ")}`,
   };
 }
 
@@ -72,22 +76,6 @@ function sessionLine(before: Session, after: Session): string {
       ? change(sessionCost(before), sessionCost(after))
       : `${sessionKindLabel(before.kind)} ${formatSessionCost(before)} → ${sessionKindLabel(after.kind)} ${formatSessionCost(after)}`;
   return `Nabíjení: ${costs} (${formatKwh(after.kwh)})`;
-}
-
-/** "Doma 600,00 → 391,49 Kč" for each kind whose sum in `month` changes. */
-function kindChanges(before: Doc, after: Doc, month: string): string[] {
-  return SESSION_KINDS.flatMap(({ kind, label }) => {
-    const sumBefore = kindSum(before, month, kind);
-    const sumAfter = kindSum(after, month, kind);
-    return sumBefore === sumAfter ? [] : [`${label} ${change(sumBefore, sumAfter)}`];
-  });
-}
-
-/** The exact sum of one kind's Session costs in `month`. */
-function kindSum(doc: Doc, month: string, kind: SessionKind): number {
-  return sessionsInMonth(doc, month)
-    .filter((session) => session.kind === kind)
-    .reduce((sum, session) => sum + sessionCost(session), 0);
 }
 
 /** "2026-12" → "Prosinec 2026". */
