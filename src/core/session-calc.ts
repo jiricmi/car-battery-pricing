@@ -3,7 +3,7 @@
 // raw field strings plus what it is priced with (Price per kWh, and the
 // capacity and losses for pct mode); Public passes its kWh and amount.
 import { rejected } from "./command.ts";
-import type { Session } from "./doc.ts";
+import type { Session, Settings } from "./doc.ts";
 import { round2 } from "./money.ts";
 import { decimalPlaces, isBlank, parseDecimal } from "./parse.ts";
 
@@ -32,6 +32,11 @@ export type PricingSnapshot = {
   /** Charging losses, % (pct mode only). */
   loss: number;
 };
+
+/** What a Home Session logged now is priced and converted with: the current Price per kWh and Battery. */
+export function currentSnapshot({ price, battery }: Settings): PricingSnapshot {
+  return { price, cap: battery.cap, loss: battery.loss };
+}
 
 /** The mode-specific part of a Session, including the pct snapshot. */
 export type SessionModeFields =
@@ -134,4 +139,9 @@ export function calculatePublic(inputs: PublicInputs): PublicCalculation {
  */
 export function sessionCost(session: Session): number {
   return session.kind === "public" ? session.amount : session.kwh * session.price;
+}
+
+/** Effective price of a Public Session, amount / kWh (display only); `null` when free. */
+export function effectivePrice(kwh: number, amount: number): number | null {
+  return amount === 0 ? null : amount / kwh;
 }

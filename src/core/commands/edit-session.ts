@@ -1,7 +1,7 @@
 import { rejected, type Command } from "../command.ts";
 import type { Session } from "../doc.ts";
 import { pastDateError } from "../dates.ts";
-import { checkCapLoss } from "../battery-fields.ts";
+import { checkModeCapLoss } from "../battery-fields.ts";
 import { checkPrice } from "../price-field.ts";
 import { calculatePublic, calculateSession, isPublicInputs, type SessionInputs } from "../session-calc.ts";
 
@@ -48,8 +48,7 @@ export const editSession: Command<EditSessionInput> = (doc, input, ctx) => {
   } else {
     const price = checkPrice(input.price);
     if (!price.ok) return price;
-    // Capacity and losses only matter in pct mode.
-    const capLoss = input.inputs.mode === "pct" ? checkCapLoss(input) : { ok: true as const, cap: 0, loss: 0 };
+    const capLoss = checkModeCapLoss(input.inputs.mode, input);
     if (!capLoss.ok) return capLoss;
 
     const calc = calculateSession(input.inputs, { price: price.price, cap: capLoss.cap, loss: capLoss.loss });

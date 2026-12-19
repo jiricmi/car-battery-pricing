@@ -57,9 +57,9 @@ export function sessionEditImpact(doc: Doc, input: EditSessionInput, ctx: Comman
     const sumsBefore = monthSums(doc, month);
     const sumsAfter = monthSums(result.doc, month);
     const kinds = SESSION_KINDS.filter(({ kind }) => displayedChange(sumsBefore[kind].cost, sumsAfter[kind].cost)).map(
-      ({ kind, label }) => `${label} ${change(sumsBefore[kind].cost, sumsAfter[kind].cost)}`,
+      ({ kind, label }) => `${label} ${formatCostChange(sumsBefore[kind].cost, sumsAfter[kind].cost)}`,
     );
-    return { month, kinds, total: `Celkem ${change(sumsBefore.total, sumsAfter.total)}` };
+    return { month, kinds, total: `Celkem ${formatCostChange(sumsBefore.total, sumsAfter.total)}` };
   });
   return {
     ok: true,
@@ -78,7 +78,7 @@ function sessionLine(before: Session, after: Session): string {
   if (before.kind !== after.kind) {
     costs = `${sessionKindLabel(before.kind)} ${formatSessionCost(before)} → ${sessionKindLabel(after.kind)} ${formatSessionCost(after)}`;
   } else if (sessionCost(before) !== 0 && sessionCost(after) !== 0) {
-    costs = change(sessionCost(before), sessionCost(after));
+    costs = formatCostChange(sessionCost(before), sessionCost(after));
   } else {
     costs = `${formatSessionCost(before)} → ${formatSessionCost(after)}`;
   }
@@ -86,7 +86,7 @@ function sessionLine(before: Session, after: Session): string {
 }
 
 /** "565,00 → 600,05 Kč" */
-function change(before: number, after: number): string {
+function formatCostChange(before: number, after: number): string {
   return `${formatDecimal(before, 2)} → ${formatCost(after)}`;
 }
 

@@ -78,11 +78,7 @@ export function formatSessionCost(session: Session): string {
 }
 
 /** A Public amount for display: "494,95 Kč", 0 → "zdarma". */
-export function formatAmount(amount: number): string {
+function formatAmount(amount: number): string {
   return amount === 0 ? "zdarma" : formatCost(amount);
 }
 
-/** Effective price of a Public Session, amount / kWh (display only); `null` when free. */
-export function effectivePrice(kwh: number, amount: number): number | null {
-  return amount === 0 ? null : amount / kwh;
-}

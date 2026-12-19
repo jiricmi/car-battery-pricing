@@ -2,10 +2,10 @@
 // rows and its totals.
 import type { Doc, Session, SessionKind } from "./doc.ts";
 import { formatKwh, formatPricePerKwh } from "./format.ts";
-import { effectivePrice, formatSessionCost, formatSessionInputs } from "./month-format.ts";
+import { formatSessionCost, formatSessionInputs } from "./month-format.ts";
 import { monthSums, type MonthSums } from "./month-sums.ts";
 import { sessionsInMonth } from "./months.ts";
-import { sessionCost } from "./session-calc.ts";
+import { effectivePrice, sessionCost } from "./session-calc.ts";
 
 /** One Session row of the month detail. */
 export type MonthSessionRow = {

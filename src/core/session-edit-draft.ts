@@ -6,7 +6,7 @@
 // taken from Nastavení (the price when a Public Session becomes Home,
 // cap/loss when switched to pct), each time with a note.
 import type { EditSessionInput } from "./commands/edit-session.ts";
-import { checkCapLoss } from "./battery-fields.ts";
+import { checkModeCapLoss } from "./battery-fields.ts";
 import type { Doc, Session, SessionKind, SessionMode } from "./doc.ts";
 import { formatTyped } from "./format.ts";
 import { isBlank } from "./parse.ts";
@@ -150,7 +150,7 @@ export function withDraftField(
 /** The draft's Home kWh, or `null` while the Home fields don't add up. */
 function homeKwh(draft: SessionEditDraft): number | null {
   const inputs = homeDraftInputs(draft);
-  const capLoss = inputs.mode === "pct" ? checkCapLoss(draft) : { ok: true as const, cap: 0, loss: 0 };
+  const capLoss = checkModeCapLoss(inputs.mode, draft);
   if (!capLoss.ok) return null;
   // The price doesn't change the kWh.
   const calc = calculateSession(inputs, { price: 1, cap: capLoss.cap, loss: capLoss.loss });

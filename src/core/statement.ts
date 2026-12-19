@@ -3,7 +3,6 @@
 import type { Doc, HomeSession, Session } from "./doc.ts";
 import { formatCost, formatKwh, formatTyped } from "./format.ts";
 import {
-  effectivePrice,
   formatMonth,
   formatSessionInputs,
   sessionKindLabel,
@@ -12,7 +11,7 @@ import {
 import { monthSessionsInOrder } from "./month-detail.ts";
 import { monthSums, type MonthSums } from "./month-sums.ts";
 import { roundHalfAwayFromZero } from "./money.ts";
-import { sessionCost } from "./session-calc.ts";
+import { effectivePrice, sessionCost } from "./session-calc.ts";
 
 export type Statement = {
   /** "vyuctovani-YYYY-MM.csv". */

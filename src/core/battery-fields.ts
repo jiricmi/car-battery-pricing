@@ -2,6 +2,7 @@
 // validation): Nastavení's Battery, or the snapshot of a pct Session in
 // the Session editor.
 import { rejected } from "./command.ts";
+import type { SessionMode } from "./doc.ts";
 import { parseDecimal } from "./parse.ts";
 
 export type CheckedCapLoss = { ok: true; cap: number; loss: number } | { ok: false; error: string };
@@ -19,4 +20,9 @@ export function checkCapLoss(input: { cap: string; loss: string }): CheckedCapLo
   if (loss < 0 || loss > 50) return rejected("Ztráty musí být od 0 do 50 %.");
 
   return { ok: true, cap, loss };
+}
+
+/** A Session's capacity and losses: checked in pct mode, unused (0) in the other modes. */
+export function checkModeCapLoss(mode: SessionMode, input: { cap: string; loss: string }): CheckedCapLoss {
+  return mode === "pct" ? checkCapLoss(input) : { ok: true, cap: 0, loss: 0 };
 }
