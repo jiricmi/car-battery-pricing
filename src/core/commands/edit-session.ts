@@ -3,7 +3,7 @@ import type { Session } from "../doc.ts";
 import { pastDateError } from "../dates.ts";
 import { checkModeCapLoss } from "../battery-fields.ts";
 import { checkPrice } from "../price-field.ts";
-import { calculatePublic, calculateSession, isPublicInputs, type SessionInputs } from "../session-calc.ts";
+import { calculatePublic, calculateSession, isPublicInputs, publicSession, type SessionInputs } from "../session-calc.ts";
 
 export type EditSessionInput = {
   /** The Session to change. */
@@ -44,7 +44,7 @@ export const editSession: Command<EditSessionInput> = (doc, input, ctx) => {
   if (isPublicInputs(input.inputs)) {
     const calc = calculatePublic(input.inputs);
     if (!calc.ok) return rejected(calc.error);
-    session = { ...common, kind: "public", kwh: calc.kwh, amount: calc.amount, ...calc.details };
+    session = publicSession(common, calc);
   } else {
     const price = checkPrice(input.price);
     if (!price.ok) return price;

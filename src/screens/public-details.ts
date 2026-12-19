@@ -1,12 +1,14 @@
 // The optional details of a Public Session (docs/spec.md §5.1, §5.3),
 // shown after "Zaplaceno (Kč)" and shared by the Zápis form and the Session
-// editor, like the Doma / Veřejně switch. A new detail is one more input
-// here, reading from and writing to its field of `PublicDetailsDraft`.
+// editor, like the Doma / Veřejně switch. Each detail is an input here that
+// reads from and writes to its field of `PublicDetailsDraft`; what its
+// chips show picked, suggest or prefill is decided in core.
 import "./public-details.css";
 import {
   formatPower,
   formatTyped,
   isPickedOperator,
+  isPickedRatedPower,
   operatorGroups,
   operatorPicker,
   placeSuggestions,
@@ -16,7 +18,7 @@ import {
   type OperatorOption,
   type PublicDetailsDraft,
 } from "../core/index.ts";
-import { chip, chipRow } from "../app/chip.ts";
+import { actionChip, chip, chipRow } from "../app/chip.ts";
 import { h } from "../app/dom.ts";
 import { field } from "../app/field.ts";
 
@@ -98,13 +100,6 @@ function placeInput(
 
   renderSuggestions();
   return field(placeId, "Místo (nepovinné)", input, suggestions);
-}
-
-/** A chip that is an action, not a toggle (a Place from history, "Další… (N)"). */
-function actionChip(label: string, onTap: () => void, modifier: string): HTMLElement {
-  const button = chip(label, false, onTap, modifier);
-  button.removeAttribute("aria-pressed");
-  return button;
 }
 
 /**
@@ -189,7 +184,6 @@ function chipGroup(title: string | null, chips: HTMLElement[]): HTMLElement {
   );
 }
 
-
 /**
  * Výkon stanice: a chip per quick pick and `jiný` with its own kW field.
  * Tapping the selected chip again clears it. Only the chips redraw, so the
@@ -209,9 +203,9 @@ function ratedPowerInput(
   };
 
   function render(): void {
-    const { power, powerOther } = details();
+    const { powerOther } = details();
     const picks = RATED_POWER_PICKS.map((pick) => {
-      const selected = !powerOther && power === formatTyped(pick);
+      const selected = isPickedRatedPower(pick, details());
       return chip(formatPower(pick), selected, () =>
         select(selected ? { power: "", powerOther: false } : { power: formatTyped(pick), powerOther: false }),
       );

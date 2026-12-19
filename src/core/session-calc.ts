@@ -3,7 +3,7 @@
 // raw field strings plus what it is priced with (Price per kWh, and the
 // capacity and losses for pct mode); Public passes its kWh and amount.
 import { rejected } from "./command.ts";
-import type { PublicDetails, Session, Settings } from "./doc.ts";
+import type { PublicDetails, PublicSession, Session, Settings } from "./doc.ts";
 import { round2 } from "./money.ts";
 import { decimalPlaces, isBlank, parseDecimal } from "./parse.ts";
 import { checkPublicDetails, type PublicDetailsDraft } from "./public-details.ts";
@@ -14,11 +14,8 @@ export type HomeInputs =
   | { mode: "kwh"; kwh: string }
   | { mode: "meter"; start: string; end: string };
 
-/**
- * A Public Session's fields, as typed: the kWh charged and the amount paid,
- * and its optional details (any not given = not filled in).
- */
-export type PublicInputs = { kind: "public"; kwh: string; amount: string; details?: Partial<PublicDetailsDraft> };
+/** A Public Session's fields, as typed: the kWh charged, the amount paid and its optional details. */
+export type PublicInputs = { kind: "public"; kwh: string; amount: string; details: PublicDetailsDraft };
 
 /** The fields of either kind of Session, as typed. */
 export type SessionInputs = HomeInputs | PublicInputs;
@@ -139,6 +136,14 @@ export function calculatePublic(inputs: PublicInputs): PublicCalculation {
   const details = checkPublicDetails(inputs.details);
   if (!details.ok) return details;
   return { ok: true, kwh: kwh.kwh, amount, details: details.details };
+}
+
+/** The Public Session to store: what every Session has, and a valid calculation's kWh, amount and details. */
+export function publicSession(
+  common: Pick<PublicSession, "id" | "date" | "note" | "created" | "updated">,
+  calc: Extract<PublicCalculation, { ok: true }>,
+): PublicSession {
+  return { ...common, kind: "public", kwh: calc.kwh, amount: calc.amount, ...calc.details };
 }
 
 /**

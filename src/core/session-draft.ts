@@ -3,7 +3,7 @@
 // mode are kept, so switching back and forth doesn't lose them.
 import type { SessionKind, SessionMode } from "./doc.ts";
 import type { PublicDetailsDraft } from "./public-details.ts";
-import type { HomeInputs, SessionInputs } from "./session-calc.ts";
+import type { HomeInputs, PublicInputs, SessionInputs } from "./session-calc.ts";
 
 export type SessionModeDraft = {
   kind: SessionKind;
@@ -24,8 +24,12 @@ export type SessionModeDraft = {
 
 /** The active kind's (and for Home the active mode's) fields, as the commands take them. */
 export function draftInputs(draft: SessionModeDraft): SessionInputs {
-  if (draft.kind === "public") return { kind: "public", kwh: draft.publicKwh, amount: draft.amount, details: draft.details };
-  return homeDraftInputs(draft);
+  return draft.kind === "public" ? publicDraftInputs(draft) : homeDraftInputs(draft);
+}
+
+/** The Public fields, as `calculatePublic` takes them. */
+export function publicDraftInputs(draft: SessionModeDraft): PublicInputs {
+  return { kind: "public", kwh: draft.publicKwh, amount: draft.amount, details: draft.details };
 }
 
 /** The active Home mode's fields, as `calculateSession` takes them. */

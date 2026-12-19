@@ -1,7 +1,8 @@
-// A Public Session's optional details (docs/spec.md §3, §4): where it was
-// charged. Shared by logging on Zápis and the Session editor, so a new
-// detail is added here once: its typed field in `PublicDetailsDraft`, its
-// empty value, how a stored Session fills it, and how it is checked.
+// A Public Session's optional details (docs/spec.md §3, §4): its Place,
+// Operator and Rated power, as typed. Shared by logging on Zápis and the
+// Session editor: each detail's typed field in `PublicDetailsDraft`, its
+// empty value, how a stored Session fills it, and how it is checked into
+// the stored `PublicDetails` (doc.ts).
 import { rejected } from "./command.ts";
 import type { PublicDetails, PublicSession } from "./doc.ts";
 import { formatTyped } from "./format.ts";
@@ -35,6 +36,11 @@ export function publicDetailsDraft(session: PublicSession): PublicDetailsDraft {
 /** The Výkon stanice quick picks in kW, in chip order. */
 export const RATED_POWER_PICKS: readonly number[] = [22, 50, 75, 150, 350];
 
+/** The Výkon stanice chip of `pick` shows picked: it is the value and `jiný` isn't selected. */
+export function isPickedRatedPower(pick: number, details: PublicDetailsDraft): boolean {
+  return !details.powerOther && details.power === formatTyped(pick);
+}
+
 /** A stored Rated power as a quick pick when it equals one, otherwise as `jiný` with the value. */
 function ratedPowerDraft(power: number | null): Pick<PublicDetailsDraft, "power" | "powerOther"> {
   if (power === null) return { power: "", powerOther: false };
@@ -46,10 +52,9 @@ export type PublicDetailsCheck = { ok: true; details: PublicDetails } | { ok: fa
 /**
  * The details as stored: texts trimmed ("" when empty), a "Jiný…" Operator
  * equal to a built-in one saved as its built-in name, Rated power checked
- * (`null` when empty). Details not given are not filled in.
+ * (`null` when empty).
  */
-export function checkPublicDetails(draft: Partial<PublicDetailsDraft> = {}): PublicDetailsCheck {
-  const { place, operator, operatorOther, power } = { ...emptyPublicDetails(), ...draft };
+export function checkPublicDetails({ place, operator, operatorOther, power }: PublicDetailsDraft): PublicDetailsCheck {
   const ratedPower = checkRatedPower(power);
   if (!ratedPower.ok) return ratedPower;
   return {

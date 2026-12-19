@@ -24,8 +24,8 @@ import { pageHeader } from "../../app/page-header.ts";
 import type { Page, ScreenContext } from "../../app/screen.ts";
 import { showToast } from "../../app/toast.ts";
 import { twoStepButton } from "../../app/two-step-button.ts";
-import { MODE_FIELDS, PUBLIC_FIELDS, type ModeField, type PublicField } from "../session-modes.ts";
 import { publicDetailsView } from "../public-details.ts";
+import { MODE_FIELDS, PUBLIC_FIELDS, type ModeField, type PublicField } from "../session-modes.ts";
 import { sessionSwitches } from "../session-switches.ts";
 
 type TextField = ModeField | PublicField | "price" | "cap" | "loss" | "note";
