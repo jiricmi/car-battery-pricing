@@ -1,9 +1,9 @@
 // The Operator of a Public Session (docs/spec.md §3, §4): the built-in list
 // of charging networks, how a typed "Jiný…" name is saved, and the picker's
 // groups ordered by the user's use.
-import type { Doc, PublicSession } from "./doc.ts";
+import type { Doc } from "./doc.ts";
 import { matchingKey } from "./matching.ts";
-import { oldestFirst } from "./session-order.ts";
+import { byUse, usageByMatching } from "./public-usage.ts";
 
 /** A built-in Operator: its short name, and for Zahraničí its countries. */
 export type BuiltInOperator = { name: string; countries?: string };
@@ -70,48 +70,18 @@ export type OperatorGroups = {
   abroad: OperatorOption[];
 };
 
-type Usage = {
-  count: number;
-  /** Position of the most recent Session with it; higher = more recent. */
-  recency: number;
-  /** The spelling of that most recent Session. */
-  latest: string;
-};
-
 /** The Operator picker's groups, ordered by use in all of the document's Public Sessions. */
 export function operatorGroups(doc: Doc): OperatorGroups {
-  const usage = operatorUsage(doc);
+  const usage = usageByMatching(doc, (session) => session.operator);
   const builtIn = (operators: readonly BuiltInOperator[]): OperatorOption[] =>
-    byUse(
-      operators.map((operator) => ({
-        option: { name: operator.name, label: operator.countries ? `${operator.name} (${operator.countries})` : operator.name },
-        usage: usage.get(matchingKey(operator.name)),
-      })),
-    );
+    byUse(operators, (operator) => usage.get(matchingKey(operator.name))).map((operator) => ({
+      name: operator.name,
+      label: operator.countries ? `${operator.name} (${operator.countries})` : operator.name,
+    }));
   const builtInKeys = new Set(BUILT_IN.map((operator) => matchingKey(operator.name)));
-  const custom = [...usage]
-    .filter(([key]) => !builtInKeys.has(key))
-    .map(([, used]) => ({ option: { name: used.latest, label: used.latest }, usage: used }));
-  return { czech: builtIn(CZECH_OPERATORS), custom: byUse(custom), abroad: builtIn(ABROAD_OPERATORS) };
-}
-
-/** Public Sessions with an Operator, counted per Matching key. */
-function operatorUsage(doc: Doc): Map<string, Usage> {
-  const usage = new Map<string, Usage>();
-  const publicSessions = doc.sessions.filter((session): session is PublicSession => session.kind === "public");
-  oldestFirst(publicSessions).forEach((session, recency) => {
-    if (session.operator === "") return;
-    const key = matchingKey(session.operator);
-    usage.set(key, { count: (usage.get(key)?.count ?? 0) + 1, recency, latest: session.operator });
-  });
-  return usage;
-}
-
-/** Used first (most used, then most recent), then the unused in the given order (the sort is stable). */
-function byUse(entries: { option: OperatorOption; usage: Usage | undefined }[]): OperatorOption[] {
-  const count = (usage: Usage | undefined): number => usage?.count ?? 0;
-  const recency = (usage: Usage | undefined): number => usage?.recency ?? -1;
-  return [...entries]
-    .sort((a, b) => count(b.usage) - count(a.usage) || recency(b.usage) - recency(a.usage))
-    .map((entry) => entry.option);
+  const custom = byUse(
+    [...usage].filter(([key]) => !builtInKeys.has(key)).map(([, used]) => used),
+    (used) => used,
+  ).map((used) => ({ name: used.latest.operator, label: used.latest.operator }));
+  return { czech: builtIn(CZECH_OPERATORS), custom, abroad: builtIn(ABROAD_OPERATORS) };
 }

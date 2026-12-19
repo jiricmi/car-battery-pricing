@@ -1,22 +1,13 @@
 // Places from history (docs/spec.md §4): the suggestions under Místo, and
 // the Operator and Rated power a tapped Place prefills. Derived from the
 // Sessions only; Places are compared by Matching, never rewritten.
-import type { Doc, PublicSession } from "./doc.ts";
+import type { Doc } from "./doc.ts";
 import { matchingKey } from "./matching.ts";
 import { publicDetailsDraft, type PublicDetailsDraft } from "./public-details.ts";
-import { oldestFirst } from "./session-order.ts";
+import { byUse, usageByMatching, type Usage } from "./public-usage.ts";
 
 /** How many Place chips show under Místo. */
 const SHOWN_PLACES = 3;
-
-/** A distinct Place of the Public Sessions. */
-type KnownPlace = {
-  count: number;
-  /** Position of its most recent Session; higher = more recent. */
-  recency: number;
-  /** Its most recent Session: its spelling, Operator and Rated power. */
-  latest: PublicSession;
-};
 
 /**
  * The Place suggestions: distinct Places, most used first (ties: the most
@@ -26,10 +17,8 @@ type KnownPlace = {
  */
 export function placeSuggestions(doc: Doc, typed: string): string[] {
   const search = matchingKey(typed);
-  return [...knownPlaces(doc)]
-    .filter(([key]) => key.includes(search))
-    .map(([, known]) => known)
-    .sort((a, b) => b.count - a.count || b.recency - a.recency)
+  const matching = [...knownPlaces(doc)].filter(([key]) => key.includes(search)).map(([, known]) => known);
+  return byUse(matching, (known) => known)
     .slice(0, SHOWN_PLACES)
     .map((known) => known.latest.place);
 }
@@ -57,14 +46,7 @@ export function prefillFromPlace(doc: Doc, place: string, details: PublicDetails
   return prefilled;
 }
 
-/** The Public Sessions with a Place, grouped by its Matching key. */
-function knownPlaces(doc: Doc): Map<string, KnownPlace> {
-  const places = new Map<string, KnownPlace>();
-  const publicSessions = doc.sessions.filter((session): session is PublicSession => session.kind === "public");
-  oldestFirst(publicSessions).forEach((session, recency) => {
-    if (session.place === "") return;
-    const key = matchingKey(session.place);
-    places.set(key, { count: (places.get(key)?.count ?? 0) + 1, recency, latest: session });
-  });
-  return places;
+/** The distinct Places of the Public Sessions, by Matching key; `latest` gives the spelling, Operator and Rated power. */
+function knownPlaces(doc: Doc): Map<string, Usage> {
+  return usageByMatching(doc, (session) => session.place);
 }
