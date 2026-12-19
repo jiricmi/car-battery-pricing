@@ -108,6 +108,17 @@ To keep the file elsewhere, point `NABIJENI_KEYSTORE_PROPERTIES` at it. A releas
 
 **Back up the keystore**: copy `nabijeni-release.jks` (and `keystore.properties`, or the passwords) to at least one place off the laptop, e.g. an encrypted USB stick and your password manager's file attachments. Check the backup restores: `keytool -list -keystore <copy> -alias nabijeni`.
 
+## Launcher icon
+
+The icon is a vector-only adaptive icon (minSdk 26, so no PNG launcher icons). Hand-written sources, nothing generated:
+
+- `android/app/src/main/res/drawable/ic_launcher_foreground.xml`: battery with lightning bolt, white
+- `android/app/src/main/res/drawable/ic_launcher_monochrome.xml`: themed-icon layer (Android 13+), tinted by the system
+- `android/app/src/main/res/values/ic_launcher_background.xml`: background colour `ic_launcher_background`
+- `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml` and `ic_launcher_round.xml`: wire the three layers together
+
+The vectors use a 108 dp canvas. Launchers mask it to various shapes, so only the centred 66 dp safe zone (circle of radius 33 around 54,54) is always visible: keep the motif inside it. The monochrome layer must stay the same shape as the foreground; change both together.
+
 ## Build the signed APK
 
 ```sh
