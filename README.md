@@ -22,7 +22,7 @@ The APK requests no Android permissions, so it has no network access. Sessions, 
 - `src/adapters/`: thin wrappers around Capacitor plugins (back button, Preferences storage, Backup files and the share sheet in `files.ts`, Backup status).
 - `src/screens/`: the tab screens and full-screen pages. They read `ctx.app.doc` and change it only through `ctx.app.apply(command, input)`.
 - `src/app/`: the shell (navigation stack, bottom tab bar), the app controller (load, apply command → persist → after-persist hooks → re-render), toasts and shared DOM helpers and styles. Destructive actions use `twoStepButton({ label, onConfirm })` from `src/app/two-step-button.ts`, never `confirm()`.
-- `android/`: the generated Capacitor Android project.
+- `android/`: the generated Capacitor Android project. Exception: launcher icon and splash resources under `android/app/src/main/res/` are hand-maintained, not generated (see [Launcher icon](#launcher-icon)).
 
 ### Backup
 
@@ -141,3 +141,15 @@ adb install -r android/app/build/outputs/apk/release/app-release.apk
    ```
 
 `adb install -r` replaces the app and keeps its data, as long as the APK is signed with the same release keystore.
+
+## Launcher icon
+
+The icon is a vector-only adaptive icon (minSdk 26, so no PNG launcher icons). Hand-written sources under `android/app/src/main/res/`, nothing generated:
+
+- `drawable/ic_launcher_foreground.xml`: battery with lightning bolt, white. Also used as the themed-icon (monochrome) layer on Android 13+, tinted by the system
+- `values/ic_launcher_background.xml`: background colour `ic_launcher_background`, matching `--accent` (light) in `src/style.css`
+- `mipmap-anydpi-v26/ic_launcher.xml` and `ic_launcher_round.xml`: wire the layers together
+
+The vectors use a 108 dp canvas. Launchers mask it to various shapes, so only the centred 66 dp safe zone (circle of radius 33 around 54,54) is always visible: keep the motif inside it.
+
+Splash: the launch theme (`AppTheme.NoActionBarLaunch` in `values/styles.xml`) uses colour `splash_background`, defined in `values/splash_background.xml` (light) and `values-night/splash_background.xml` (dark), matching `--bg` in `src/style.css`. On Android 12+ the theme explicitly sets the launcher icon (`windowSplashScreenAnimatedIcon`), shown on that colour; Android 8–11 shows the plain colour.

@@ -17,6 +17,12 @@
 
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <item name="android:background">@drawable/splash</item>
+        <!-- Android 12+ system splash: launcher icon on this colour.
+             Icon set explicitly: core-splashscreen defaults to the generic sym_def_app_icon. -->
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <!-- Android 8–11: plain colour window until the WebView draws, no icon.
+             Same as the compat default; set explicitly to not rely on library internals. -->
+        <item name="android:windowBackground">@color/splash_background</item>
     </style>
 </resources>
