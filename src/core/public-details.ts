@@ -1,7 +1,8 @@
-// A Public Session's optional details (docs/spec.md §3, §4): where it was
-// charged. Shared by logging on Zápis and the Session editor, so a new
-// detail is added here once: its typed field in `PublicDetailsDraft`, its
-// empty value, how a stored Session fills it, and how it is checked.
+// A Public Session's optional details (docs/spec.md §3, §4): its Place,
+// Operator and Rated power, as typed. Shared by logging on Zápis and the
+// Session editor: each detail's typed field in `PublicDetailsDraft`, its
+// empty value, how a stored Session fills it, and how it is checked into
+// the stored `PublicDetails` (doc.ts).
 import { rejected } from "./command.ts";
 import type { PublicDetails, PublicSession } from "./doc.ts";
 import { formatTyped } from "./format.ts";

@@ -64,7 +64,8 @@ export type PublicSession = SessionCommon & {
 } & PublicDetails;
 
 /**
- * Where a Public Session happened: all optional and not part of its cost.
+ * A Public Session's details: its Place, Operator and the charger's Rated
+ * power. All optional and not part of its cost.
  * Stored as logged (a snapshot), never rewritten later.
  */
 export type PublicDetails = {
