@@ -3,7 +3,8 @@
 import type { Doc, Session, SessionKind } from "./doc.ts";
 import { formatKwh, formatPricePerKwh } from "./format.ts";
 import { effectivePrice, formatSessionCost, formatSessionInputs } from "./month-format.ts";
-import { monthKwh, monthTotal, sessionsInMonth } from "./months.ts";
+import { monthSums, type MonthSums } from "./month-sums.ts";
+import { sessionsInMonth } from "./months.ts";
 import { sessionCost } from "./session-calc.ts";
 
 /** One Session row of the month detail. */
@@ -29,23 +30,19 @@ export type MonthSessionRow = {
   session: Session;
 };
 
+/** The month's Sessions and its sums (total, Home, Public). */
 export type MonthDetail = {
   /** "YYYY-MM". */
   month: string;
   /** Sorted by date, then by `created`. */
   sessions: MonthSessionRow[];
-  /** 2 dp. */
-  kwh: number;
-  /** Month total, unrounded (display with 2 dp). */
-  total: number;
-};
+} & MonthSums;
 
 export function monthDetail(doc: Doc, month: string): MonthDetail {
   return {
     month,
     sessions: monthSessionsInOrder(doc, month).map(sessionRow),
-    kwh: monthKwh(doc, month),
-    total: monthTotal(doc, month),
+    ...monthSums(doc, month),
   };
 }
 

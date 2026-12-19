@@ -34,6 +34,12 @@
   font-weight: 600;
 }
 
+.month-row__sum {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
 .month-row__total {
   font-weight: 600;
   text-align: end;
@@ -46,9 +52,122 @@
   font-variant-numeric: tabular-nums;
 }
 
+.month-row .split-bar,
+.month-row .kind-table {
+  grid-column: 1 / -1;
+}
+
+.month-row .split-bar {
+  margin: 6px 0 2px;
+}
+
+/* The current month: the big card on top of Měsíce. */
+.current-month {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  text-align: center;
+  cursor: pointer;
+}
+
+.current-month__label {
+  color: var(--muted);
+}
+
+.current-month__total {
+  margin-top: 4px;
+  font-size: 2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.current-month__kwh {
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.current-month__empty {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.current-month .kind-table {
+  margin-top: 10px;
+}
+
+/* Home / Public split bar (by Kč), grey when the month is empty. */
+.split-bar {
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--border);
+}
+
+.split-bar__home {
+  background: var(--accent);
+}
+
+.split-bar__public {
+  background: var(--public);
+}
+
+/* Doma / Veřejně × kWh / Kč. */
+.kind-table {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 2px 16px;
+  margin-top: 6px;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+}
+
+.kind-table__kwh,
+.kind-table__cost {
+  text-align: end;
+}
+
+.kind-table__kwh {
+  color: var(--muted);
+}
+
+.kind-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 6px;
+  border-radius: 50%;
+}
+
+.kind-dot--home {
+  background: var(--accent);
+}
+
+.kind-dot--public {
+  background: var(--public);
+}
+
 /* Month detail */
 .month-detail__body {
   padding: 16px;
+}
+
+.month-summary .split-bar {
+  margin: 12px 0 8px;
+}
+
+.month-detail__statement {
+  position: sticky;
+  bottom: var(--inset-bottom);
+  padding: 8px 16px;
+  background: var(--bg);
+}
+
+.statement-button {
+  width: 100%;
 }
 
 .month-summary__total {

@@ -10,7 +10,7 @@ import {
   sessionModeLabel,
 } from "./month-format.ts";
 import { monthSessionsInOrder } from "./month-detail.ts";
-import { monthKwh, monthTotal } from "./months.ts";
+import { monthSums, type MonthSums } from "./month-sums.ts";
 import { roundHalfAwayFromZero } from "./money.ts";
 import { sessionCost } from "./session-calc.ts";
 
@@ -19,7 +19,7 @@ export type Statement = {
   fileName: string;
   /** The whole file: UTF-8 BOM, `;` separated, CRLF line endings. */
   csv: string;
-  /** Text shared along with the file: `Nabíjení listopad 2026: 123,45 kWh, 497,50 Kč`. */
+  /** Text shared along with the file: `Nabíjení listopad 2026: doma … kWh · … Kč, veřejně …, celkem …`. */
   shareText: string;
 };
 
@@ -28,21 +28,32 @@ const HEADER = ["Datum", "Druh", "Způsob", "Detail", "kWh", "Cena za kWh", "Č�
 
 /**
  * The Statement of `month` ("YYYY-MM"): one row per Session, sorted by date
- * then `created`, then after an empty row `Celkem` (Σ kWh, Month total).
+ * then `created`, then after an empty row `Doma`, `Veřejně`, `Celkem` (Σ kWh, Σ Částka).
  */
 export function statement(doc: Doc, month: string): Statement {
   const sessions = monthSessionsInOrder(doc, month);
+  const sums = monthSums(doc, month);
   const lines = [
     HEADER,
     ...sessions.map(sessionRow),
     [],
-    ...summaryRows(doc, month),
+    ...summaryRows(sums),
   ];
   return {
     fileName: `vyuctovani-${month}.csv`,
     csv: BOM + lines.map((fields) => `${fields.map(quote).join(";")}\r\n`).join(""),
-    shareText: `Nabíjení ${formatMonth(month)}: ${formatKwh(monthKwh(doc, month))}, ${formatCost(monthTotal(doc, month))}`,
+    shareText: shareText(month, sums),
   };
+}
+
+/** `Nabíjení listopad 2026: doma 80,00 kWh · 322,40 Kč, veřejně 38,40 kWh · 364,80 Kč, celkem 118,40 kWh · 687,20 Kč` */
+function shareText(month: string, sums: MonthSums): string {
+  const part = (label: string, kwh: number, cost: number): string => `${label} ${formatKwh(kwh)} · ${formatCost(cost)}`;
+  return `Nabíjení ${formatMonth(month)}: ${[
+    part("doma", sums.home.kwh, sums.home.cost),
+    part("veřejně", sums.public.kwh, sums.public.cost),
+    part("celkem", sums.kwh, sums.total),
+  ].join(", ")}`;
 }
 
 /** Home: mode, Detail, the price snapshot. Public: no mode or Detail, the effective price (empty when free). */
@@ -60,9 +71,15 @@ function sessionRow(session: Session): string[] {
   ];
 }
 
-/** `Celkem`: Σ kWh and the Month total, label under Datum. */
-function summaryRows(doc: Doc, month: string): string[][] {
-  return [["Celkem", "", "", "", decimal(monthKwh(doc, month), 2), "", decimal(monthTotal(doc, month), 2), ""]];
+/** `Doma`, `Veřejně`, `Celkem`: Σ kWh and Σ Částka, label under Datum; both kinds always listed. */
+function summaryRows(sums: MonthSums): string[][] {
+  const row = (label: string, kwh: number, cost: number): string[] =>
+    [label, "", "", "", decimal(kwh, 2), "", decimal(cost, 2), ""];
+  return [
+    row(sessionKindLabel("home"), sums.home.kwh, sums.home.cost),
+    row(sessionKindLabel("public"), sums.public.kwh, sums.public.cost),
+    row("Celkem", sums.kwh, sums.total),
+  ];
 }
 
 /** pct `20 → 80 % · 77 kWh · ztráty 12 %` (the snapshot), meter `1250,5 → 1268,9`, kwh empty. */
