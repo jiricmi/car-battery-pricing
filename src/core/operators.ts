@@ -3,6 +3,7 @@
 // groups ordered by the user's use.
 import type { Doc, PublicSession } from "./doc.ts";
 import { matchingKey } from "./matching.ts";
+import { oldestFirst } from "./session-order.ts";
 
 /** A built-in Operator: its short name, and for Zahraničí its countries. */
 export type BuiltInOperator = { name: string; countries?: string };
@@ -104,15 +105,6 @@ function operatorUsage(doc: Doc): Map<string, Usage> {
     usage.set(key, { count: (usage.get(key)?.count ?? 0) + 1, recency, latest: session.operator });
   });
   return usage;
-}
-
-/** Sorted by date, then by `created`, as in the month detail. */
-function oldestFirst<T extends { date: string; created: string }>(sessions: T[]): T[] {
-  return [...sessions].sort((a, b) => compare(a.date, b.date) || compare(a.created, b.created));
-}
-
-function compare(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 /** Used first (most used, then most recent), then the unused in the given order (the sort is stable). */

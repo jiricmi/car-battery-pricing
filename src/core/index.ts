@@ -38,6 +38,7 @@ export { emptyPublicDetails, RATED_POWER_PICKS, type PublicDetailsDraft } from "
 export { matchingKey, sameByMatching } from "./matching.ts";
 export { operatorGroups, type OperatorGroups, type OperatorOption } from "./operators.ts";
 export { isPickedOperator, operatorPicker, type OperatorPicker } from "./operator-picker.ts";
+export { placeSuggestions, prefillFromPlace } from "./places.ts";
 
 // Session editor
 export { editSession, type EditSessionInput } from "./commands/edit-session.ts";
