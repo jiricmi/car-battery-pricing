@@ -4,9 +4,11 @@ import {
   editSession,
   editSessionInput,
   emptyPublicDetails,
+  isPickedRatedPower,
   loadDocument,
   logSession,
   monthSums,
+  RATED_POWER_PICKS,
   sessionEditDraft,
   saveHomeCharging,
   type CommandContext,
@@ -214,6 +216,23 @@ describe("editing a Public Session", () => {
     ["", { power: "", powerOther: false }],
   ])("opens a stored Rated power %j on its quick pick, or as jiný with the value", (power, expected) => {
     expect(draftOfLast(publicDocWithPower(power)).details).toMatchObject(expected);
+  });
+
+  it.each([
+    ["150", [150]],
+    ["22", [22]],
+    ["7,4", []],
+    ["100", []],
+    ["", []],
+  ])("opens a stored Rated power %j with the quick pick chip %j picked", (power, picked) => {
+    const details = draftOfLast(publicDocWithPower(power)).details;
+
+    expect(RATED_POWER_PICKS.filter((pick) => isPickedRatedPower(pick, details))).toEqual(picked);
+  });
+
+  it("picks no quick pick chip while jiný is selected, even with a quick pick's value typed", () => {
+    expect(isPickedRatedPower(150, { ...emptyPublicDetails(), power: "150", powerOther: true })).toBe(false);
+    expect(isPickedRatedPower(150, { ...emptyPublicDetails(), power: "150", powerOther: false })).toBe(true);
   });
 
   it("saves a change of only the Rated power and marks it updated", () => {

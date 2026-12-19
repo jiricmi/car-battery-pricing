@@ -7,6 +7,7 @@ import {
   formatPower,
   formatTyped,
   isPickedOperator,
+  isPickedRatedPower,
   operatorGroups,
   operatorPicker,
   placeSuggestions,
@@ -209,9 +210,9 @@ function ratedPowerInput(
   };
 
   function render(): void {
-    const { power, powerOther } = details();
+    const { powerOther } = details();
     const picks = RATED_POWER_PICKS.map((pick) => {
-      const selected = !powerOther && power === formatTyped(pick);
+      const selected = isPickedRatedPower(pick, details());
       return chip(formatPower(pick), selected, () =>
         select(selected ? { power: "", powerOther: false } : { power: formatTyped(pick), powerOther: false }),
       );

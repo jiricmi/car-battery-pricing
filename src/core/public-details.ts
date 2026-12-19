@@ -35,6 +35,11 @@ export function publicDetailsDraft(session: PublicSession): PublicDetailsDraft {
 /** The Výkon stanice quick picks in kW, in chip order. */
 export const RATED_POWER_PICKS: readonly number[] = [22, 50, 75, 150, 350];
 
+/** The Výkon stanice chip of `pick` shows picked: it is the value and `jiný` isn't selected. */
+export function isPickedRatedPower(pick: number, details: PublicDetailsDraft): boolean {
+  return !details.powerOther && details.power === formatTyped(pick);
+}
+
 /** A stored Rated power as a quick pick when it equals one, otherwise as `jiný` with the value. */
 function ratedPowerDraft(power: number | null): Pick<PublicDetailsDraft, "power" | "powerOther"> {
   if (power === null) return { power: "", powerOther: false };
