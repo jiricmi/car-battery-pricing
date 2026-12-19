@@ -58,7 +58,7 @@ export { monthKwh, monthTotal, sessionMonth, sessionsInMonth } from "./months.ts
 export type { KindSum, MonthSums } from "./month-sums.ts";
 export { listMonths, type MonthList, type MonthSummary } from "./month-overview.ts";
 export { monthDetail, type MonthDetail, type MonthSessionRow } from "./month-detail.ts";
-export { formatDay, formatMonth, SESSION_KINDS, SESSION_MODES } from "./month-format.ts";
+export { formatDay, formatMonth, formatMonthTitle, SESSION_KINDS, SESSION_MODES } from "./month-format.ts";
 
 // Statement CSV (Vyúčtování)
 export { statement, type Statement } from "./statement.ts";

@@ -25,6 +25,12 @@ export function formatMonth(month: string): string {
   return `${MONTH_NAMES[Number(number) - 1] ?? number} ${year}`;
 }
 
+/** "2026-11" → "Listopad 2026", for headings, list rows and toasts. */
+export function formatMonthTitle(month: string): string {
+  const name = formatMonth(month);
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
 /** "2026-12-05" → "5. 12. 2026". */
 export function formatDay(date: string): string {
   const [year, month, day] = date.split("-");

@@ -6,7 +6,7 @@ import type { CommandContext } from "./context.ts";
 import { editSession, type EditSessionInput } from "./commands/edit-session.ts";
 import type { Doc, Session } from "./doc.ts";
 import { formatCost, formatDecimal, formatKwh } from "./format.ts";
-import { formatMonth, formatSessionCost, SESSION_KINDS, sessionKindLabel } from "./month-format.ts";
+import { formatMonthTitle, formatSessionCost, SESSION_KINDS, sessionKindLabel } from "./month-format.ts";
 import { monthSums } from "./month-sums.ts";
 import { sessionMonth } from "./months.ts";
 import { sessionCost } from "./session-calc.ts";
@@ -65,7 +65,7 @@ export function sessionEditImpact(doc: Doc, input: EditSessionInput, ctx: Comman
     ok: true,
     session: sessionLine(before, after),
     months: months.map(({ month, kinds, total }) => ({ month, text: [...kinds, total].join(" · ") })),
-    toast: `Uloženo · ${months.map(({ month, total }) => `${monthTitle(month)}: ${total}`).join(", ")}`,
+    toast: `Uloženo · ${months.map(({ month, total }) => `${formatMonthTitle(month)}: ${total}`).join(", ")}`,
   };
 }
 
@@ -83,12 +83,6 @@ function sessionLine(before: Session, after: Session): string {
     costs = `${formatSessionCost(before)} → ${formatSessionCost(after)}`;
   }
   return `Nabíjení: ${costs} (${formatKwh(after.kwh)})`;
-}
-
-/** "2026-12" → "Prosinec 2026". */
-function monthTitle(month: string): string {
-  const name = formatMonth(month);
-  return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
 /** "565,00 → 600,05 Kč" */

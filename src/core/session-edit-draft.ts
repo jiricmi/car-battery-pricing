@@ -9,6 +9,7 @@ import type { EditSessionInput } from "./commands/edit-session.ts";
 import { checkCapLoss } from "./battery-fields.ts";
 import type { Doc, Session, SessionKind, SessionMode } from "./doc.ts";
 import { formatTyped } from "./format.ts";
+import { isBlank } from "./parse.ts";
 import { calculateSession } from "./session-calc.ts";
 import { draftInputs, homeDraftInputs, type SessionModeDraft } from "./session-draft.ts";
 
@@ -154,10 +155,6 @@ function homeKwh(draft: SessionEditDraft): number | null {
   // The price doesn't change the kWh.
   const calc = calculateSession(inputs, { price: 1, cap: capLoss.cap, loss: capLoss.loss });
   return calc.ok ? calc.kwh : null;
-}
-
-function isBlank(raw: string): boolean {
-  return raw.trim() === "";
 }
 
 /** What "Uložit" sends to `editSession`. */

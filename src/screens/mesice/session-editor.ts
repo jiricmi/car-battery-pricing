@@ -9,7 +9,7 @@ import {
   draftNotes,
   editSession,
   editSessionInput,
-  formatMonth,
+  formatMonthTitle,
   localDate,
   sessionEditDraft,
   SESSION_KINDS,
@@ -27,7 +27,6 @@ import type { Page, ScreenContext } from "../../app/screen.ts";
 import { showToast } from "../../app/toast.ts";
 import { twoStepButton } from "../../app/two-step-button.ts";
 import { MODE_FIELDS, PUBLIC_FIELDS, type ModeField, type PublicField } from "../session-modes.ts";
-import { capitalize } from "./capitalize.ts";
 
 type TextField = ModeField | PublicField | "price" | "cap" | "loss" | "note";
 
@@ -173,7 +172,7 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
             h(
               "p",
               { class: "session-editor__line" },
-              h("strong", {}, capitalize(formatMonth(month.month))),
+              h("strong", {}, formatMonthTitle(month.month)),
               ` ${month.text}`,
             ),
           )

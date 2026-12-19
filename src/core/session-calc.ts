@@ -5,7 +5,7 @@
 import { rejected } from "./command.ts";
 import type { Session } from "./doc.ts";
 import { round2 } from "./money.ts";
-import { decimalPlaces, parseDecimal } from "./parse.ts";
+import { decimalPlaces, isBlank, parseDecimal } from "./parse.ts";
 
 /** A Home Session's active mode and its fields, as typed (decimal comma or dot). */
 export type HomeInputs =
@@ -126,10 +126,6 @@ export function calculatePublic(inputs: PublicInputs): PublicCalculation {
   if (amount < 0) return rejected("Částka nemůže být záporná.");
   if (decimalPlaces(inputs.amount) > 2) return rejected("Částka může mít nejvýš 2 desetinná místa.");
   return { ok: true, kwh: kwh.kwh, amount };
-}
-
-function isBlank(raw: string): boolean {
-  return raw.trim() === "";
 }
 
 /**
