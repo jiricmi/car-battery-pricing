@@ -1,26 +1,19 @@
 // The Session editor's form state (docs/spec.md §5.3): every field as
 // typed, starting from the stored Session. Card 2 "Platilo při zápisu"
-// (price, cap, loss) starts from the Session's own snapshot and is never
-// filled from the current Settings; only switching a Session without a
-// cap/loss snapshot to pct takes cap/loss from the Battery.
+// (price, cap, loss; Home only) starts from the Session's own snapshot and
+// is never filled from the current Settings; only switching a Session
+// without a cap/loss snapshot to pct takes cap/loss from the Battery.
 import type { EditSessionInput } from "./commands/edit-session.ts";
 import type { Doc, Session, SessionMode } from "./doc.ts";
 import { formatTyped } from "./format.ts";
-import { draftInputs } from "./session-draft.ts";
+import { draftInputs, type SessionModeDraft } from "./session-draft.ts";
 
-export type SessionEditDraft = {
+export type SessionEditDraft = SessionModeDraft & {
   /** The Session being edited. */
   id: string;
   /** "YYYY-MM-DD". */
   date: string;
   note: string;
-  mode: SessionMode;
-  /** The inputs of all modes as typed; only the active mode's are used. */
-  p1: string;
-  p2: string;
-  kwh: string;
-  start: string;
-  end: string;
   /** Card 2 "Platilo při zápisu", as typed. cap/loss apply to pct mode only. */
   price: string;
   cap: string;
@@ -36,10 +29,30 @@ export type SessionEditDraft = {
 export function sessionEditDraft(doc: Doc, sessionId: string): SessionEditDraft | null {
   const session = doc.sessions.find((candidate) => candidate.id === sessionId);
   if (!session) return null;
+  const common = { id: session.id, date: session.date, note: session.note, ratesNote: null };
+  if (session.kind === "public") {
+    return {
+      ...common,
+      kind: "public",
+      publicKwh: formatTyped(session.kwh),
+      amount: formatTyped(session.amount),
+      // No Home side yet; switching kinds is a later step.
+      mode: "kwh",
+      p1: "",
+      p2: "",
+      kwh: "",
+      start: "",
+      end: "",
+      price: "",
+      cap: "",
+      loss: "",
+    };
+  }
   return {
-    id: session.id,
-    date: session.date,
-    note: session.note,
+    ...common,
+    kind: "home",
+    publicKwh: "",
+    amount: "",
     mode: session.mode,
     p1: session.mode === "pct" ? formatTyped(session.p1) : "",
     p2: session.mode === "pct" ? formatTyped(session.p2) : "",
@@ -48,13 +61,14 @@ export function sessionEditDraft(doc: Doc, sessionId: string): SessionEditDraft 
     end: session.mode === "meter" ? formatTyped(session.end) : "",
     price: formatTyped(session.price),
     ...snapshotRates(session),
-    ratesNote: null,
   };
 }
 
 /** The Session's cap/loss snapshot as typed; empty outside pct mode. */
 function snapshotRates(session: Session): { cap: string; loss: string } {
-  return session.mode === "pct" ? { cap: formatTyped(session.cap), loss: formatTyped(session.loss) } : { cap: "", loss: "" };
+  return session.kind === "home" && session.mode === "pct"
+    ? { cap: formatTyped(session.cap), loss: formatTyped(session.loss) }
+    : { cap: "", loss: "" };
 }
 
 /**

@@ -69,6 +69,25 @@ const fullDoc: Doc = {
       start: 1250.5,
       end: 1268.9,
     },
+    {
+      id: "s-4",
+      date: "2026-11-20",
+      kind: "public",
+      kwh: 38.4,
+      amount: 364.8,
+      note: "Ionity",
+      created: "2026-11-20T12:00:00.000Z",
+      updated: "2026-11-21T08:00:00.000Z",
+    },
+    {
+      id: "s-5",
+      date: "2026-11-21",
+      kind: "public",
+      kwh: 20,
+      amount: 0,
+      note: "",
+      created: "2026-11-21T12:00:00.000Z",
+    },
   ],
 };
 
@@ -119,7 +138,7 @@ describe("rejecting data the app can't read", () => {
     });
   });
 
-  const [pctSession, kwhSession, meterSession] = fullDoc.sessions;
+  const [pctSession, kwhSession, meterSession, publicSession] = fullDoc.sessions;
   it.each([
     ["no schemaVersion", { ...fullDoc, schemaVersion: undefined }],
     ["schemaVersion 0", { ...fullDoc, schemaVersion: 0 }],
@@ -134,6 +153,7 @@ describe("rejecting data the app can't read", () => {
     ["a pct Session without its snapshot", { ...fullDoc, sessions: [{ ...pctSession, cap: undefined }] }],
     ["a meter Session without its end", { ...fullDoc, sessions: [{ ...meterSession, end: null }] }],
     ["a Session with a malformed date", { ...fullDoc, sessions: [{ ...kwhSession, date: "15.11.2026" }] }],
+    ["a Public Session without its amount", { ...fullDoc, sessions: [{ ...publicSession, amount: undefined }] }],
   ])("rejects a document with %s as damaged", (_case, damaged) => {
     expect(loadDocument(JSON.stringify(damaged), testContext())).toEqual({
       ok: false,

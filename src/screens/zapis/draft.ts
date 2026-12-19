@@ -1,22 +1,36 @@
 // What is typed into the Zápis form. Kept outside the DOM so it survives
 // re-renders and tab switches (e.g. a trip to Nastavení to set the price).
-import { localDate, type LogDraft, type SessionMode } from "../../core/index.ts";
+// It lives in memory only, so a fresh app start opens on Doma + Procenta
+// baterie.
+import { localDate, type LogDraft, type SessionKind, type SessionMode } from "../../core/index.ts";
 
 export type ZapisDraft = LogDraft;
 
 let draft: ZapisDraft | null = null;
 
-/** The current draft, started on Procenta baterie and today. */
+/** The current draft, started on Doma, Procenta baterie and today. */
 export function currentDraft(now: Date): ZapisDraft {
-  draft ??= emptyDraft("pct", now);
+  draft ??= emptyDraft("home", "pct", now);
   return draft;
 }
 
-/** After logging: clear the inputs, date back to today, keep the mode. */
+/** After logging: clear the inputs, date back to today, keep the kind and the Home mode. */
 export function clearDraft(now: Date): void {
-  if (draft) draft = emptyDraft(draft.mode, now);
+  if (draft) draft = emptyDraft(draft.kind, draft.mode, now);
 }
 
-function emptyDraft(mode: SessionMode, now: Date): ZapisDraft {
-  return { mode, date: localDate(now), note: "", p1: "", p2: "", kwh: "", start: "", end: "" };
+function emptyDraft(kind: SessionKind, mode: SessionMode, now: Date): ZapisDraft {
+  return {
+    kind,
+    mode,
+    date: localDate(now),
+    note: "",
+    p1: "",
+    p2: "",
+    kwh: "",
+    start: "",
+    end: "",
+    publicKwh: "",
+    amount: "",
+  };
 }

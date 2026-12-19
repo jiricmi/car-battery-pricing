@@ -102,5 +102,20 @@
 }
 
 .session-row__cost {
+  margin-inline-start: auto;
   font-variant-numeric: tabular-nums;
+}
+
+/* The kind as a coloured left stripe: Home = accent, Public = second colour. */
+.session-row--home,
+.session-row--public {
+  border-inline-start-width: 5px;
+}
+
+.session-row--home {
+  border-inline-start-color: var(--accent);
+}
+
+.session-row--public {
+  border-inline-start-color: var(--public);
 }

@@ -56,4 +56,13 @@ export type HomeSession = SessionCommon & {
     | { mode: "meter"; start: number; end: number }
   );
 
-export type Session = HomeSession;
+/** A Session at a public charger: the amount paid is taken from the receipt. */
+export type PublicSession = SessionCommon & {
+  kind: "public";
+  /** CZK paid, ≥ 0 (0 = free), at most 2 decimals. */
+  amount: number;
+};
+
+export type Session = HomeSession | PublicSession;
+
+export type SessionKind = Session["kind"];

@@ -129,12 +129,13 @@ function preview(app: AppController, fileName: string, text: string, backup: Doc
   );
 }
 
-function summaryList({ sessions, from, to }: BackupSummary): HTMLElement {
+function summaryList({ sessions, home, public: publicCount, from, to }: BackupSummary): HTMLElement {
   return h(
     "dl",
     { class: "restore__summary" },
     h("dt", {}, "Nabíjení"),
-    h("dd", {}, String(sessions)),
+    // "42 (doma 30, veřejně 12)"
+    h("dd", {}, sessions > 0 ? `${sessions} (doma ${home}, veřejně ${publicCount})` : "0"),
     h("dt", {}, "Období"),
     h("dd", {}, from && to ? `${formatDay(from)} – ${formatDay(to)}` : "bez nabíjení"),
   );

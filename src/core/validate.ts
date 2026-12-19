@@ -40,17 +40,17 @@ function readBattery(value: unknown): Battery {
 
 function readSession(value: unknown): Session {
   const session = record(value);
-  if (session.kind !== "home") throw new Invalid();
-  const common = {
+  const shared = {
     id: string(session.id),
     date: string(session.date, DATE),
-    kind: "home" as const,
     kwh: number(session.kwh),
-    price: number(session.price),
     note: string(session.note),
     created: string(session.created),
     ...(session.updated === undefined ? {} : { updated: string(session.updated) }),
   };
+  if (session.kind === "public") return { ...shared, kind: "public", amount: number(session.amount) };
+  if (session.kind !== "home") throw new Invalid();
+  const common = { ...shared, kind: "home" as const, price: number(session.price) };
   switch (session.mode) {
     case "pct":
       return {

@@ -2,10 +2,11 @@
 // the draft as typed would store, and whether it can be logged yet.
 import { logSession, type LogSessionInput } from "./commands/log-session.ts";
 import type { CommandContext } from "./context.ts";
-import type { Doc } from "./doc.ts";
-import { formatCost, formatKwh, formatPricePerKwh } from "./format.ts";
-import { calculateSession, PRICE_NOT_SET } from "./session-calc.ts";
-import { draftInputs, isUntouched, type SessionModeDraft } from "./session-draft.ts";
+import type { Doc, Session } from "./doc.ts";
+import { formatKwh, formatCost, formatPricePerKwh } from "./format.ts";
+import { effectivePrice, formatSessionCost } from "./month-format.ts";
+import { calculatePublic, calculateSession, PRICE_NOT_SET } from "./session-calc.ts";
+import { draftInputs, homeDraftInputs, isUntouched, type SessionModeDraft } from "./session-draft.ts";
 
 /** The Zápis form as typed. */
 export type LogDraft = SessionModeDraft & {
@@ -19,11 +20,15 @@ export type LogPreview = {
   canLog: boolean;
   /** 2 dp; `null` until the inputs are valid. Known even without a price. */
   kwh: number | null;
-  /** The Price per kWh it would be logged at; `null` while not set or the inputs are invalid. */
+  /** The Price per kWh a Home Session would be logged at; `null` for Public, while not set or the inputs are invalid. */
   price: number | null;
-  /** kwh × price, unrounded; `null` without both. */
+  /** The Session cost, unrounded; `null` until known. */
   cost: number | null;
-  /** "51,74 kWh × 4,03 Kč/kWh = 208,51 Kč", just "51,74 kWh" without a price, else "". */
+  /**
+   * Home "51,74 kWh × 4,03 Kč/kWh = 208,51 Kč", just "51,74 kWh" without a
+   * price; Public "51,74 kWh za 494,95 Kč (9,57 Kč/kWh)" or "20,00 kWh
+   * zdarma"; else "".
+   */
   text: string;
   /**
    * What blocks logging, Czech; "" before anything is typed and for the
@@ -39,10 +44,15 @@ export function logSessionInput(draft: LogDraft): LogSessionInput {
 
 /** The preview of logging `draft` now (the Battery, the current price). */
 export function logPreview(doc: Doc, draft: LogDraft, ctx: CommandContext): LogPreview {
-  const { price, battery } = doc.settings;
-  const rates = { price, cap: battery.cap, loss: battery.loss };
-  const calc = calculateSession(draftInputs(draft), rates);
   const check = logSession(doc, logSessionInput(draft), ctx);
+  return draft.kind === "public" ? publicPreview(draft, check) : homePreview(doc, draft, check);
+}
+
+type Check = ReturnType<typeof logSession>;
+
+function homePreview(doc: Doc, draft: LogDraft, check: Check): LogPreview {
+  const { price, battery } = doc.settings;
+  const calc = calculateSession(homeDraftInputs(draft), { price, cap: battery.cap, loss: battery.loss });
 
   const quiet = (error: string): boolean => error === PRICE_NOT_SET || (!calc.ok && isUntouched(draft));
   const error = check.ok || quiet(check.error) ? "" : check.error;
@@ -58,4 +68,28 @@ export function logPreview(doc: Doc, draft: LogDraft, ctx: CommandContext): LogP
   }
   const kwh = calc.kwh ?? null;
   return { canLog: false, kwh, price: null, cost: null, text: kwh === null ? "" : formatKwh(kwh), error };
+}
+
+function publicPreview(draft: LogDraft, check: Check): LogPreview {
+  const calc = calculatePublic({ kind: "public", kwh: draft.publicKwh, amount: draft.amount });
+  const error = check.ok || (!calc.ok && isUntouched(draft)) ? "" : check.error;
+  if (!calc.ok) return { canLog: false, kwh: null, price: null, cost: null, text: "", error };
+  const effective = effectivePrice(calc.kwh, calc.amount);
+  return {
+    canLog: check.ok,
+    kwh: calc.kwh,
+    price: null,
+    cost: calc.amount,
+    text:
+      effective === null
+        ? `${formatKwh(calc.kwh)} zdarma`
+        : `${formatKwh(calc.kwh)} za ${formatCost(calc.amount)} (${formatPricePerKwh(effective)})`,
+    error,
+  };
+}
+
+/** After logging: "Zapsáno doma: 51,74 kWh · 208,51 Kč", "Zapsáno veřejně: 20,00 kWh · zdarma". */
+export function loggedToast(session: Session): string {
+  const where = session.kind === "public" ? "veřejně" : "doma";
+  return `Zapsáno ${where}: ${formatKwh(session.kwh)} · ${formatSessionCost(session)}`;
 }

@@ -21,10 +21,10 @@ import { pageHeader } from "../../app/page-header.ts";
 import type { Page, ScreenContext } from "../../app/screen.ts";
 import { showToast } from "../../app/toast.ts";
 import { twoStepButton } from "../../app/two-step-button.ts";
-import { MODE_FIELDS } from "../session-modes.ts";
+import { MODE_FIELDS, PUBLIC_FIELDS, type ModeField, type PublicField } from "../session-modes.ts";
 import { capitalize } from "./capitalize.ts";
 
-type TextField = "p1" | "p2" | "kwh" | "start" | "end" | "price" | "cap" | "loss" | "note";
+type TextField = ModeField | PublicField | "price" | "cap" | "loss" | "note";
 
 export function sessionEditorPage(sessionId: string): Page {
   // The draft lives as long as the page, so re-renders keep what is typed.
@@ -84,7 +84,7 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
     modeSwitch.append(button);
   }
 
-  const textInput = (name: TextField, label: string, placeholder: string, decimal = true): HTMLElement => {
+  const textInput = (name: TextField, label: string, placeholder: string, decimal = true, hint?: string): HTMLElement => {
     const id = `session-${name}`;
     const input = h("input", {
       class: "field__input",
@@ -99,15 +99,18 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
       set({ ...draft, [name]: input.value });
       update();
     });
-    return field(id, label, input);
+    return field(id, label, input, hint ? h("p", { class: "field__hint" }, hint) : null);
   };
 
+  /** The kind's fields: Home the active mode's inputs, Public kWh and amount. */
   function renderMode(): void {
     modeSwitch.querySelectorAll<HTMLButtonElement>(".mode-switch__option").forEach((button, index) => {
       button.setAttribute("aria-checked", String(SESSION_MODES[index]?.mode === draft.mode));
     });
     modeFields.replaceChildren(
-      ...MODE_FIELDS[draft.mode].map(({ field: name, label, placeholder }) => textInput(name, label, placeholder)),
+      ...(draft.kind === "public"
+        ? PUBLIC_FIELDS.map(({ field: name, label, placeholder, hint }) => textInput(name, label, placeholder, true, hint))
+        : MODE_FIELDS[draft.mode].map(({ field: name, label, placeholder }) => textInput(name, label, placeholder))),
     );
   }
 
@@ -174,6 +177,8 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
   renderRates();
   update();
 
+  // Public Sessions have no mode and no "Platilo při zápisu" (price, Battery).
+  const home = draft.kind === "home";
   return h(
     "section",
     { class: "session-editor" },
@@ -185,11 +190,11 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
         "div",
         { class: "card" },
         field("session-date", "Datum", date),
-        modeSwitch,
+        home ? modeSwitch : null,
         modeFields,
         textInput("note", "Poznámka", "", false),
       ),
-      h("div", { class: "card" }, h("h2", { class: "card__title" }, "Platilo při zápisu"), rates, ratesNote),
+      home ? h("div", { class: "card" }, h("h2", { class: "card__title" }, "Platilo při zápisu"), rates, ratesNote) : null,
       error,
       remove,
     ),
