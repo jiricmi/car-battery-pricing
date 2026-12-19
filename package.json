@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "prototype:mesice": "vite --open '/?variant=A&tab=mesice'",
+    "prototype:mesice": "vite --open '/?variant=C1&tab=mesice'",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.core.json && node scripts/check-core-imports.mjs",

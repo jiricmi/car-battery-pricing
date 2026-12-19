@@ -275,6 +275,50 @@
   padding-top: 8px;
 }
 
+/* Round 2 */
+.proto-end {
+  text-align: end;
+}
+
+.proto-legends--start {
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 0;
+}
+
+.proto-c-row .proto-legends--start {
+  margin: 0;
+}
+
+.proto-c2-total {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.proto-mini {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 2px 16px;
+  grid-column: 1 / -1;
+  margin-top: 6px;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+}
+
+.proto-mini > span:not(:nth-child(3n + 1)) {
+  text-align: end;
+}
+
+.proto-mini__kwh {
+  color: var(--muted);
+}
+
+.proto-unit {
+  margin: 0 0 12px;
+}
+
 /* D */
 .proto-d-scroll {
   overflow-x: auto;

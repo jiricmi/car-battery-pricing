@@ -229,8 +229,8 @@ const B: Variant = {
 
 // ───────────────────────────── C: bar ──────────────────────────────
 
-function splitBar(x: Sums): HTMLElement {
-  const pct = x.total.cost > 0 ? (x.home.cost / x.total.cost) * 100 : x.home.kwh > 0 ? 100 : 0;
+function splitBar(x: Sums, by: "cost" | "kwh" = "cost"): HTMLElement {
+  const pct = x.total[by] > 0 ? (x.home[by] / x.total[by]) * 100 : x.home.kwh > 0 ? 100 : 0;
   return h(
     "span",
     { class: "proto-bar" },
@@ -413,4 +413,164 @@ const D: Variant = {
   },
 };
 
-export const VARIANTS: readonly Variant[] = [A, B, C, D];
+// ─────────────── Round 2: C with kWh in every month row ───────────────
+
+const hero = (y: Sums, legends: HTMLElement): HTMLElement =>
+  h(
+    "div",
+    { class: "card proto-c-hero" },
+    h("p", { class: "outstanding__label" }, "Posledních 12 měsíců"),
+    h("p", { class: "outstanding__amount" }, formatCost(y.total.cost)),
+    h("p", { class: "proto-c-hero__kwh" }, formatKwh(y.total.kwh)),
+    splitBar(y),
+    legends,
+  );
+
+/** Doma / Veřejně × kWh / Kč as a small aligned grid, dot in front. */
+const miniTable = (x: Sums): HTMLElement =>
+  h(
+    "span",
+    { class: "proto-mini" },
+    ...(["home", "public"] as const).flatMap((kind) => [
+      h("span", {}, h("span", { class: `proto-dot proto-dot--${kind}` }), KIND[kind]),
+      h("span", { class: "proto-mini__kwh" }, formatKwh(x[kind].kwh)),
+      h("span", {}, formatCost(x[kind].cost)),
+    ]),
+  );
+
+const C1: Variant = {
+  key: "C1",
+  name: "C + kWh v legendě",
+  list(ctx, s, open) {
+    const y = last12Sums(s, ctx.app.context().now);
+    return [
+      hero(y, h("span", { class: "proto-legends proto-legends--col" }, legend("home", y.home, true), legend("public", y.public, true))),
+      h(
+        "ul",
+        { class: "month-list" },
+        ...months(s).map((m) => {
+          const x = monthSums(s, m);
+          return monthButton(
+            "month-row proto-c-row",
+            m,
+            open,
+            h("span", { class: "month-row__name" }, title(m)),
+            h("span", { class: "month-row__total" }, formatCost(x.total.cost)),
+            h("span", {}),
+            h("span", { class: "month-row__kwh proto-end" }, formatKwh(x.total.kwh)),
+            splitBar(x),
+            h(
+              "span",
+              { class: "proto-legends proto-legends--start" },
+              legend("home", x.home, true),
+              legend("public", x.public, true),
+            ),
+          );
+        }),
+      ),
+    ];
+  },
+  detail: (ctx, s, month) => C.detail(ctx, s, month),
+};
+
+const C2: Variant = {
+  key: "C2",
+  name: "C + tabulka pod pruhem",
+  list(ctx, s, open) {
+    const y = last12Sums(s, ctx.app.context().now);
+    return [
+      hero(y, miniTable(y)),
+      h(
+        "ul",
+        { class: "month-list" },
+        ...months(s).map((m) => {
+          const x = monthSums(s, m);
+          return monthButton(
+            "month-row proto-c-row",
+            m,
+            open,
+            h("span", { class: "month-row__name" }, title(m)),
+            h(
+              "span",
+              { class: "proto-c2-total" },
+              h("span", { class: "month-row__kwh" }, formatKwh(x.total.kwh)),
+              h("span", { class: "month-row__total" }, formatCost(x.total.cost)),
+            ),
+            splitBar(x),
+            miniTable(x),
+          );
+        }),
+      ),
+    ];
+  },
+  detail(ctx, s, month) {
+    const d = C.detail(ctx, s, month);
+    const x = monthSums(s, month);
+    // Swap the legend in the summary card for the same mini table as the list.
+    d.body[0]?.querySelector(".proto-legends")?.replaceWith(miniTable(x));
+    return d;
+  },
+};
+
+let unit: "cost" | "kwh" = "cost";
+
+const C3: Variant = {
+  key: "C3",
+  name: "C + přepínač Kč / kWh",
+  list(ctx, s, open) {
+    const y = last12Sums(s, ctx.app.context().now);
+    const fmt = (v: Sum): string => (unit === "cost" ? formatCost(v.cost) : formatKwh(v.kwh));
+    const other = (v: Sum): string => (unit === "cost" ? formatKwh(v.kwh) : formatCost(v.cost));
+    const lg = (kind: Kind, v: Sum): HTMLElement =>
+      h("span", { class: "proto-legend" }, h("span", { class: `proto-dot proto-dot--${kind}` }), `${KIND[kind]} ${fmt(v)}`);
+
+    const sw = h("div", { class: "mode-switch proto-unit", role: "radiogroup", "aria-label": "Jednotka" });
+    for (const [value, label] of [
+      ["cost", "Kč"],
+      ["kwh", "kWh"],
+    ] as const) {
+      const b = h("button", { class: "mode-switch__option", type: "button", role: "radio", "aria-checked": String(unit === value) }, label);
+      b.addEventListener("click", () => {
+        unit = value;
+        ctx.nav.refresh();
+      });
+      sw.append(b);
+    }
+
+    return [
+      sw,
+      h(
+        "div",
+        { class: "card proto-c-hero" },
+        h("p", { class: "outstanding__label" }, "Posledních 12 měsíců"),
+        h("p", { class: "outstanding__amount" }, fmt(y.total)),
+        h("p", { class: "proto-c-hero__kwh" }, other(y.total)),
+        splitBar(y, unit),
+        h("span", { class: "proto-legends" }, lg("home", y.home), lg("public", y.public)),
+      ),
+      h(
+        "ul",
+        { class: "month-list" },
+        ...months(s).map((m) => {
+          const x = monthSums(s, m);
+          return monthButton(
+            "month-row proto-c-row",
+            m,
+            open,
+            h("span", { class: "month-row__name" }, title(m)),
+            h("span", { class: "month-row__total" }, fmt(x.total)),
+            splitBar(x, unit),
+            h("span", { class: "proto-legends" }, lg("home", x.home), lg("public", x.public)),
+            h("span", { class: "month-row__kwh" }, other(x.total)),
+          );
+        }),
+      ),
+    ];
+  },
+  detail: (ctx, s, month) => C.detail(ctx, s, month),
+};
+
+/** Round 1 (A, B, D rejected in favour of C); kept for reference. */
+export const ROUND1: readonly Variant[] = [A, B, C, D];
+
+export const VARIANTS: readonly Variant[] = [C, C1, C2, C3];
