@@ -9,6 +9,12 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    # @types/node follows the Node major in CI (node-version: 24); bump it
+    # together with Node, not on its own.
+    ignore:
+      - dependency-name: "@types/node"
+        update-types:
+          - version-update:semver-major
     groups:
       npm-minor-patch:
         update-types:
