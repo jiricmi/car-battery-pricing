@@ -1,6 +1,5 @@
 // The month detail of Měsíce (docs/spec.md §5.2): its Sessions as display
 // rows and its totals.
-import { carName } from "./cars.ts";
 import type { Doc, Session, SessionMode } from "./doc.ts";
 import { formatSessionInputs } from "./month-format.ts";
 import { monthKwh, monthTotal, sessionsInMonth } from "./months.ts";
@@ -11,7 +10,6 @@ export type MonthSessionRow = {
   id: string;
   /** "YYYY-MM-DD". */
   date: string;
-  carName: string;
   mode: SessionMode;
   /** The inputs: pct "20 → 80 %", meter "1250,5 → 1268,9", kwh "". */
   detail: string;
@@ -42,7 +40,7 @@ export type MonthDetail = {
 export function monthDetail(doc: Doc, month: string): MonthDetail {
   return {
     month,
-    sessions: monthSessionsInOrder(doc, month).map((session) => sessionRow(doc, session)),
+    sessions: monthSessionsInOrder(doc, month).map(sessionRow),
     kwh: monthKwh(doc, month),
     total: monthTotal(doc, month),
   };
@@ -60,11 +58,10 @@ function compare(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-function sessionRow(doc: Doc, session: Session): MonthSessionRow {
+function sessionRow(session: Session): MonthSessionRow {
   return {
     id: session.id,
     date: session.date,
-    carName: carName(doc, session.carId),
     mode: session.mode,
     detail: formatSessionInputs(session),
     kwh: session.kwh,

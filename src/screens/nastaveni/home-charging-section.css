@@ -1,0 +1,16 @@
+/* Nastavení: the "Nabíjení doma" card. */
+
+.home-charging__group {
+  margin: 16px 0 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 1rem;
+}
+
+.home-charging__error {
+  margin: 0 0 12px;
+}
+
+.home-charging__save {
+  width: 100%;
+}

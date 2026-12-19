@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  addCar,
   calculateSession,
   currentMonth,
-  defaultCarId,
   formatCost,
   loadDocument,
   logPreview,
@@ -13,7 +11,7 @@ import {
   sessionCost,
   sessionMonth,
   sessionsInMonth,
-  setPrice,
+  saveHomeCharging,
   type CommandContext,
   type Doc,
   type LogDraft,
@@ -26,11 +24,16 @@ function testContext(now = new Date(2026, 10, 30, 21, 15)): CommandContext {
   return { now, newId: () => `id-${++counter}` };
 }
 
-/** The default document ("Moje auto", 77 kWh, 12 %) with the price set. */
+/** The default document (Battery 77 kWh, 12 %) with the price set. */
 function docWithPrice(price = "4,03"): Doc {
   const loaded = loadDocument(null, testContext());
   if (!loaded.ok) throw new Error("the default document always loads");
-  return apply(setPrice(loaded.doc, { price }, testContext()));
+  return setHome(loaded.doc, price);
+}
+
+/** Saves Nastavení: the price and the Battery. */
+function setHome(doc: Doc, price: string, cap = "77", loss = "12"): Doc {
+  return apply(saveHomeCharging(doc, { price, cap, loss }, testContext()));
 }
 
 function apply(result: ReturnType<typeof logSession>): Doc {
@@ -38,16 +41,16 @@ function apply(result: ReturnType<typeof logSession>): Doc {
   return result.doc;
 }
 
-function pctInput(doc: Doc, p1: string, p2: string, date = "2026-11-30"): LogSessionInput {
-  return { date, carId: doc.cars[0]!.id, note: "", inputs: { mode: "pct", p1, p2 } };
+function pctInput(p1: string, p2: string, date = "2026-11-30"): LogSessionInput {
+  return { date, note: "", inputs: { mode: "pct", p1, p2 } };
 }
 
-function meterInput(doc: Doc, start: string, end: string): LogSessionInput {
-  return { date: "2026-11-30", carId: doc.cars[0]!.id, note: "", inputs: { mode: "meter", start, end } };
+function meterInput(start: string, end: string): LogSessionInput {
+  return { date: "2026-11-30", note: "", inputs: { mode: "meter", start, end } };
 }
 
-function kwhInput(doc: Doc, kwh: string, date = "2026-11-30"): LogSessionInput {
-  return { date, carId: doc.cars[0]!.id, note: "", inputs: { mode: "kwh", kwh } };
+function kwhInput(kwh: string, date = "2026-11-30"): LogSessionInput {
+  return { date, note: "", inputs: { mode: "kwh", kwh } };
 }
 
 describe("logging a Session in Procenta baterie mode", () => {
@@ -55,13 +58,13 @@ describe("logging a Session in Procenta baterie mode", () => {
     const doc = docWithPrice("4,03");
     const ctx = testContext();
 
-    const after = apply(logSession(doc, { ...pctInput(doc, "20", "80"), note: "  přes noc " }, ctx));
+    const after = apply(logSession(doc, { ...pctInput("20", "80"), note: "  přes noc " }, ctx));
 
     expect(after.sessions).toEqual([
       {
         id: "id-1",
         date: "2026-11-30",
-        carId: doc.cars[0]!.id,
+        kind: "home",
         kwh: 51.74,
         price: 4.03,
         note: "přes noc",
@@ -87,14 +90,14 @@ describe("rejecting invalid Procenta baterie inputs (spec case 2): nothing is lo
   ])("rejects %s", (_case, p1, p2, error) => {
     const doc = docWithPrice();
 
-    expect(logSession(doc, pctInput(doc, p1, p2), testContext())).toEqual({ ok: false, error });
+    expect(logSession(doc, pctInput(p1, p2), testContext())).toEqual({ ok: false, error });
   });
 
   it("accepts the full range 0 → 100 % and decimals with a comma", () => {
     const doc = docWithPrice();
 
-    expect(logSession(doc, pctInput(doc, "0", "100"), testContext()).ok).toBe(true);
-    expect(apply(logSession(doc, pctInput(doc, "20,5", "80"), testContext())).sessions[0]).toMatchObject({
+    expect(logSession(doc, pctInput("0", "100"), testContext()).ok).toBe(true);
+    expect(apply(logSession(doc, pctInput("20,5", "80"), testContext())).sessions[0]).toMatchObject({
       p1: 20.5,
       kwh: 51.31, // 59,5 % × 77 × 1,12 = 51,3128
     });
@@ -105,12 +108,12 @@ describe("logging a Session in Elektroměr od–do mode (spec case 3)", () => {
   it("stores the reading 1250,5 → 1268,9 as 18,40 kWh with the price snapshot and no cap/loss", () => {
     const doc = docWithPrice("4,03");
 
-    const after = apply(logSession(doc, meterInput(doc, "1250,5", "1268.9"), testContext()));
+    const after = apply(logSession(doc, meterInput("1250,5", "1268.9"), testContext()));
 
     expect(after.sessions[0]).toEqual({
       id: "id-1",
       date: "2026-11-30",
-      carId: doc.cars[0]!.id,
+      kind: "home",
       kwh: 18.4,
       price: 4.03,
       note: "",
@@ -130,7 +133,7 @@ describe("logging a Session in Elektroměr od–do mode (spec case 3)", () => {
   ])("rejects %s", (_case, start, end, error) => {
     const doc = docWithPrice();
 
-    expect(logSession(doc, meterInput(doc, start, end), testContext())).toEqual({ ok: false, error });
+    expect(logSession(doc, meterInput(start, end), testContext())).toEqual({ ok: false, error });
   });
 });
 
@@ -138,12 +141,12 @@ describe("logging a Session in Odečet mode (spec case 4)", () => {
   it("stores the kWh as entered, with the price snapshot and no cap/loss", () => {
     const doc = docWithPrice("4,03");
 
-    const after = apply(logSession(doc, kwhInput(doc, "12,5"), testContext()));
+    const after = apply(logSession(doc, kwhInput("12,5"), testContext()));
 
     expect(after.sessions[0]).toEqual({
       id: "id-1",
       date: "2026-11-30",
-      carId: doc.cars[0]!.id,
+      kind: "home",
       kwh: 12.5,
       price: 4.03,
       note: "",
@@ -160,7 +163,7 @@ describe("logging a Session in Odečet mode (spec case 4)", () => {
   ])("rejects %j", (kwh, error) => {
     const doc = docWithPrice();
 
-    expect(logSession(doc, kwhInput(doc, kwh), testContext())).toEqual({ ok: false, error });
+    expect(logSession(doc, kwhInput(kwh), testContext())).toEqual({ ok: false, error });
   });
 });
 
@@ -169,7 +172,7 @@ describe("logging while the Price per kWh isn't set", () => {
     const loaded = loadDocument(null, testContext());
     if (!loaded.ok) throw new Error("the default document always loads");
 
-    expect(logSession(loaded.doc, pctInput(loaded.doc, "20", "80"), testContext())).toEqual({
+    expect(logSession(loaded.doc, pctInput("20", "80"), testContext())).toEqual({
       ok: false,
       error: "Nejdřív nastavte cenu za kWh",
     });
@@ -182,56 +185,33 @@ describe("logging while the Price per kWh isn't set", () => {
   });
 });
 
-describe("the Car preselected on Zápis", () => {
-  /** "Moje auto" and Zoe (52 kWh, 10 %, ID "zoe"). */
-  function twoCarDoc(): Doc {
-    const ctx = { now: new Date(2026, 10, 30, 21, 15), newId: () => "zoe" };
-    return apply(addCar(docWithPrice(), { name: "Zoe", cap: "52", loss: "10" }, ctx));
-  }
+describe("the Battery (spec case 8)", () => {
+  it("a logged pct Session snapshots the Battery's capacity and losses", () => {
+    const doc = setHome(docWithPrice(), "4,03", "52", "10");
 
-  it("is the first Car while nothing is logged", () => {
-    const doc = twoCarDoc();
+    const after = apply(logSession(doc, pctInput("20", "80"), testContext()));
 
-    expect(defaultCarId(doc)).toBe(doc.cars[0]!.id);
+    expect(after.sessions[0]).toMatchObject({ cap: 52, loss: 10, kwh: 34.32 }); // 0,6 × 52 × 1,1
   });
 
-  it("is the Car of the last logged Session", () => {
-    const doc = twoCarDoc();
-    const first = apply(logSession(doc, { ...pctInput(doc, "20", "80"), carId: "zoe" }, testContext()));
+  it("changing the Battery never changes earlier Sessions; only new ones use it", () => {
+    const logged = apply(logSession(docWithPrice(), pctInput("20", "80"), testContext()));
 
-    expect(defaultCarId(first)).toBe("zoe");
-  });
+    const changed = setHome(logged, "4,03", "60", "5");
 
-  it("goes by when the Session was logged (created), not by its date or list position", () => {
-    const doc = twoCarDoc();
-    const mine = doc.cars[0]!.id;
-    // Mine is logged later (created) but for an earlier day. Zoe is listed last
-    // and has the later date: the clock was set back before logging it.
-    let after = apply(
-      logSession(doc, { ...pctInput(doc, "20", "80", "2026-11-10"), carId: mine }, testContext(new Date(2026, 10, 21, 22))),
-    );
-    after = apply(
-      logSession(after, { ...pctInput(after, "20", "80", "2026-11-20"), carId: "zoe" }, testContext(new Date(2026, 10, 20, 22))),
-    );
-
-    expect(defaultCarId(after)).toBe(mine);
-  });
-
-  it("a logged pct Session snapshots the chosen Car's capacity and losses", () => {
-    const doc = twoCarDoc();
-
-    const after = apply(logSession(doc, { ...pctInput(doc, "20", "80"), carId: "zoe" }, testContext()));
-
-    expect(after.sessions[0]).toMatchObject({ carId: "zoe", cap: 52, loss: 10, kwh: 34.32 }); // 0,6 × 52 × 1,1
+    expect(changed.sessions).toEqual(logged.sessions);
+    expect(changed.sessions[0]).toMatchObject({ kwh: 51.74, cap: 77, loss: 12 });
+    const next = apply(logSession(changed, pctInput("20", "80"), testContext()));
+    expect(next.sessions[1]).toMatchObject({ kwh: 37.8, cap: 60, loss: 5 }); // 60 % × 60 × 1,05
   });
 });
 
 describe("snapshots (spec case 7)", () => {
   it("changing the price after logging leaves the earlier Session's price, cost and Month total alone", () => {
     const doc = docWithPrice("4,03");
-    const logged = apply(logSession(doc, pctInput(doc, "20", "80"), testContext()));
+    const logged = apply(logSession(doc, pctInput("20", "80"), testContext()));
 
-    const repriced = apply(setPrice(logged, { price: "4,50" }, testContext()));
+    const repriced = setHome(logged, "4,50");
 
     expect(repriced.sessions[0]).toMatchObject({ kwh: 51.74, price: 4.03 });
     expect(sessionCost(repriced.sessions[0]!)).toBeCloseTo(208.5122, 10);
@@ -240,10 +220,10 @@ describe("snapshots (spec case 7)", () => {
 
   it("a Session logged after the change uses the new price", () => {
     const doc = docWithPrice("4,03");
-    const logged = apply(logSession(doc, pctInput(doc, "20", "80"), testContext()));
-    const repriced = apply(setPrice(logged, { price: "4,50" }, testContext()));
+    const logged = apply(logSession(doc, pctInput("20", "80"), testContext()));
+    const repriced = setHome(logged, "4,50");
 
-    const after = apply(logSession(repriced, pctInput(repriced, "20", "80"), testContext()));
+    const after = apply(logSession(repriced, pctInput("20", "80"), testContext()));
 
     expect(after.sessions.map((session) => session.price)).toEqual([4.03, 4.5]);
     expect(monthTotal(after, "2026-11")).toBeCloseTo(441.3422, 10); // 208,5122 + 232,83
@@ -254,7 +234,7 @@ describe("the date of a Session", () => {
   it("rejects tomorrow: a Session can't be in the future", () => {
     const doc = docWithPrice();
 
-    expect(logSession(doc, pctInput(doc, "20", "80", "2026-12-01"), testContext())).toEqual({
+    expect(logSession(doc, pctInput("20", "80", "2026-12-01"), testContext())).toEqual({
       ok: false,
       error: "Datum nemůže být v budoucnosti.",
     });
@@ -264,7 +244,7 @@ describe("the date of a Session", () => {
     const doc = docWithPrice();
     const lateEvening = testContext(new Date(2026, 10, 30, 23, 59));
 
-    expect(logSession(doc, pctInput(doc, "20", "80", "2026-11-30"), lateEvening).ok).toBe(true);
+    expect(logSession(doc, pctInput("20", "80", "2026-11-30"), lateEvening).ok).toBe(true);
   });
 
   it.each([
@@ -274,14 +254,14 @@ describe("the date of a Session", () => {
   ])("rejects %j", (date, error) => {
     const doc = docWithPrice();
 
-    expect(logSession(doc, pctInput(doc, "20", "80", date), testContext())).toEqual({ ok: false, error });
+    expect(logSession(doc, pctInput("20", "80", date), testContext())).toEqual({ ok: false, error });
   });
 
   it("puts a Session dated 2026-11-30 into 2026-11, not the month it was logged in (spec case 12)", () => {
     const doc = docWithPrice("4,03");
     const inDecember = testContext(new Date(2026, 11, 1, 0, 30));
 
-    const after = apply(logSession(doc, pctInput(doc, "20", "80", "2026-11-30"), inDecember));
+    const after = apply(logSession(doc, pctInput("20", "80", "2026-11-30"), inDecember));
 
     expect(sessionMonth(after.sessions[0]!)).toBe("2026-11");
     expect(sessionsInMonth(after, "2026-11")).toEqual(after.sessions);
@@ -295,7 +275,7 @@ describe("the date of a Session", () => {
 describe("Session cost and Month total (spec case 1)", () => {
   it("at 4,03 Kč/kWh the 51,74 kWh Session costs 208,5122 Kč and alone makes a Month total of 208,51 Kč", () => {
     const doc = docWithPrice("4,03");
-    const after = apply(logSession(doc, pctInput(doc, "20", "80"), testContext()));
+    const after = apply(logSession(doc, pctInput("20", "80"), testContext()));
 
     expect(sessionCost(after.sessions[0]!)).toBeCloseTo(208.5122, 10);
     expect(formatCost(monthTotal(after, "2026-11"))).toBe("208,51 Kč");
@@ -303,7 +283,7 @@ describe("Session cost and Month total (spec case 1)", () => {
 
   it("at 4,50 Kč/kWh the same Session costs 232,83 Kč and makes a Month total of 232,83 Kč", () => {
     const doc = docWithPrice("4,50");
-    const after = apply(logSession(doc, pctInput(doc, "20", "80"), testContext()));
+    const after = apply(logSession(doc, pctInput("20", "80"), testContext()));
 
     expect(sessionCost(after.sessions[0]!)).toBeCloseTo(232.83, 10);
     expect(formatCost(monthTotal(after, "2026-11"))).toBe("232,83 Kč");
@@ -311,11 +291,10 @@ describe("Session cost and Month total (spec case 1)", () => {
 });
 
 describe("the live preview on Zápis", () => {
-  /** A Zápis draft for the default Car on 2026-11-30, all fields empty. */
-  function draft(doc: Doc, fields: Partial<LogDraft> = {}): LogDraft {
+  /** A Zápis draft on 2026-11-30, all fields empty. */
+  function draft(fields: Partial<LogDraft> = {}): LogDraft {
     return {
       date: "2026-11-30",
-      carId: doc.cars[0]!.id,
       note: "",
       mode: "pct",
       p1: "",
@@ -330,7 +309,7 @@ describe("the live preview on Zápis", () => {
   it("shows kWh × price = cost and allows logging", () => {
     const doc = docWithPrice("4,03");
 
-    expect(logPreview(doc, draft(doc, { p1: "20", p2: "80" }), testContext())).toEqual({
+    expect(logPreview(doc, draft({ p1: "20", p2: "80" }), testContext())).toEqual({
       canLog: true,
       kwh: 51.74,
       price: 4.03,
@@ -340,10 +319,10 @@ describe("the live preview on Zápis", () => {
     });
   });
 
-  it("converts percentages with the selected Car's capacity and losses", () => {
-    const doc = apply(addCar(docWithPrice("4,03"), { name: "Zoe", cap: "52", loss: "10" }, { ...testContext(), newId: () => "zoe" }));
+  it("converts percentages with the Battery's capacity and losses", () => {
+    const doc = setHome(docWithPrice(), "4,03", "52", "10");
 
-    const preview = logPreview(doc, draft(doc, { carId: "zoe", p1: "20", p2: "80" }), testContext());
+    const preview = logPreview(doc, draft({ p1: "20", p2: "80" }), testContext());
 
     expect(preview).toMatchObject({ canLog: true, kwh: 34.32, text: "34,32 kWh × 4,03 Kč/kWh = 138,31 Kč" });
   });
@@ -352,7 +331,7 @@ describe("the live preview on Zápis", () => {
     const loaded = loadDocument(null, testContext());
     if (!loaded.ok) throw new Error("the default document always loads");
 
-    expect(logPreview(loaded.doc, draft(loaded.doc, { p1: "20", p2: "80" }), testContext())).toEqual({
+    expect(logPreview(loaded.doc, draft({ p1: "20", p2: "80" }), testContext())).toEqual({
       canLog: false,
       kwh: 51.74,
       price: null,
@@ -365,7 +344,7 @@ describe("the live preview on Zápis", () => {
   it("stays quiet before anything is typed", () => {
     const doc = docWithPrice();
 
-    expect(logPreview(doc, draft(doc, { mode: "meter" }), testContext())).toEqual({
+    expect(logPreview(doc, draft({ mode: "meter" }), testContext())).toEqual({
       canLog: false,
       kwh: null,
       price: null,
@@ -378,7 +357,7 @@ describe("the live preview on Zápis", () => {
   it("explains invalid inputs once something is typed", () => {
     const doc = docWithPrice();
 
-    expect(logPreview(doc, draft(doc, { p1: "80", p2: "20" }), testContext())).toMatchObject({
+    expect(logPreview(doc, draft({ p1: "80", p2: "20" }), testContext())).toMatchObject({
       canLog: false,
       text: "",
       error: "Konečná procenta musí být větší než počáteční.",
@@ -388,7 +367,7 @@ describe("the live preview on Zápis", () => {
   it("keeps the calculation but blocks logging on a future date", () => {
     const doc = docWithPrice("4,03");
 
-    expect(logPreview(doc, draft(doc, { date: "2026-12-01", kwh: "10", mode: "kwh" }), testContext())).toMatchObject({
+    expect(logPreview(doc, draft({ date: "2026-12-01", kwh: "10", mode: "kwh" }), testContext())).toMatchObject({
       canLog: false,
       text: "10,00 kWh × 4,03 Kč/kWh = 40,30 Kč",
       error: "Datum nemůže být v budoucnosti.",
@@ -396,11 +375,8 @@ describe("the live preview on Zápis", () => {
   });
 
   it("gives logSession the active mode's fields only", () => {
-    const doc = docWithPrice();
-
-    expect(logSessionInput(draft(doc, { mode: "kwh", kwh: "12,5", p1: "20", note: "x" }))).toEqual({
+    expect(logSessionInput(draft({ mode: "kwh", kwh: "12,5", p1: "20", note: "x" }))).toEqual({
       date: "2026-11-30",
-      carId: doc.cars[0]!.id,
       note: "x",
       inputs: { mode: "kwh", kwh: "12,5" },
     });

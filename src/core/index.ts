@@ -5,7 +5,7 @@
 
 // Document lifecycle
 export type { CommandContext } from "./context.ts";
-export type { Car, Doc, Session, SessionMode } from "./doc.ts";
+export type { Battery, Doc, Session, SessionMode } from "./doc.ts";
 export { isFirstRun, loadDocument } from "./load.ts";
 export { markSaved, serializeDocument } from "./serialize.ts";
 
@@ -22,17 +22,17 @@ export { backupSummary, type BackupSummary } from "./backup-summary.ts";
 
 // Commands
 export type { Command, CommandResult } from "./command.ts";
-export { setPrice, type SetPriceInput } from "./commands/set-price.ts";
+export {
+  homeChargingToast,
+  saveHomeCharging,
+  type SaveHomeChargingInput,
+} from "./commands/save-home-charging.ts";
 export { logSession, type LogSessionInput } from "./commands/log-session.ts";
 export { restoreBackup, type RestoreBackupInput } from "./commands/restore-backup.ts";
 export { startEmpty } from "./commands/start-empty.ts";
-export { addCar, type AddCarInput } from "./commands/add-car.ts";
-export { editCar, type EditCarInput } from "./commands/edit-car.ts";
-export { deleteCar, type DeleteCarInput } from "./commands/delete-car.ts";
 
 // Sessions
 export { calculateSession, PRICE_NOT_SET, sessionCost, type SessionInputs } from "./session-calc.ts";
-export { defaultCarId } from "./default-car.ts";
 export { logPreview, logSessionInput, type LogDraft } from "./log-preview.ts";
 
 // Session editor
@@ -41,16 +41,10 @@ export { deleteSession, type DeleteSessionInput } from "./commands/delete-sessio
 export {
   editSessionInput,
   sessionEditDraft,
-  withDraftCar,
   withDraftMode,
   type SessionEditDraft,
 } from "./session-edit-draft.ts";
 export { sessionEditImpact } from "./session-edit-impact.ts";
-
-// Cars
-export { carUsage, type CarUsage } from "./cars.ts";
-export { lastUsedCarId } from "./default-car.ts";
-export type { CarFieldsInput } from "./car-fields.ts";
 
 // Dates and months
 export { currentMonth, localDate } from "./dates.ts";
@@ -76,6 +70,3 @@ export {
 } from "./format.ts";
 export { round2 } from "./money.ts";
 export { parseDecimal } from "./parse.ts";
-
-// Invoice price calculator
-export { invoicePrice, type InvoicePriceInput } from "./invoice-price.ts";

@@ -2,8 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   loadDocument,
   logSession,
-  serializeDocument,
-  setPrice,
+  saveHomeCharging,
   statement,
   type CommandContext,
   type CommandResult,
@@ -22,23 +21,15 @@ function apply(result: CommandResult): Doc {
   return result.doc;
 }
 
-/** The default document ("Moje auto", 77 kWh, 12 %) with the price set. */
+/** The default document (Battery 77 kWh, 12 %) with the price set. */
 function docWithPrice(price = "4,03"): Doc {
   const loaded = loadDocument(null, testContext());
   if (!loaded.ok) throw new Error("the default document always loads");
-  return apply(setPrice(loaded.doc, { price }, testContext()));
+  return apply(saveHomeCharging(loaded.doc, { price, cap: "77", loss: "12" }, testContext()));
 }
 
 function log(doc: Doc, date: string, inputs: SessionInputs, note = "", ctx = testContext()): Doc {
-  return apply(logSession(doc, { date, carId: doc.cars[0]!.id, note, inputs }, ctx));
-}
-
-/** `doc` as if restored from a Backup that also holds `payments`. */
-function withPayments(doc: Doc, payments: Doc["payments"]): Doc {
-  const raw = { ...JSON.parse(serializeDocument(doc)), payments };
-  const loaded = loadDocument(JSON.stringify(raw), testContext());
-  if (!loaded.ok) throw new Error(`document rejected: ${loaded.message}`);
-  return loaded.doc;
+  return apply(logSession(doc, { date, note, inputs }, ctx));
 }
 
 /** The CSV without its BOM, split into rows. */
@@ -54,7 +45,7 @@ describe("Statement CSV", () => {
 
     expect(csv.startsWith("﻿Datum;")).toBe(true);
     expect(csv.replaceAll("\r\n", "")).not.toMatch(/[\r\n]/);
-    expect(rows(csv)[0]).toBe("Datum;Auto;Způsob;Detail;kWh;Cena za kWh;Částka;Poznámka");
+    expect(rows(csv)[0]).toBe("Datum;Způsob;Detail;kWh;Cena za kWh;Částka;Poznámka");
   });
 
   it("has one row per Session with Czech dates, decimal commas and the mode's Detail", () => {
@@ -64,9 +55,9 @@ describe("Statement CSV", () => {
     doc = log(doc, "2026-11-12", { mode: "kwh", kwh: "10" });
 
     expect(rows(statement(doc, "2026-11").csv).slice(1, 4)).toEqual([
-      "05.11.2026;Moje auto;Elektroměr od–do;1250,5 → 1268,9;18,40;4,03;74,15;",
-      "12.11.2026;Moje auto;Odečet;;10,00;4,03;40,30;",
-      "30.11.2026;Moje auto;Procenta baterie;20 → 80 % · 77 kWh · ztráty 12 %;51,74;4,03;208,51;",
+      "05.11.2026;Elektroměr od–do;1250,5 → 1268,9;18,40;4,03;74,15;",
+      "12.11.2026;Odečet;;10,00;4,03;40,30;",
+      "30.11.2026;Procenta baterie;20 → 80 % · 77 kWh · ztráty 12 %;51,74;4,03;208,51;",
     ]);
   });
 
@@ -74,7 +65,7 @@ describe("Statement CSV", () => {
     const doc = log(docWithPrice("4"), "2026-11-01", { mode: "meter", start: "10000", end: "11234,5" });
 
     expect(rows(statement(doc, "2026-11").csv)[1]).toBe(
-      "01.11.2026;Moje auto;Elektroměr od–do;10000 → 11234,5;1234,50;4,00;4938,00;",
+      "01.11.2026;Elektroměr od–do;10000 → 11234,5;1234,50;4,00;4938,00;",
     );
   });
 
@@ -83,7 +74,7 @@ describe("Statement CSV", () => {
     doc = log(doc, "2026-11-10", { mode: "kwh", kwh: "2" }, "", testContext(new Date(2026, 11, 2)));
     doc = log(doc, "2026-11-10", { mode: "kwh", kwh: "1" }, "", testContext(new Date(2026, 11, 1)));
 
-    expect(rows(statement(doc, "2026-11").csv).slice(1, 3).map((row) => row.split(";")[4])).toEqual([
+    expect(rows(statement(doc, "2026-11").csv).slice(1, 3).map((row) => row.split(";")[3])).toEqual([
       "1,00",
       "2,00",
     ]);
@@ -118,13 +109,7 @@ describe("Statement summary", () => {
   it("follows the Sessions after an empty row: Celkem only", () => {
     const lines = rows(statement(november(), "2026-11").csv);
 
-    expect(lines.slice(4)).toEqual(["", "Celkem;;;;80,14;;322,96;", ""]);
-  });
-
-  it("ignores stored Payments: no K úhradě, Zaplaceno dne or Rozdíl", () => {
-    const doc = withPayments(november(), [{ month: "2026-11", date: "2026-12-01", amount: 330 }]);
-
-    expect(rows(statement(doc, "2026-11").csv).slice(4)).toEqual(["", "Celkem;;;;80,14;;322,96;", ""]);
+    expect(lines.slice(4)).toEqual(["", "Celkem;;;80,14;;322,96;", ""]);
   });
 });
 

@@ -1,6 +1,5 @@
 /* Session editor: full screen, with a sticky before → after panel. */
 
-.session-editor__row,
 .session-editor__fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));

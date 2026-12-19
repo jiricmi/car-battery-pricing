@@ -7,8 +7,7 @@ import {
   formatDay,
   formatMonth,
   monthDetail,
-  serializeDocument,
-  setPrice,
+  saveHomeCharging,
   type CommandContext,
   type CommandResult,
   type Doc,
@@ -26,23 +25,16 @@ function apply(result: CommandResult): Doc {
   return result.doc;
 }
 
-/** The default document ("Moje auto", 77 kWh, 12 %) with the price set. */
+/** The default document (Battery 77 kWh, 12 %) with the price set. */
 function docWithPrice(price = "4,03"): Doc {
   const loaded = loadDocument(null, testContext());
   if (!loaded.ok) throw new Error("the default document always loads");
-  return apply(setPrice(loaded.doc, { price }, testContext()));
+  return apply(saveHomeCharging(loaded.doc, { price, cap: "77", loss: "12" }, testContext()));
 }
 
 /** Logs a Odečet Session of `kwh` on `date` at the document's current price. */
 function logKwh(doc: Doc, date: string, kwh: string, ctx = testContext()): Doc {
-  return apply(logSession(doc, { date, carId: doc.cars[0]!.id, note: "", inputs: { mode: "kwh", kwh } }, ctx));
-}
-
-/** `doc` as if loaded from a v1 document that also holds `payments`. */
-function withPayments(doc: Doc, payments: unknown[]): Doc {
-  const loaded = loadDocument(JSON.stringify({ ...JSON.parse(serializeDocument(doc)), payments }), testContext());
-  if (!loaded.ok) throw new Error(`document rejected: ${loaded.message}`);
-  return loaded.doc;
+  return apply(logSession(doc, { date, note: "", inputs: { mode: "kwh", kwh } }, ctx));
 }
 
 describe("month list", () => {
@@ -58,14 +50,6 @@ describe("month list", () => {
     doc = logKwh(doc, "2026-10-01", "10");
 
     expect(listMonths(doc).map((row) => row.month)).toEqual(["2026-12", "2026-10", "2025-12"]);
-  });
-
-  it("ignores stored Payments: a month with only a Payment isn't listed", () => {
-    const doc = withPayments(logKwh(docWithPrice("4,03"), "2026-11-10", "10"), [
-      { month: "2026-09", date: "2026-10-01", amount: 120 },
-    ]);
-
-    expect(listMonths(doc).map((row) => row.month)).toEqual(["2026-11"]);
   });
 });
 
@@ -90,8 +74,8 @@ describe("Month total (spec case 13)", () => {
 
 describe("month detail", () => {
   /** Logs a Session at `loggedAt`, which becomes its `created`. */
-  function log(doc: Doc, loggedAt: Date, input: Omit<LogSessionInput, "carId">): Doc {
-    return apply(logSession(doc, { ...input, carId: doc.cars[0]!.id }, testContext(loggedAt)));
+  function log(doc: Doc, loggedAt: Date, input: LogSessionInput): Doc {
+    return apply(logSession(doc, input, testContext(loggedAt)));
   }
 
   it("lists the month's Sessions by date, then by when they were logged, with their display details", () => {
@@ -104,9 +88,9 @@ describe("month detail", () => {
     const detail = monthDetail(doc, "2026-11");
 
     expect(detail.sessions.map(({ id: _id, session: _session, ...row }) => row)).toEqual([
-      { date: "2026-11-02", carName: "Moje auto", mode: "kwh", detail: "", kwh: 12.5, price: 4.03, cost: expect.closeTo(50.375, 9), note: "", edited: false },
-      { date: "2026-11-30", carName: "Moje auto", mode: "meter", detail: "1250,5 → 1268,9", kwh: 18.4, price: 4.03, cost: expect.closeTo(74.152, 9), note: "", edited: false },
-      { date: "2026-11-30", carName: "Moje auto", mode: "pct", detail: "20 → 80 %", kwh: 51.74, price: 4.03, cost: expect.closeTo(208.5122, 9), note: "přes noc", edited: false },
+      { date: "2026-11-02", mode: "kwh", detail: "", kwh: 12.5, price: 4.03, cost: expect.closeTo(50.375, 9), note: "", edited: false },
+      { date: "2026-11-30", mode: "meter", detail: "1250,5 → 1268,9", kwh: 18.4, price: 4.03, cost: expect.closeTo(74.152, 9), note: "", edited: false },
+      { date: "2026-11-30", mode: "pct", detail: "20 → 80 %", kwh: 51.74, price: 4.03, cost: expect.closeTo(208.5122, 9), note: "přes noc", edited: false },
     ]);
     expect(detail).toEqual({ month: "2026-11", sessions: expect.any(Array), kwh: 82.64, total: expect.closeTo(333.0392, 9) });
   });

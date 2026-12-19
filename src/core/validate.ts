@@ -1,13 +1,12 @@
 // Checks a migrated document against the current schema and rebuilds it
 // from the known fields only, so the rest of the core can trust its types.
-import { CURRENT_SCHEMA_VERSION, DOC_FORMAT, type Car, type Doc, type Payment, type Session } from "./doc.ts";
+import { CURRENT_SCHEMA_VERSION, DOC_FORMAT, type Battery, type Doc, type Session } from "./doc.ts";
 import type { RawDoc } from "./migrations.ts";
 
 /** Thrown inside this module only; `validateDocument` turns it into `null`. */
 class Invalid extends Error {}
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const MONTH = /^\d{4}-\d{2}$/;
 
 /** The document in the current schema, or `null` when anything is off. */
 export function validateDocument(raw: RawDoc): Doc | null {
@@ -23,39 +22,29 @@ function readDoc(raw: RawDoc): Doc {
   if (raw.format !== DOC_FORMAT || raw.schemaVersion !== CURRENT_SCHEMA_VERSION) throw new Invalid();
   const settings = record(raw.settings);
   const price = settings.price === null ? null : number(settings.price);
-
-  const cars = list(raw.cars).map(readCar);
-  if (cars.length === 0) throw new Invalid(); // logging always needs a Car
-  const carIds = new Set(cars.map((car) => car.id));
-
-  const sessions = list(raw.sessions).map(readSession);
-  if (sessions.some((session) => !carIds.has(session.carId))) throw new Invalid();
-
-  const payments = list(raw.payments).map(readPayment);
-  if (new Set(payments.map((payment) => payment.month)).size !== payments.length) throw new Invalid();
+  const battery = readBattery(settings.battery);
 
   return {
     format: DOC_FORMAT,
     schemaVersion: CURRENT_SCHEMA_VERSION,
     savedAt: string(raw.savedAt),
-    settings: { price },
-    cars,
-    sessions,
-    payments,
+    settings: { price, battery },
+    sessions: list(raw.sessions).map(readSession),
   };
 }
 
-function readCar(value: unknown): Car {
-  const car = record(value);
-  return { id: string(car.id), name: string(car.name), cap: number(car.cap), loss: number(car.loss) };
+function readBattery(value: unknown): Battery {
+  const battery = record(value);
+  return { cap: number(battery.cap), loss: number(battery.loss) };
 }
 
 function readSession(value: unknown): Session {
   const session = record(value);
+  if (session.kind !== "home") throw new Invalid();
   const common = {
     id: string(session.id),
     date: string(session.date, DATE),
-    carId: string(session.carId),
+    kind: "home" as const,
     kwh: number(session.kwh),
     price: number(session.price),
     note: string(session.note),
@@ -79,15 +68,6 @@ function readSession(value: unknown): Session {
     default:
       throw new Invalid();
   }
-}
-
-function readPayment(value: unknown): Payment {
-  const payment = record(value);
-  return {
-    month: string(payment.month, MONTH),
-    date: string(payment.date, DATE),
-    amount: number(payment.amount),
-  };
 }
 
 /** A plain JSON object (not an array or `null`). */

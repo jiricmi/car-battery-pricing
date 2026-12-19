@@ -1,7 +1,7 @@
 import { rejected, type Command } from "../command.ts";
 import type { Session } from "../doc.ts";
 import { pastDateError } from "../dates.ts";
-import { checkCapLoss } from "../car-fields.ts";
+import { checkCapLoss } from "../battery-fields.ts";
 import { checkPrice } from "../price-field.ts";
 import { calculateSession, type SessionInputs } from "../session-calc.ts";
 
@@ -10,7 +10,6 @@ export type EditSessionInput = {
   id: string;
   /** "YYYY-MM-DD"; another month's date moves the Session there. */
   date: string;
-  carId: string;
   note: string;
   /** The active mode and its fields as typed. */
   inputs: SessionInputs;
@@ -23,7 +22,7 @@ export type EditSessionInput = {
 
 /**
  * Saves the Session editor: recalculates kWh from the form's own price,
- * capacity and losses (never the current Settings or Car) and marks the
+ * capacity and losses (never the current Settings or Battery) and marks the
  * Session `updated`. `created` stays.
  */
 export const editSession: Command<EditSessionInput> = (doc, input, ctx) => {
@@ -32,7 +31,6 @@ export const editSession: Command<EditSessionInput> = (doc, input, ctx) => {
 
   const dateError = pastDateError(input.date, ctx.now);
   if (dateError) return rejected(dateError);
-  if (!doc.cars.some((car) => car.id === input.carId)) return rejected("Vyberte auto.");
 
   const price = checkPrice(input.price);
   if (!price.ok) return price;
@@ -46,7 +44,7 @@ export const editSession: Command<EditSessionInput> = (doc, input, ctx) => {
   const session: Session = {
     id: existing.id,
     date: input.date,
-    carId: input.carId,
+    kind: "home",
     kwh: calc.kwh,
     price: calc.price,
     note: input.note.trim(),

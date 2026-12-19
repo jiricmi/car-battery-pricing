@@ -11,8 +11,8 @@ export type LoadResult =
   /** The data is unreadable; `message` is Czech and user-facing. */
   | { ok: false; reason: LoadRejection; message: string };
 
-/** The one Car of a first run, without its ID. */
-export const DEFAULT_CAR = { name: "Moje auto", cap: 77, loss: 12 } as const;
+/** The Battery of a first run. */
+const DEFAULT_BATTERY = { cap: 77, loss: 12 } as const;
 
 /** The document a first run starts with (docs/spec.md §3). */
 export function defaultDocument(ctx: CommandContext): Doc {
@@ -20,16 +20,14 @@ export function defaultDocument(ctx: CommandContext): Doc {
     format: DOC_FORMAT,
     schemaVersion: CURRENT_SCHEMA_VERSION,
     savedAt: ctx.now.toISOString(),
-    settings: { price: null },
-    cars: [{ id: ctx.newId(), ...DEFAULT_CAR }],
+    settings: { price: null, battery: { ...DEFAULT_BATTERY } },
     sessions: [],
-    payments: [],
   };
 }
 
 /**
  * True on a first run (docs/spec.md §5.1): no Sessions yet, so Zápis
- * offers restoring from a Backup. Setting the price or editing Cars
+ * offers restoring from a Backup. Setting the price or the Battery
  * doesn't end it.
  */
 export function isFirstRun(doc: Doc): boolean {

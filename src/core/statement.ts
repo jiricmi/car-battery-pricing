@@ -1,6 +1,5 @@
 // The Statement (UI "Vyúčtování") of one month as a CSV for Czech Excel and
 // Google Sheets (docs/spec.md §7).
-import { carName } from "./cars.ts";
 import type { Doc, Session } from "./doc.ts";
 import { formatCost, formatKwh, formatTyped } from "./format.ts";
 import { formatMonth, formatSessionInputs, sessionModeLabel } from "./month-format.ts";
@@ -19,7 +18,7 @@ export type Statement = {
 };
 
 const BOM = "﻿";
-const HEADER = ["Datum", "Auto", "Způsob", "Detail", "kWh", "Cena za kWh", "Částka", "Poznámka"];
+const HEADER = ["Datum", "Způsob", "Detail", "kWh", "Cena za kWh", "Částka", "Poznámka"];
 
 /**
  * The Statement of `month` ("YYYY-MM"): one row per Session, sorted by date
@@ -29,7 +28,7 @@ export function statement(doc: Doc, month: string): Statement {
   const sessions = monthSessionsInOrder(doc, month);
   const lines = [
     HEADER,
-    ...sessions.map((session) => sessionRow(doc, session)),
+    ...sessions.map(sessionRow),
     [],
     ...summaryRows(doc, month),
   ];
@@ -40,10 +39,9 @@ export function statement(doc: Doc, month: string): Statement {
   };
 }
 
-function sessionRow(doc: Doc, session: Session): string[] {
+function sessionRow(session: Session): string[] {
   return [
     csvDate(session.date),
-    carName(doc, session.carId),
     sessionModeLabel(session.mode),
     detail(session),
     decimal(session.kwh, 2),
@@ -55,7 +53,7 @@ function sessionRow(doc: Doc, session: Session): string[] {
 
 /** `Celkem`: Σ kWh and the Month total, label under Datum. */
 function summaryRows(doc: Doc, month: string): string[][] {
-  return [["Celkem", "", "", "", decimal(monthKwh(doc, month), 2), "", decimal(monthTotal(doc, month), 2), ""]];
+  return [["Celkem", "", "", decimal(monthKwh(doc, month), 2), "", decimal(monthTotal(doc, month), 2), ""]];
 }
 
 /** pct `20 → 80 % · 77 kWh · ztráty 12 %` (the snapshot), meter `1250,5 → 1268,9`, kwh empty. */

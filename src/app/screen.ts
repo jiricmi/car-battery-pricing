@@ -28,7 +28,7 @@ export type TabScreen = {
 
 /**
  * A full-screen page pushed onto the navigation stack (month detail,
- * Session editor, Car editor). Shown without the tab bar; it renders its
+ * Session editor). Shown without the tab bar; it renders its
  * own header with a back arrow, see `pageHeader`.
  */
 export type Page = {

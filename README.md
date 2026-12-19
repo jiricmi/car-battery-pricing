@@ -14,7 +14,7 @@ The amounts the app calculates are indicative. Nobody guarantees the payments be
 
 ## Privacy
 
-The APK requests no Android permissions, so it has no network access. Sessions and Cars stay on the phone; they leave it only as a Backup or a Statement that you share yourself through the share sheet. Why, and what this does and doesn't protect against: [ADR 0003](docs/adr/0003-no-network-access-apk-requests-no-permissions.md).
+The APK requests no Android permissions, so it has no network access. Sessions and settings stay on the phone; they leave it only as a Backup or a Statement that you share yourself through the share sheet. Why, and what this does and doesn't protect against: [ADR 0003](docs/adr/0003-no-network-access-apk-requests-no-permissions.md).
 
 ## Code layout
 
