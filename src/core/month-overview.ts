@@ -1,29 +1,33 @@
 // The Měsíce month list (docs/spec.md §5.2).
+import { currentMonth } from "./dates.ts";
 import type { Doc } from "./doc.ts";
-import { monthKwh, monthTotal, sessionMonth } from "./months.ts";
+import { monthSums, type MonthSums } from "./month-sums.ts";
+import { sessionMonth } from "./months.ts";
 
-/** One row of the month list. */
+/** One month of the list with its sums (total, Home, Public). */
 export type MonthSummary = {
   /** "YYYY-MM". */
   month: string;
-  /** 2 dp. */
-  kwh: number;
-  /** Month total, unrounded (display with 2 dp). */
-  total: number;
+} & MonthSums;
+
+export type MonthList = {
+  /** The current month, always shown, even without Sessions. */
+  current: MonthSummary;
+  /** The other months with Sessions, newest first. */
+  others: MonthSummary[];
 };
 
-/** The months with Sessions, newest first. */
-function listedMonths(doc: Doc): string[] {
-  const months = new Set(doc.sessions.map(sessionMonth));
-  // "YYYY-MM" strings sort in calendar order.
-  return [...months].sort().reverse();
+/** The month list of Měsíce at `now`: the current month, then the other months with Sessions. */
+export function listMonths(doc: Doc, now: Date): MonthList {
+  const current = currentMonth(now);
+  const others = [...new Set(doc.sessions.map(sessionMonth))]
+    .filter((month) => month !== current)
+    // "YYYY-MM" strings sort in calendar order.
+    .sort()
+    .reverse();
+  return { current: summary(doc, current), others: others.map((month) => summary(doc, month)) };
 }
 
-/** The month list of Měsíce, newest first. */
-export function listMonths(doc: Doc): MonthSummary[] {
-  return listedMonths(doc).map((month) => ({
-    month,
-    kwh: monthKwh(doc, month),
-    total: monthTotal(doc, month),
-  }));
+function summary(doc: Doc, month: string): MonthSummary {
+  return { month, ...monthSums(doc, month) };
 }
