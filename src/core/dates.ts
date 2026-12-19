@@ -26,7 +26,7 @@ export function currentMonth(now: Date): string {
 }
 
 /**
- * Checks a date field of a Session or a Payment: a real "YYYY-MM-DD" day,
+ * Checks a Session's date field: a real "YYYY-MM-DD" day,
  * not after today. Returns a Czech error, or `null` when the date is fine.
  */
 export function pastDateError(date: string, now: Date): string | null {

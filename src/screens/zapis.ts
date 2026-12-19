@@ -2,7 +2,6 @@ import "./zapis/zapis.css";
 import {
   currentMonth,
   formatCost,
-  formatCzk,
   formatKwh,
   localDate,
   logPreview,
@@ -46,7 +45,7 @@ function monthLine(ctx: ScreenContext): HTMLElement {
     "p",
     { class: "zapis__month" },
     "Tento měsíc: ",
-    h("strong", {}, `${formatKwh(monthKwh(doc, month))} · ${formatCzk(monthTotal(doc, month))}`),
+    h("strong", {}, `${formatKwh(monthKwh(doc, month))} · ${formatCost(monthTotal(doc, month))}`),
   );
 }
 

@@ -1,22 +1,7 @@
-// Czech display of months, days, Session modes and inputs and month
-// statuses (docs/spec.md §2, §5.2).
+// Czech display of months, days and Session modes and inputs
+// (docs/spec.md §2, §5.2).
 import type { Session, SessionMode } from "./doc.ts";
-import { formatCzk, formatTyped } from "./format.ts";
-import type { MonthStatus } from "./month-overview.ts";
-
-/** The status shown in the month list: "Nezaplaceno", "Doplatit 35 Kč", ... */
-export function monthStatusLabel(status: MonthStatus): string {
-  switch (status.kind) {
-    case "unpaid":
-      return "Nezaplaceno";
-    case "paid":
-      return "Zaplaceno";
-    case "underpaid":
-      return `Doplatit ${formatCzk(status.amount)}`;
-    case "overpaid":
-      return `Přeplaceno ${formatCzk(status.amount)}`;
-  }
-}
+import { formatTyped } from "./format.ts";
 
 const MONTH_NAMES = [
   "leden",

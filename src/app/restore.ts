@@ -87,7 +87,7 @@ export function startEmptyAction(app: AppController): ActionWithPanel {
         h(
           "p",
           {},
-          "Uložená data se přepíšou výchozími (jedno auto, žádná nabíjení ani platby). ",
+          "Uložená data se přepíšou výchozími (jedno auto, žádná nabíjení). ",
           `Nečitelná data se předtím uloží do složky Dokumenty/${BACKUP_FOLDER}.`,
         ),
         confirm,

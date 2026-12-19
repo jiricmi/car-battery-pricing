@@ -1,28 +1,18 @@
 // Month detail (docs/spec.md §5.2): full screen with a back arrow, the
-// month's Sessions and its Payment.
+// month's total and Sessions.
 import {
-  cancelPayment,
   formatCost,
-  formatCzk,
   formatDay,
   formatKwh,
   formatMonth,
   formatPricePerKwh,
-  localDate,
-  markPaid,
   monthDetail,
-  monthStatusLabel,
-  setPaymentDate,
-  settlePayment,
   type MonthDetail,
   type MonthSessionRow,
 } from "../../core/index.ts";
 import { h } from "../../app/dom.ts";
-import { field } from "../../app/field.ts";
 import { pageHeader } from "../../app/page-header.ts";
 import type { Page, ScreenContext } from "../../app/screen.ts";
-import { showToast } from "../../app/toast.ts";
-import { twoStepButton } from "../../app/two-step-button.ts";
 import { capitalize } from "./capitalize.ts";
 import { sessionEditorPage } from "./session-editor.ts";
 import { statementButton } from "./statement-button.ts";
@@ -40,7 +30,6 @@ export function monthDetailPage(month: string): Page {
           "div",
           { class: "month-detail__body" },
           summaryCard(detail),
-          paymentCard(ctx, detail),
           sessionList(ctx, detail),
         ),
       );
@@ -53,91 +42,15 @@ function headerActions(ctx: ScreenContext, detail: MonthDetail): HTMLElement[] {
   return detail.sessions.length > 0 ? [statementButton(ctx, detail.month)] : [];
 }
 
-/** "K úhradě" and the month's kWh. */
+/** "Celkem" (Month total) and the month's kWh. */
 function summaryCard(detail: MonthDetail): HTMLElement {
   return h(
     "div",
     { class: "card month-summary" },
-    h("p", { class: "month-summary__label" }, "K úhradě"),
-    h("p", { class: "month-summary__total" }, formatCzk(detail.total)),
+    h("p", { class: "month-summary__label" }, "Celkem"),
+    h("p", { class: "month-summary__total" }, formatCost(detail.total)),
     h("p", { class: "month-summary__kwh" }, formatKwh(detail.kwh)),
   );
-}
-
-/** Marking the month paid, or its Payment with the date and "Zrušit platbu". */
-function paymentCard(ctx: ScreenContext, detail: MonthDetail): HTMLElement | null {
-  const { status } = detail;
-  if (status.kind === "unpaid") return detail.canMarkPaid ? markPaidForm(ctx, detail) : null;
-
-  const { payment } = status;
-  const date = dateInput("payment-date", payment.date, ctx);
-  date.addEventListener("change", async () => {
-    if (date.value === payment.date) return;
-    const result = await ctx.app.apply(setPaymentDate, { month: detail.month, date: date.value });
-    if (result.ok) showToast("Datum platby změněno");
-    else {
-      showToast(result.error, "error");
-      date.value = payment.date;
-    }
-  });
-
-  const cancel = twoStepButton({
-    label: "Zrušit platbu",
-    className: "month-payment__cancel",
-    onConfirm: async () => {
-      const result = await ctx.app.apply(cancelPayment, { month: detail.month });
-      showToast(result.ok ? "Platba zrušena" : result.error, result.ok ? "info" : "error");
-    },
-  });
-
-  return h(
-    "div",
-    { class: "card month-payment" },
-    h("p", { class: "month-payment__paid" }, `Zaplaceno ${formatDay(payment.date)}: ${formatCzk(payment.amount)}`),
-    // The difference after the month changed since paying (Doplatit / Přeplaceno).
-    status.kind === "paid"
-      ? null
-      : h("p", { class: `month-status month-status--${status.kind}` }, monthStatusLabel(status)),
-    field("payment-date", "Datum platby", date),
-    status.kind === "underpaid" ? settleButton(ctx, detail) : null,
-    cancel,
-  );
-}
-
-function markPaidForm(ctx: ScreenContext, detail: MonthDetail): HTMLElement {
-  const date = dateInput("mark-paid-date", localDate(ctx.app.context().now), ctx);
-  const submit = h("button", { class: "button button--primary", type: "submit" }, "Označit jako zaplacené");
-  const form = h(
-    "form",
-    { class: "card month-payment", novalidate: true },
-    field("mark-paid-date", "Datum platby", date),
-    submit,
-  );
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    submit.disabled = true;
-    const result = await ctx.app.apply(markPaid, { month: detail.month, date: date.value });
-    submit.disabled = false;
-    if (result.ok) showToast(`Zaplaceno: ${formatCzk(detail.total)}`);
-    else showToast(result.error, "error");
-  });
-  return form;
-}
-
-/**
- * "Vyrovnat" (only on Doplatit): the Payment takes the current Month total
- * and today's date, which stays editable in the date field above.
- */
-function settleButton(ctx: ScreenContext, detail: MonthDetail): HTMLElement {
-  const button = h("button", { class: "button button--primary", type: "button" }, "Vyrovnat");
-  button.addEventListener("click", async () => {
-    button.disabled = true;
-    const today = localDate(ctx.app.context().now);
-    const result = await ctx.app.apply(settlePayment, { month: detail.month, date: today });
-    button.disabled = false;
-    showToast(result.ok ? `Vyrovnáno: ${formatCzk(detail.total)}` : result.error, result.ok ? "info" : "error");
-  });
-  return button;
 }
 
 function sessionList(ctx: ScreenContext, detail: MonthDetail): HTMLElement {
@@ -168,14 +81,4 @@ function sessionRow(row: MonthSessionRow, onOpen: (row: MonthSessionRow) => void
   );
   button.addEventListener("click", () => onOpen(row));
   return h("li", {}, button);
-}
-
-function dateInput(id: string, value: string, ctx: ScreenContext): HTMLInputElement {
-  return h("input", {
-    class: "field__input",
-    id,
-    type: "date",
-    value,
-    max: localDate(ctx.app.context().now),
-  });
 }

@@ -28,12 +28,12 @@ export function defaultDocument(ctx: CommandContext): Doc {
 }
 
 /**
- * True on a first run (docs/spec.md §5.1): nothing logged or paid yet, so
- * Zápis offers restoring from a Backup. Setting the price or editing Cars
+ * True on a first run (docs/spec.md §5.1): no Sessions yet, so Zápis
+ * offers restoring from a Backup. Setting the price or editing Cars
  * doesn't end it.
  */
 export function isFirstRun(doc: Doc): boolean {
-  return doc.sessions.length === 0 && doc.payments.length === 0;
+  return doc.sessions.length === 0;
 }
 
 /**

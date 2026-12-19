@@ -2,10 +2,9 @@
 // Google Sheets (docs/spec.md §7).
 import { carName } from "./cars.ts";
 import type { Doc, Session } from "./doc.ts";
-import { formatCzk, formatKwh, formatTyped } from "./format.ts";
+import { formatCost, formatKwh, formatTyped } from "./format.ts";
 import { formatMonth, formatSessionInputs, sessionModeLabel } from "./month-format.ts";
 import { monthSessionsInOrder } from "./month-detail.ts";
-import { monthDifference, monthPayment } from "./month-overview.ts";
 import { monthKwh, monthTotal } from "./months.ts";
 import { roundHalfAwayFromZero } from "./money.ts";
 import { sessionCost } from "./session-calc.ts";
@@ -15,7 +14,7 @@ export type Statement = {
   fileName: string;
   /** The whole file: UTF-8 BOM, `;` separated, CRLF line endings. */
   csv: string;
-  /** Text shared along with the file: `Nabíjení listopad 2026: 123,45 kWh, 498 Kč`. */
+  /** Text shared along with the file: `Nabíjení listopad 2026: 123,45 kWh, 497,50 Kč`. */
   shareText: string;
 };
 
@@ -24,8 +23,7 @@ const HEADER = ["Datum", "Auto", "Způsob", "Detail", "kWh", "Cena za kWh", "Č�
 
 /**
  * The Statement of `month` ("YYYY-MM"): one row per Session, sorted by date
- * then `created`, then after an empty row `Celkem` (Σ kWh, Σ Částka),
- * `K úhradě` (Month total) and, with a Payment, `Zaplaceno dne` and `Rozdíl`.
+ * then `created`, then after an empty row `Celkem` (Σ kWh, Month total).
  */
 export function statement(doc: Doc, month: string): Statement {
   const sessions = monthSessionsInOrder(doc, month);
@@ -33,12 +31,12 @@ export function statement(doc: Doc, month: string): Statement {
     HEADER,
     ...sessions.map((session) => sessionRow(doc, session)),
     [],
-    ...summaryRows(doc, month, sessions),
+    ...summaryRows(doc, month),
   ];
   return {
     fileName: `vyuctovani-${month}.csv`,
     csv: BOM + lines.map((fields) => `${fields.map(quote).join(";")}\r\n`).join(""),
-    shareText: `Nabíjení ${formatMonth(month)}: ${formatKwh(monthKwh(doc, month))}, ${formatCzk(monthTotal(doc, month))}`,
+    shareText: `Nabíjení ${formatMonth(month)}: ${formatKwh(monthKwh(doc, month))}, ${formatCost(monthTotal(doc, month))}`,
   };
 }
 
@@ -55,25 +53,9 @@ function sessionRow(doc: Doc, session: Session): string[] {
   ];
 }
 
-function summaryRows(doc: Doc, month: string, sessions: Session[]): string[][] {
-  const costs = sessions.reduce((sum, session) => sum + sessionCost(session), 0);
-  const rows = [
-    summaryRow("Celkem", { kwh: decimal(monthKwh(doc, month), 2), amount: decimal(costs, 2) }),
-    summaryRow("K úhradě", { amount: decimal(monthTotal(doc, month), 0) }),
-  ];
-  const payment = monthPayment(doc, month);
-  if (payment) {
-    rows.push(
-      summaryRow("Zaplaceno dne", { date: csvDate(payment.date), amount: decimal(payment.amount, 0) }),
-      summaryRow("Rozdíl", { amount: decimal(monthDifference(doc, month), 0) }),
-    );
-  }
-  return rows;
-}
-
-/** A summary row: label under Datum, values under Auto, kWh and Částka. */
-function summaryRow(label: string, values: { date?: string; kwh?: string; amount: string }): string[] {
-  return [label, values.date ?? "", "", "", values.kwh ?? "", "", values.amount, ""];
+/** `Celkem`: Σ kWh and the Month total, label under Datum. */
+function summaryRows(doc: Doc, month: string): string[][] {
+  return [["Celkem", "", "", "", decimal(monthKwh(doc, month), 2), "", decimal(monthTotal(doc, month), 2), ""]];
 }
 
 /** pct `20 → 80 % · 77 kWh · ztráty 12 %` (the snapshot), meter `1250,5 → 1268,9`, kwh empty. */

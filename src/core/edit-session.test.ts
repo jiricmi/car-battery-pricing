@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addCar,
+  deleteSession,
   editCar,
   editSession,
   editSessionInput,
@@ -189,5 +190,23 @@ describe("saving an edit", () => {
       ok: false,
       error: "Nabíjení už neexistuje.",
     });
+  });
+});
+
+describe("deleting a Session", () => {
+  it("removes only that Session", () => {
+    let doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { mode: "kwh", kwh: "10" } });
+    doc = log(doc, { date: "2026-11-02", inputs: { mode: "kwh", kwh: "5" } });
+    const [kept, extra] = doc.sessions;
+
+    const deleted = apply(deleteSession(doc, { id: extra!.id }, testContext()));
+
+    expect(deleted.sessions).toEqual([kept]);
+  });
+
+  it("rejects a Session that no longer exists", () => {
+    const doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { mode: "kwh", kwh: "10" } });
+
+    expect(deleteSession(doc, { id: "gone" }, testContext())).toEqual({ ok: false, error: "Nabíjení už neexistuje." });
   });
 });
