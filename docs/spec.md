@@ -1,8 +1,8 @@
-# Spec: charging cost tracker
+# Spec: charging cost overview, Home vs Public
 
-Offline Android app for logging EV charging **Sessions** on someone else's electricity supply and paying the supply owner at the night-tariff **Price per kWh**. Single user, one phone, no backend, data never leaves the phone except as a file the user shares.
+Offline Android app for logging EV charging **Sessions**, at home (priced at the night-tariff **Price per kWh**) and at public chargers (amount from the receipt), and showing what charging cost per month. Single user, one phone, no backend; data never leaves the phone except as a file the user shares. Who pays whom happens outside the app; the app only shows what charging cost.
 
-Terms in **bold** are defined in [`GLOSSARY.md`](../GLOSSARY.md). Decisions behind this spec: [Map: charging cost tracker](https://github.com/jiricmi/car-battery-pricing/issues/1). This spec supersedes the map's original brief wherever they differ ([Superseded parts of the brief](#superseded-parts-of-the-brief)).
+Terms in **bold** are defined in [`GLOSSARY.md`](../GLOSSARY.md). Decisions behind this spec: [Map: charging cost tracker](https://github.com/jiricmi/car-battery-pricing/issues/1) (v1) and [Map: charging cost overview, Home vs Public](https://github.com/jiricmi/car-battery-pricing/issues/49) (v2, spec [#57](https://github.com/jiricmi/car-battery-pricing/issues/57)). v2 drops Payments and extra Cars: [ADR 0004](adr/0004-cost-overview-only-v2-drops-payments.md). This spec supersedes the original brief and v1 wherever they differ ([Superseded parts of the brief and v1](#superseded-parts-of-the-brief-and-v1)).
 
 ## 1. Platform and toolchain
 
@@ -22,159 +22,156 @@ Terms in **bold** are defined in [`GLOSSARY.md`](../GLOSSARY.md). Decisions behi
 - Light/dark mode follows the system (`prefers-color-scheme`). Responsive from 360 px width.
 - No `confirm()` / `alert()`. Destructive actions use a **two-step button**: first tap changes the text to "Opravdu smazat?", second tap deletes, it reverts after 4 s.
 - Feedback via short toasts.
-- Money display:
-  - **Session** cost: 2 decimals (`208,51 Kč`).
-  - **Month total**, **Outstanding**, **Payment** amount, differences: whole CZK (`209 Kč`).
-  - kWh: 2 decimals. **Price per kWh**: 2 decimals (`4,03 Kč/kWh`).
+- Money display: **everything with 2 decimals** (Session cost, **Month total**, Home / Public sums): `208,51 Kč`. No whole-CZK amounts.
+  - kWh: 2 decimals. **Price per kWh** and effective price: 2 decimals (`4,03 Kč/kWh`).
+  - A **Public Session** with amount 0 shows its cost as `zdarma`.
 
-## 3. Data model
+## 3. Data model (schema v2)
 
 One versioned JSON document, used both as primary storage and as the **Backup** format.
 
 ```ts
 type Doc = {
   format: "car-battery-pricing";
-  schemaVersion: 1;
-  savedAt: string;            // ISO timestamp of the write
-  settings: { price: number | null };   // Price per kWh, CZK incl. VAT; null until set
-  cars: Car[];
+  schemaVersion: 2;
+  savedAt: string;                          // ISO timestamp of the write
+  settings: {
+    price: number | null;                   // Price per kWh, CZK incl. VAT, ≤ 2 dp; null until set
+    battery: { cap: number; loss: number }; // Battery: kWh 1–200, Charging losses % 0–50; always set
+  };
   sessions: Session[];
-  payments: Payment[];
-};
-
-type Car = {
-  id: string;                 // crypto.randomUUID()
-  name: string;               // non-empty, unique case-insensitive
-  cap: number;                // usable battery capacity, kWh, 1–200
-  loss: number;               // Charging losses, %, 0–50
 };
 
 type Session = {
-  id: string;
-  date: string;               // "YYYY-MM-DD", day charging started → its month
-  carId: string;              // always set, every mode
-  kwh: number;                // derived from inputs, rounded to 2 dp
-  price: number;              // snapshot of Price per kWh at logging
+  id: string;                 // crypto.randomUUID()
+  date: string;               // "YYYY-MM-DD", day charging started → its month; not in the future
+  kwh: number;                // 2 dp
   note: string;
   created: string;            // ISO timestamp
   updated?: string;           // ISO timestamp of the last edit ("upraveno" marker)
 } & (
-  | { mode: "pct"; p1: number; p2: number; cap: number; loss: number }  // cap/loss snapshot
-  | { mode: "kwh" }                                                     // kwh entered directly
-  | { mode: "meter"; start: number; end: number }
+  | ({ kind: "home"; price: number } & (   // price = snapshot of Price per kWh
+      | { mode: "pct"; p1: number; p2: number; cap: number; loss: number } // Battery snapshot
+      | { mode: "kwh" }                                                     // kwh entered directly
+      | { mode: "meter"; start: number; end: number }
+    ))
+  | { kind: "public"; amount: number }     // CZK from the receipt, ≥ 0, ≤ 2 dp
 );
-
-type Payment = {
-  month: string;              // "YYYY-MM", at most one Payment per month
-  date: string;               // "YYYY-MM-DD", default today, editable
-  amount: number;             // whole CZK = Month total at the time of marking
-};
 ```
 
 Rules:
 
-- **Snapshots**: a Session stores `price` (and `cap`/`loss` in pct mode) when logged. Changing Settings or a Car never changes existing Sessions.
-- Price per kWh is one per supply (not per Car), at most 2 decimals.
-- A Car referenced by any Session can't be deleted. Editing a Car only affects new Sessions.
-- Empty storage → a document with the default Car "Moje auto", 77 kWh, 12 %, `price: null`.
-- No automatic pruning. Old data is never deleted except by the user (a single Session, an unused Car, a Payment).
+- No `cars`, no `carId`, no `payments`. A Public Session has no `price` and no `mode`.
+- **Snapshots**: a **Home Session** stores `price` (and `cap`/`loss` in pct mode) when logged. Changing the Price per kWh or the **Battery** never changes existing Sessions.
+- Price per kWh is one per supply, at most 2 decimals.
+- Empty storage → `settings: { price: null, battery: { cap: 77, loss: 12 } }`, no Sessions.
+- No automatic pruning. Old data is only deleted by the user (a single Session).
+- **First run** = no Sessions.
 
 ## 4. Calculations (domain rules)
 
+Home modes:
+
 - **pct** (main and default mode): `kwh = round2((p2 − p1) / 100 × cap × (1 + loss / 100))`, valid only when `0 ≤ p1 < p2 ≤ 100`.
-- **kwh** (Odečet): `kwh` entered directly, valid when `> 0`.
+- **kwh** (Odečet): `kwh` entered directly, valid when `> 0`, rounded to 2 dp.
 - **meter** (Elektroměr od–do): `kwh = round2(end − start)`, valid only when `end > start ≥ 0`.
-- **Session cost** = `kwh × price`, using the stored (2 dp) `kwh`. Never rounded for computing, only for display.
-- **Month total** = `Σ(kwh × price)` over the month's Sessions, rounded **once** to whole CZK.
-- **Month difference** = Month total − Payment.amount (no Payment → the month is unpaid, difference = Month total).
-- **Outstanding** = Σ over all months of (Month total − paid). An overpaid month lowers it. If it's negative overall, show it as "Přeplaceno X Kč".
+
+Public:
+
+- kWh required, `> 0`, rounded to 2 dp (like Home kwh mode).
+- Amount required, `≥ 0`, more than 2 decimals rejected (like the price).
+- No upper bounds. Czech validation messages in the same style as the Home ones.
+
+Costs and sums:
+
+- **Session cost**: Home = `kwh × price`, using the stored (2 dp) `kwh`; Public = `amount`. Never rounded for computing, only for display.
+- **Month total** = exact sum of the month's Session costs, Home and Public together; displayed with 2 dp, never rounded before summing. Home and Public sums likewise.
+- **Effective price** of a Public Session = `amount / kwh`: display only (2 dp), never stored; not shown when free.
 - Rounding: half away from zero, computed so that binary float error can't flip it (e.g. via integer haléře or an epsilon). `round2` likewise.
-- **Invoice price calculator**: night-tariff items in CZK/MWh: silová elektřina NT, distribuce NT, systémové služby, daň z elektřiny, ostatní. `price = round2(Σ × (VAT ? 1.21 : 1) / 1000)`. The toggle "Ceny jsou bez DPH" is on by default. Fixed monthly fees aren't entered. Calculator inputs aren't stored.
-- A Session's `date` can't be in the future.
+- A Home Session needs the Price per kWh set; a Public Session doesn't.
+- A Session's `date` can't be in the future (both kinds).
 
 ## 5. Screens and navigation
 
-Bottom tab bar: **`Zápis | Měsíce | Auta | Nastavení`**. App opens on **Zápis**. The tab bar is hidden in full-screen editors (Car, Session) and the month detail, which have a back arrow.
+Bottom tab bar: **`Zápis | Měsíce | Nastavení`**. App opens on **Zápis**. The tab bar is hidden in the Session editor and the month detail, which are full screen with a back arrow.
 
 **Android back button**: editor/detail → one level up, unsaved changes discarded (= Zrušit); another tab → Zápis; on Zápis → exits the app.
 
 ### 5.1 Zápis
 
-- Top line: "Tento měsíc: X kWh · Y Kč" (current month's kWh and Month total).
-- Form:
-  - Mode switch: **Procenta baterie** (default) / **Odečet** / **Elektroměr od–do**.
-  - Date (default today).
-  - Car `<select>` showing `name (cap kWh)`. Default = the Car of the last logged Session (by `created`). The last option "＋ Přidat auto…" opens the new-Car editor; after saving it returns with the new Car selected.
-  - The mode's inputs and a note.
-  - Live preview "X kWh × Y Kč/kWh = Z Kč".
+- Top line: `Tento měsíc: 105,26 kWh · 1 251,24 Kč` (current month's kWh and Month total only, 2 dp).
+- Form (one card), **Doma / Veřejně** segmented switch on top:
+  - **Doma**: mode switch **Procenta baterie** (default) / **Odečet** / **Elektroměr od–do**, Datum (default today), the mode's inputs, Poznámka.
+    - In pct mode a quiet line under the percentage inputs: `Baterie 77 kWh, ztráty 12 % · Změnit` ("Změnit" → Nastavení).
+  - **Veřejně**: Datum (default today), `Nabito (kWh)`, `Zaplaceno (Kč)` with the hint `0 = zdarma`, Poznámka.
   - "Zapsat nabíjení" button, disabled until the input is valid.
-- If the price isn't set: the button is disabled, with the hint "Nejdřív nastavte cenu za kWh" linking to Nastavení.
-- After logging: stay on Zápis, form cleared (date back to today, Car stays selected), toast "Zapsáno: 51,74 kWh · 208,51 Kč". No undo; corrections go through Měsíce.
-- **First run** (empty storage, no Sessions): a card offering "Obnovit ze zálohy" (file picker → import preview, [§6](#6-backup-and-import)), next to the default Car "Moje auto".
+- Switching kind keeps date and note; each kind's inputs survive switching back and forth; no kWh prefill between kinds.
+- Live preview:
+  - Home: `51,74 kWh × 4,03 Kč/kWh = 208,51 Kč`
+  - Public: `51,74 kWh za 494,95 Kč (9,57 Kč/kWh)`; free: `20,00 kWh zdarma`
+- Price not set:
+  - Doma: the button is disabled, with the hint `Nejdřív nastavte cenu za kWh` linking to Nastavení.
+  - Veřejně: no hint, logging works.
+- After logging: stay on Zápis, inputs cleared, date back to today, **kind and Home mode kept** for the app run (a fresh app start opens on Doma + Procenta baterie). No undo; corrections go through Měsíce. Toasts:
+  - `Zapsáno doma: 51,74 kWh · 208,51 Kč`
+  - `Zapsáno veřejně: 51,74 kWh · 494,95 Kč`; free: `Zapsáno veřejně: 20,00 kWh · zdarma`
+- **First run**: a card `Máte zálohu?` offering "Obnovit ze zálohy" (file picker → import preview, [§6](#6-backup-and-import)).
 
 ### 5.2 Měsíce
 
-- Big "Zbývá zaplatit" (Outstanding) on top.
-- Months newest first. A month is listed if it has Sessions or a Payment.
-- Each row shows kWh, Month total and a status:
-  - `Nezaplaceno`
-  - `Zaplaceno`
-  - `Doplatit X Kč` (edited up after Payment)
-  - `Přeplaceno X Kč` (edited down after Payment)
-- **Month detail** (tap a row; full screen, back arrow):
-  - Its Sessions sorted by date then `created`. Each row: date, Car, pct `20 → 80 %` / meter `1250,5 → 1268,9`, `kWh × price = cost`, note, "upraveno" marker if `updated`. Tap → Session editor.
-  - "Vyúčtování": share the **Statement** CSV ([§7](#7-statement-csv)). Hidden when the month has no Sessions.
-  - No Payment:
-    - "Označit jako zaplacené" with a date field (default today).
-    - Creates Payment {month, date, amount = current Month total}.
-    - Hidden when the month has no Sessions.
-  - With a Payment:
-    - Shows "Zaplaceno <date>: <amount> Kč"; the date is editable.
-    - Shows the difference if non-zero.
-    - "Vyrovnat" (shown only on `Doplatit`): sets `amount` = current Month total and `date` = today (editable). See [Open points](#open-points-resolved-in-this-spec).
-    - "Zrušit platbu": two-step, deletes the Payment.
+- On top a big **current month card**:
+  - `<Měsíc RRRR> · tento měsíc`, Month total Kč large, total kWh under it.
+  - A Home / Public split bar (proportion by Kč).
+  - A table `Doma | kWh | Kč`, `Veřejně | kWh | Kč`.
+  - Tap → month detail.
+  - Empty current month: `0,00 Kč`, `0,00 kWh`, grey empty bar, `Zatím žádné nabíjení.` instead of the table. When the month ends it moves into the list.
+- Below, other months with Sessions, newest first. Each row: month name; total kWh (muted) + Month total on the right; split bar; the same Doma / Veřejně table. A month with only one kind still shows both rows (`0,00`). Tap → month detail.
+- No statuses, no Payment actions.
+- **Month detail** (full screen, back arrow):
+  - Summary card: `Celkem` Kč large, kWh, split bar, the same Doma / Veřejně table.
+  - One chronological list of the month's Sessions (date, then `created`), each row with a coloured left stripe by kind (Home = accent, Public = second colour).
+    - Cost on the right of the date line (`zdarma` for 0).
+    - Detail line:
+      - Home pct: `20 → 80 % · 51,74 kWh · 4,03 Kč/kWh`
+      - Home meter: `1250,5 → 1268,9 · 18,40 kWh · 4,03 Kč/kWh`
+      - Home kwh: `51,74 kWh · 4,03 Kč/kWh`
+      - Public: `38,40 kWh · 9,50 Kč/kWh · veřejně` (no Kč/kWh when free)
+    - Note, and the "upraveno" marker if `updated`.
+    - Tap → Session editor.
+  - `Vyúčtování`: full-width primary button sticky at the bottom; shares the **Statement** CSV ([§7](#7-statement-csv)). Hidden when the month has no Sessions.
 
 ### 5.3 Session editor (full screen)
 
 - Header: back arrow (= Zrušit, discards changes) + "Uložit" (disabled while the input is invalid).
-- Card 1:
-  - Date and Car `<select>`.
-  - Mode switch and the mode's inputs.
-  - Note.
-- Card 2 "Platilo při zápisu": price per kWh; in pct mode also capacity and losses.
-  - Always visible and editable.
-  - Never filled from current Settings.
-- **Changing the Car**:
-  - Takes capacity and losses from the newly selected Car.
-  - Shows a note "Kapacita a ztráty převzaty z auta X"; the values stay editable.
-  - Price is untouched.
-- **Switching to pct mode** on a Session that has no cap/loss snapshot: takes them from the Session's Car, with the same note.
+- Card 1: **Doma / Veřejně** switch on top (as in Zápis), Datum, the kind's fields, Poznámka.
+  - Home: mode switch + the mode's inputs.
+  - Public: `Nabito (kWh)` + `Zaplaceno (Kč)` with the hint `0 = zdarma`.
+- Card 2 `Platilo při zápisu`: price per kWh; in pct mode also capacity and losses. Home only, always visible and editable. Not filled from current Nastavení except by the prefill rules below.
+- Prefill rules:
+  - **Home → Public**: kWh prefilled from the Home calculation with the hint `Převzato z výpočtu Doma, zkontrolujte podle dokladu.`; amount empty and required (0 allowed).
+  - **Public → Home**: mode Odečet with the Public kWh; price from current Nastavení (and cap/loss from the Battery when switched to pct), with the note `Cena převzata z Nastavení` / `Cena, kapacita a ztráty převzaty z Nastavení`.
+  - A Home Session switched to pct without a cap/loss snapshot takes them from the Battery: `Kapacita a ztráty převzaty z Nastavení`. The values stay editable.
+  - Switching back within the same edit restores the earlier values.
 - "Smazat nabíjení": two-step.
 - Sticky bottom panel, live while typing:
-  - `Nabíjení: 208,51 → 243,29 Kč (60,37 kWh)`
-  - `<Měsíc> K úhradě: 565 → 600 Kč · zaplaceno 565 → doplatit 35 Kč` (or `přeplaceno X Kč` / `beze změny proti platbě`)
-  - Without a Payment: just the Month total change.
-  - If the date moves the Session to another month, both months' changes are shown.
-- After saving: sets `updated`, returns to the month detail, toast `Uloženo · K úhradě 565 → 600 Kč`.
+  - Line 1 (bold): `Nabíjení: 208,51 → 243,29 Kč (60,37 kWh)`; on a kind change `Nabíjení: Doma 208,51 Kč → Veřejně 494,95 Kč (51,74 kWh)`.
+  - One line per touched month: month name, only the kinds whose sum changes, then always Celkem: `Prosinec 2026 Doma 600,00 → 391,49 Kč · Veřejně 364,80 → 859,75 Kč · Celkem 964,80 → 1 251,24 Kč`.
+  - A date move to another month gives both months a line (old month first).
+- After saving: sets `updated`, returns to the month detail, toast `Uloženo · Prosinec 2026: Celkem 964,80 → 1 251,24 Kč` (month move: both months, comma separated).
 
 ### 5.4 Auta
 
-- List of Cars. Each row: name, `cap kWh · loss %`, number of Sessions and total kWh, "naposledy použité" marker.
-- "+ Přidat auto".
-- **Car editor** (full screen, back arrow):
-  - Fields: name, capacity (kWh), losses (%).
-  - Note "Změna se týká jen nových nabíjení, stará se nepřepočítají".
-  - Uložit / Zrušit, plus the Car's history (Sessions, kWh).
-- Validation: non-empty name, unique (case-insensitive), capacity 1–200, losses 0–50, decimal comma accepted.
-- Delete:
-  - Car used by any Session → button disabled with "Nelze smazat: auto je použité u N nabíjení".
-  - Unused Car → two-step "Smazat".
-  - The last remaining Car can't be deleted.
+Removed in v2 (tab, list, Car editor, delete rules). The Battery lives in Nastavení ([§5.5](#55-nastavení)).
 
 ### 5.5 Nastavení
 
-- **Cena za kWh** + "Uložit". Collapsible invoice price calculator ([§4](#4-calculations-domain-rules)); "Použít tuto cenu" puts the result into the price field (still needs Uložit).
-- **Záloha** section:
+- One card **Nabíjení doma**:
+  - `Cena za kWh` (Kč, včetně DPH) with the hint `Kolik platíte za 1 kWh v nízkém tarifu, včetně distribuce, poplatků a DPH. Stálé měsíční platby (jistič) nepočítejte.`
+  - A group `Baterie (jen pro zápis v procentech)` with `Kapacita baterie (kWh)` and `Ztráty při nabíjení (%)`.
+  - One shared **Uložit**, one note at the bottom: `Změna se týká jen nových nabíjení, zapsaná se nepřepočítají.`
+- Validation: price > 0 and ≤ 2 dp, capacity 1–200, losses 0–50, decimal comma accepted. Uložit disabled while invalid, error line above it. A valid price is required even when only the Battery changes.
+- Toast lists what changed: `Uloženo: cena 4,03 → 4,20 Kč/kWh, ztráty 12 → 10 %`; `Beze změny` when nothing changed.
+- **Záloha** card:
   - Time of the last successful automatic Backup, or a warning if the last one failed.
   - "Sdílet zálohu".
   - "Obnovit ze zálohy".
@@ -187,11 +184,16 @@ Bottom tab bar: **`Zápis | Měsíce | Auta | Nastavení`**. App opens on **Záp
   - A higher `schemaVersion` than the app knows → rejected: "Záloha je z novější verze aplikace".
   - Wrong `format` or invalid JSON → rejected.
   - No import of the original brief's `settings/session/paid` format.
+- **Migration v1 → v2** (`MIGRATIONS[1]`, [ADR 0004](adr/0004-cost-overview-only-v2-drops-payments.md)):
+  - Battery = `cap`/`loss` of the Car of the most recently `created` Session, else of the first Car.
+  - Every Session gets `kind: "home"` and loses `carId`; nothing is recalculated.
+  - `cars` and `payments` dropped. No warning anywhere (neither on the first v2 launch nor in the import preview).
+  - A malformed v1 document is left to validation → `invalid-data`.
 - **Automatic Backup**: after every successful change, write the document to `Documents/<app folder>/zaloha.json` (Filesystem `Directory.Documents`). Also write `zaloha-YYYY-MM.json` for the current calendar month (last state of the month), never pruned. A failed write doesn't block the change: it shows a toast and a warning in Nastavení. The last Backup time lives in a separate Preferences key, not in the document.
 - **On-demand Backup**: "Sdílet zálohu" writes the JSON to the cache and opens the system share sheet (`@capacitor/share`).
 - **Import** ("Obnovit ze zálohy", `<input type=file>`):
   1. Parse + migrate.
-  2. Preview: counts of Cars / Sessions / Payments, date range from–to.
+  2. Preview: `Nabíjení: 42 (doma 30, veřejně 12)` and `Období` (date range from–to).
   3. Confirm.
   4. Write the current data to `zaloha-pred-importem-YYYY-MM-DD-HHmmss.json`.
   5. **Replace** everything (never merge).
@@ -199,68 +201,70 @@ Bottom tab bar: **`Zápis | Měsíce | Auta | Nastavení`**. App opens on **Záp
 
 ## 7. Statement CSV
 
-- "Vyúčtování" in the month detail. File `vyuctovani-YYYY-MM.csv`, written to the cache and shared via the share sheet together with the text `Nabíjení listopad 2026: 123,45 kWh, 498 Kč` (kWh total, Month total).
+- `Vyúčtování` in the month detail. File `vyuctovani-YYYY-MM.csv`, written to the cache and shared via the share sheet together with the text `Nabíjení listopad 2026: doma 80,00 kWh · 322,40 Kč, veřejně 38,40 kWh · 364,80 Kč, celkem 118,40 kWh · 687,20 Kč`.
 - Format:
   - Separator `;`, decimal comma, no thousands separator.
   - UTF-8 **with BOM**, CRLF line endings.
   - Dates `30.11.2026`.
   - RFC 4180 quoting for fields containing `;`, `"` or a newline.
 - Header and one row per Session, sorted by date then `created`:
-  `Datum;Auto;Způsob;Detail;kWh;Cena za kWh;Částka;Poznámka`
-  - Způsob: `Procenta baterie` / `Odečet` / `Elektroměr od–do`
-  - Detail:
-    - pct `20 → 80 % · 77 kWh · ztráty 12 %` (snapshot values)
-    - meter `1250,5 → 1268,9`
-    - kwh empty
+  `Datum;Druh;Způsob;Detail;kWh;Cena za kWh;Částka;Poznámka`
+  - Druh: `Doma` / `Veřejně`.
+  - Home rows:
+    - Způsob: `Procenta baterie` / `Odečet` / `Elektroměr od–do`
+    - Detail: pct `20 → 80 % · 77 kWh · ztráty 12 %` (snapshot values); meter `1250,5 → 1268,9`; kwh empty
+    - Cena za kWh = snapshot price; Částka = Session cost.
+  - Public rows: Způsob and Detail empty; Cena za kWh = effective price (empty when free); Částka = amount.
   - kWh 2 dp, Cena za kWh 2 dp, Částka 2 dp.
-- After an empty row:
-  - `Celkem` (Σ kWh, Σ Částka 2 dp)
-  - `K úhradě` (Month total, whole CZK)
-  - If the month has a Payment: `Zaplaceno dne` (date + amount) and `Rozdíl`.
+- After an empty row: `Doma`, `Veřejně`, `Celkem`, each with Σ kWh and Σ Částka (2 dp). Both kinds always listed; a kind without Sessions shows `0,00`.
 
 ## 8. Done when: automated tests (Vitest)
 
+Seams: domain core commands and queries through `src/core/index.ts` only.
+
 Calculations:
 
-1. pct 20 → 80 %, cap 77, loss 12 % → **51,74 kWh**; at 4,03 → cost **208,5122** (shown 208,51 Kč), Month total of that alone **209 Kč**; at 4,50 → 232,83 → **233 Kč**.
-2. pct 80 → 20 %, 50 → 50 %, p1 < 0, p2 > 100 → invalid, nothing is logged.
+1. pct 20 → 80 %, Battery 77 kWh / 12 % → **51,74 kWh**; at 4,03 → **208,5122**, shown `208,51 Kč`; Month total of that alone **208,51 Kč**.
+2. pct 80 → 20 %, 50 → 50 %, p1 < 0, p2 > 100 → invalid, nothing logged.
 3. meter 1250,5 → 1268,9 → **18,40 kWh**; end ≤ start → invalid.
-4. kwh mode: 0 or negative → invalid.
-5. Invoice 2500 + 271,40 + 170 + 28,30 + 0 CZK/MWh, excl. VAT → **3,59 Kč/kWh**; with VAT toggle off → **2,97**.
-6. Number parsing: `"4,03"` and `"4.03"` → 4.03; empty / `"abc"` → invalid.
+4. Home kwh mode: 0 or negative → invalid.
+5. Public: kWh 0 / negative / empty → invalid; `38,404` → **38,40**; amount negative / empty → invalid; `12,345` → rejected; amount 0 → logged, cost 0, shown `zdarma`.
+6. Number parsing: `"4,03"` / `"4.03"` → 4.03; empty / `"abc"` → invalid.
 
-Snapshots and editing:
+Price, Battery, snapshots:
 
-7. Changing the price after logging doesn't change earlier Sessions' price, cost or Month total.
-8. Changing a Car's cap/loss doesn't change earlier Sessions.
-9. Editing a pct Session's inputs recalculates `kwh` from the Session's snapshot cap/loss, not the Car's current ones.
-10. Changing the Car in an edit takes the new Car's cap/loss, keeps the price.
+7. Changing the price after logging doesn't change earlier Home Sessions.
+8. Changing the Battery doesn't change earlier pct Sessions; editing a pct Session recalculates from its snapshot.
+9. Price not set: Home can't be logged; Public can.
+10. Nastavení save: price + Battery validated together; reports what changed or "Beze změny".
 
-Month total, Payment, Outstanding:
+Kind switch in the editor:
 
-11. Two Sessions of 25,93 kWh at 4,03 (104,4979 each) → Month total **209 Kč**, not 104 + 104 = 208.
-12. A Session dated 2026-11-30 belongs to 2026-11.
-13. Marking a month as paid stores amount = Month total and lowers Outstanding by it.
-14. Editing a paid month up by 35 Kč → `Doplatit 35 Kč`, Outstanding +35; "Vyrovnat" → difference 0.
-15. Editing a paid month down → `Přeplaceno X Kč`, Outstanding −X (Outstanding can go negative).
-16. Cancelling a Payment → the month is unpaid again.
+11. Home → Public prefills kWh from the Home calculation, amount required; Public → Home gives Odečet with the kWh and the current price; switching back restores the earlier values.
 
-Cars:
+Month totals:
 
-17. A Car used by a Session can't be deleted; the last Car can't be deleted; duplicate name (case-insensitive) and out-of-range cap/loss are rejected.
+12. Home 51,74 kWh × 4,03 + Public 364,80 → Doma **208,51**, Veřejně **364,80**, Celkem **573,31** Kč (exact sum 573,3122).
+13. Two Home Sessions of 25,93 kWh at 4,03 → Month total **209,00 Kč** (exact sum, rounded once for display).
+14. A Session dated 2026-11-30 belongs to 2026-11.
+15. Month list: months with Sessions, newest first, plus the current month even when empty (0,00).
+16. Editor impact: per-month lines with only the changed kinds + Celkem, both months on a date move.
 
 Backup:
 
-18. Empty storage → default document with "Moje auto" 77 kWh / 12 %, price `null`.
-19. Serialize → parse returns the same document (export followed by import = same data).
-20. Higher `schemaVersion`, wrong `format`, invalid JSON → rejected with a message.
-21. Import preview: counts and date range.
+17. Empty storage → v2 default document (Battery 77 / 12, price `null`).
+18. Serialize → parse returns the same document.
+19. Higher `schemaVersion`, wrong `format`, invalid JSON → rejected with a message.
+20. Migration v1 → v2: Sessions become Home without `carId`, values unchanged; Battery from the last-used Car, or the first Car without Sessions; Payments and other Cars dropped; result validates.
+21. Import preview: Session count with the Home / Public split, date range.
 
 Statement CSV:
 
-22. BOM, `;`, CRLF, decimal comma, `30.11.2026` dates, header row, Detail per mode, quoting of a note with `;` / `"` / newline.
-23. Summary rows; `Zaplaceno dne` + `Rozdíl` only with a Payment.
+22. BOM, `;`, CRLF, decimal comma, `30.11.2026`, header with Druh, Detail per Home mode, Public row (effective price, empty when free), quoting.
+23. Summary rows Doma / Veřejně / Celkem (0,00 for a missing kind).
 24. File name `vyuctovani-2026-11.csv`; share text.
+
+Removed with their code (v1): invoice price tests, Car tests (add / edit / delete / name uniqueness / usage / last used), Payment and Outstanding tests (mark paid, Vyrovnat, cancel, payment date, statuses).
 
 ## 9. Done when: README
 
@@ -276,6 +280,8 @@ Checked by hand on the phone (Android 11+), results noted in the implementation 
 - [ ] After reinstall the new install can still write its automatic Backup there. A file owned by the old install may not be writable. If not, write under a new name or ask the user to pick/delete.
 - [ ] `allowBackup="false"`: no Google Drive backup. Check what device-to-device transfer (Android 12+) does; restrict with `dataExtractionRules` if it copies data.
 - [ ] `adb install -r` with the release key keeps the data (Preferences).
+- [ ] An existing v1 install updates via `adb install -r`: Sessions show as Doma with unchanged costs, the Battery has the last-used Car's capacity/losses.
+- [ ] Restoring an old v1 `zaloha-YYYY-MM.json` works.
 - [ ] Share sheet shares the `.json` Backup and the `.csv` Statement (FileProvider / cache path).
 - [ ] The CSV opens correctly in Czech Excel and Google Sheets (diacritics, columns, decimal comma).
 - [ ] `<input type=file>` opens the system picker in the Capacitor WebView.
@@ -285,47 +291,58 @@ Checked by hand on the phone (Android 11+), results noted in the implementation 
 - [ ] Layout works at 360 px width.
 - [ ] Decimal keyboard on number fields and a comma is accepted.
 
-## Superseded parts of the brief
+## Superseded parts of the brief and v1
 
-| Brief | Now | Why |
+| Brief / v1 | Now | Why |
 |---|---|---|
 | Static web app, vanilla JS, no build, PWA, GitHub Pages | Capacitor APK via ADB, TS + Vite | [ADR 0001](adr/0001-capacitor-apk-instead-of-pwa.md), [ADR 0002](adr/0002-typescript-vite-instead-of-no-build.md) |
 | `localStorage` | Capacitor Preferences, one versioned document + automatic Backup file | [Storage and backup format](https://github.com/jiricmi/car-battery-pricing/issues/7) |
-| `settings {price, cap, loss}` | `settings {price}` + Cars | [Data model revision](https://github.com/jiricmi/car-battery-pricing/issues/8) |
-| `paid = {month: true}` | Payment {month, date, amount} | [Data model revision](https://github.com/jiricmi/car-battery-pricing/issues/8) |
+| `settings {price, cap, loss}` | `settings {price, battery {cap, loss}}` (v1 had Cars instead) | [Data model revision](https://github.com/jiricmi/car-battery-pricing/issues/8), [v2 shape and migration](https://github.com/jiricmi/car-battery-pricing/issues/54) |
+| `paid = {month: true}` | Nothing (v1 had Payment {month, date, amount}) | [Data model revision](https://github.com/jiricmi/car-battery-pricing/issues/8), [Map v2](https://github.com/jiricmi/car-battery-pricing/issues/49) |
 | mode `"reading"` (from–to) | mode `"meter"` | [Data model revision](https://github.com/jiricmi/car-battery-pricing/issues/8) |
-| Sessions only deletable | Sessions editable | [Session editing UI](https://github.com/jiricmi/car-battery-pricing/issues/10) |
-| Session cost shown in whole CZK | Session cost 2 dp; only Month total in whole CZK | [Open points](#open-points-resolved-in-this-spec) |
-| Single page | Tabs `Zápis / Měsíce / Auta / Nastavení` | [Screen structure and navigation](https://github.com/jiricmi/car-battery-pricing/issues/12) |
+| Sessions only deletable | Sessions editable, including switching Home / Public | [Session editing UI](https://github.com/jiricmi/car-battery-pricing/issues/10), [Session editor](https://github.com/jiricmi/car-battery-pricing/issues/52) |
+| Session cost shown in whole CZK | All money 2 dp | [Open points (v1)](#v1), [Map v2](https://github.com/jiricmi/car-battery-pricing/issues/49) |
+| Single page | Tabs `Zápis / Měsíce / Nastavení` (v1 also had Auta) | [Screen structure and navigation](https://github.com/jiricmi/car-battery-pricing/issues/12), [Car in Nastavení](https://github.com/jiricmi/car-battery-pricing/issues/53) |
 | Delete button in the month list | Delete in the Session editor | [Session editing UI](https://github.com/jiricmi/car-battery-pricing/issues/10) |
 | "Data survives a page reload" | Survives app restart and `adb install -r` (device check) | Platform change |
 | "How to publish on GitHub Pages" | README: build + ADB install | [ADR 0001](adr/0001-capacitor-apk-instead-of-pwa.md) |
+| v1: home charging only, paying the supply owner | Home and Public Sessions, cost overview only; settlements outside the app | [Map v2](https://github.com/jiricmi/car-battery-pricing/issues/49), [Zápis layout](https://github.com/jiricmi/car-battery-pricing/issues/50) |
+| v1: Payments, Outstanding (Zbývá zaplatit), month statuses, Vyrovnat | Removed; migration drops Payments | [Map v2](https://github.com/jiricmi/car-battery-pricing/issues/49), [v2 shape and migration](https://github.com/jiricmi/car-battery-pricing/issues/54), [ADR 0004](adr/0004-cost-overview-only-v2-drops-payments.md) |
+| v1: Cars (Auta tab, Car editor, Car select, `carId`) | One Battery (cap, loss, no name) in Nastavení; migration keeps the last-used Car's values | [Car in Nastavení](https://github.com/jiricmi/car-battery-pricing/issues/53), [v2 shape and migration](https://github.com/jiricmi/car-battery-pricing/issues/54), [ADR 0004](adr/0004-cost-overview-only-v2-drops-payments.md) |
+| v1: Month total in whole CZK | Month total and Home / Public sums with 2 dp, exact sums | [Map v2](https://github.com/jiricmi/car-battery-pricing/issues/49), [Měsíce and month detail](https://github.com/jiricmi/car-battery-pricing/issues/51) |
+| v1: Invoice price calculator in Nastavení | Removed; price hint text instead | [Map v2](https://github.com/jiricmi/car-battery-pricing/issues/49), [Car in Nastavení](https://github.com/jiricmi/car-battery-pricing/issues/53) |
+| v1: Statement with Auto column and `K úhradě` / `Zaplaceno dne` / `Rozdíl` rows | Druh column, Doma / Veřejně / Celkem rows | [Map v2](https://github.com/jiricmi/car-battery-pricing/issues/49) |
 
 ## Open points resolved in this spec
 
-Gaps and contradictions found while assembling. Not decided on any ticket:
+Gaps and contradictions found while assembling. Not decided on any ticket.
 
-1. **Session cost display**:
-   - The brief shows it in whole CZK.
-   - But the Month total rounding rule (sum unrounded, round once) makes whole-CZK Session costs not add up (104 + 104 ≠ 209).
-   - Session cost is therefore shown with 2 dp everywhere (toast, lists, editor, CSV).
-   - Only Month total / Outstanding / Payment are whole CZK.
-2. **Settling a difference after Payment**:
-   - One Payment per month with a fixed amount, and partial payments are out of scope.
-   - So `Doplatit X Kč` had no way to clear.
-   - Added "Vyrovnat", which sets the Payment to the current Month total.
-   - Overpayment needs no action; it lowers Outstanding.
-3. **`Přeplaceno X Kč` month status**: added; the screen-structure ticket only listed Nezaplaceno / Zaplaceno / Doplatit.
-4. **Switching an existing Session to pct mode**: takes cap/loss from its Car (same as changing the Car).
+### v2
+
+Settled while writing [#57](https://github.com/jiricmi/car-battery-pricing/issues/57):
+
+1. Public field labels in Zápis are the same as in the Session editor (`Nabito (kWh)`, `Zaplaceno (Kč)`, `0 = zdarma`).
+2. The price hint wording in Nastavení is taken as final from the prototype suggestion.
+3. Month detail Home rows in kwh / meter mode follow the pct row pattern (meter readings, kWh, price).
+4. Statement summary rows always list both kinds, matching Měsíce.
+5. The date-not-in-the-future rule applies to both kinds.
+6. Saving Nastavení requires a valid price, even when only the Battery changes.
+
+### v1
+
+Items marked _(superseded)_ no longer apply since v2:
+
+1. **Session cost display**: shown with 2 dp everywhere (toast, lists, editor, CSV), because whole-CZK Session costs wouldn't add up to a Month total summed unrounded (104 + 104 ≠ 209). _(Superseded in part: since v2 the Month total is 2 dp too.)_
+2. **Settling a difference after Payment** ("Vyrovnat"). _(Superseded: Payments removed.)_
+3. **`Přeplaceno X Kč` month status**. _(Superseded: statuses removed.)_
+4. **Switching an existing Session to pct mode**: takes cap/loss from the Battery (v1: from its Car).
 5. **Session cost uses the stored 2 dp kWh**, so the CSV columns multiply out.
-6. **Price per kWh unset on first run**: logging is disabled until it's set (no made-up default price).
+6. **Price per kWh unset on first run**: Home logging is disabled until it's set (no made-up default price). Public logging works without it.
 7. **Smaller rules**:
    - Date not in the future.
-   - The last Car can't be deleted.
-   - A month with no Sessions can't be marked paid.
-   - Negative Outstanding is shown as "Přeplaceno".
    - Last Backup time stored outside the document.
    - A failed automatic Backup only warns.
+   - _(Superseded: the last Car can't be deleted; a month with no Sessions can't be marked paid; negative Outstanding shown as "Přeplaceno".)_
 8. **App name / `appId` / Backup folder**: see [§11](#11-identity).
 
 ## 11. Identity
