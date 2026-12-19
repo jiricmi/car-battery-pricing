@@ -39,9 +39,13 @@ export { loggedToast, logPreview, logSessionInput, type LogDraft } from "./log-p
 export { editSession, type EditSessionInput } from "./commands/edit-session.ts";
 export { deleteSession, type DeleteSessionInput } from "./commands/delete-session.ts";
 export {
+  draftNotes,
   editSessionInput,
   sessionEditDraft,
+  withDraftField,
+  withDraftKind,
   withDraftMode,
+  type DraftNotes,
   type SessionEditDraft,
 } from "./session-edit-draft.ts";
 export { sessionEditImpact } from "./session-edit-impact.ts";

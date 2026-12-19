@@ -12,6 +12,9 @@ import {
   type Doc,
   type LogSessionInput,
   type SessionEditDraft,
+  draftNotes,
+  withDraftField,
+  withDraftKind,
   withDraftMode,
 } from "./index.ts";
 
@@ -74,7 +77,8 @@ describe("switching a Session to pct mode", () => {
     doc = setHome(doc, "5,00", "50", "5");
 
     const draft = withDraftMode(doc, draftOfLast(doc), "pct");
-    expect(draft).toMatchObject({ mode: "pct", cap: "50", loss: "5", price: "4,03", ratesNote: "Kapacita a ztráty převzaty z Nastavení" });
+    expect(draft).toMatchObject({ mode: "pct", cap: "50", loss: "5", price: "4,03" });
+    expect(draftNotes(draft).rates).toBe("Kapacita a ztráty převzaty z Nastavení");
 
     const edited = save(doc, { ...draft, p1: "20", p2: "80" });
 
@@ -97,7 +101,8 @@ describe("switching a Session to pct mode", () => {
 
     const draft = withDraftMode(doc, withDraftMode(doc, draftOfLast(doc), "kwh"), "pct");
 
-    expect(draft).toMatchObject({ cap: "77", loss: "12", ratesNote: null });
+    expect(draft).toMatchObject({ cap: "77", loss: "12" });
+    expect(draftNotes(draft).rates).toBeNull();
   });
 
   it("drops the cap/loss snapshot when switched away from pct", () => {
@@ -237,5 +242,71 @@ describe("deleting a Session", () => {
     const doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { mode: "kwh", kwh: "10" } });
 
     expect(deleteSession(doc, { id: "gone" }, testContext())).toEqual({ ok: false, error: "Nabíjení už neexistuje." });
+  });
+});
+
+describe("switching a Session between Home and Public (spec case 11)", () => {
+  it("Home → Public prefills kWh from the Home calculation with a hint; the amount stays empty and required", () => {
+    const doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { mode: "pct", p1: "20", p2: "80" } });
+
+    const draft = withDraftKind(doc, draftOfLast(doc), "public");
+
+    expect(draft).toMatchObject({ kind: "public", publicKwh: "51,74", amount: "" });
+    expect(draftNotes(draft).publicKwh).toBe("Převzato z výpočtu Doma, zkontrolujte podle dokladu.");
+    expect(editSession(doc, editSessionInput(draft), testContext())).toEqual({ ok: false, error: "Zadejte zaplacenou částku." });
+    expect(save(doc, { ...draft, amount: "0" }).sessions[0]).toMatchObject({ kind: "public", kwh: 51.74, amount: 0 });
+  });
+
+  it("Public → Home gives Odečet with the Public kWh and the current price, with a note", () => {
+    let doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8" } });
+    doc = setHome(doc, "4,20");
+
+    const draft = withDraftKind(doc, draftOfLast(doc), "home");
+
+    expect(draft).toMatchObject({ kind: "home", mode: "kwh", kwh: "38,4", price: "4,2" });
+    expect(draftNotes(draft).rates).toBe("Cena převzata z Nastavení");
+    expect(save(doc, draft).sessions[0]).toMatchObject({ kind: "home", mode: "kwh", kwh: 38.4, price: 4.2 });
+  });
+
+  it("Public → Home → pct takes the price, capacity and losses from Nastavení", () => {
+    let doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8" } });
+    doc = setHome(doc, "4,20", "50", "5");
+
+    const draft = withDraftMode(doc, withDraftKind(doc, draftOfLast(doc), "home"), "pct");
+
+    expect(draft).toMatchObject({ mode: "pct", price: "4,2", cap: "50", loss: "5" });
+    expect(draftNotes(draft).rates).toBe("Cena, kapacita a ztráty převzaty z Nastavení");
+  });
+
+  it("Home → Public → Home restores the Home values, without notes", () => {
+    let doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { mode: "pct", p1: "20", p2: "80" } });
+    doc = setHome(doc, "4,20", "50", "5");
+    const original = draftOfLast(doc);
+
+    const draft = withDraftKind(doc, { ...withDraftKind(doc, original, "public"), amount: "500" }, "home");
+
+    expect(draft).toMatchObject({ kind: "home", mode: "pct", p1: "20", p2: "80", price: "4,03", cap: "77", loss: "12" });
+    expect(draftNotes(draft)).toEqual({ publicKwh: null, rates: null });
+    expect(save(doc, draft).sessions[0]).toEqual(save(doc, original).sessions[0]);
+  });
+
+  it("Public → Home → Public restores the Public values", () => {
+    const doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8" } });
+
+    const home = { ...withDraftKind(doc, draftOfLast(doc), "home"), kwh: "40" };
+    const draft = withDraftKind(doc, home, "public");
+
+    expect(draft).toMatchObject({ kind: "public", publicKwh: "38,4", amount: "364,8" });
+    expect(draftNotes(draft).publicKwh).toBeNull();
+  });
+
+  it("keeps a Public kWh typed over the prefill when switched to Home and back", () => {
+    const doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { mode: "pct", p1: "20", p2: "80" } });
+
+    const typed = withDraftField(withDraftKind(doc, draftOfLast(doc), "public"), "publicKwh", "50");
+    const draft = withDraftKind(doc, withDraftKind(doc, typed, "home"), "public");
+
+    expect(draft.publicKwh).toBe("50");
+    expect(draftNotes(draft).publicKwh).toBeNull();
   });
 });

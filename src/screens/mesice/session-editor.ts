@@ -1,17 +1,22 @@
 // Full-screen Session editor (docs/spec.md §5.3), opened from the month
 // detail. The back arrow and Android back discard the draft; "Uložit"
-// saves it, "Smazat nabíjení" deletes the Session. The sticky panel shows
-// live what saving would do to the Session cost and its month(s).
+// saves it, "Smazat nabíjení" deletes the Session. The Doma / Veřejně
+// switch changes the Session's kind; the sticky panel shows live what
+// saving would do to the Session cost and its month(s).
 import "./session-editor.css";
 import {
   deleteSession,
+  draftNotes,
   editSession,
   editSessionInput,
   formatMonth,
   localDate,
   sessionEditDraft,
+  SESSION_KINDS,
   SESSION_MODES,
   sessionEditImpact,
+  withDraftField,
+  withDraftKind,
   withDraftMode,
   type SessionEditDraft,
 } from "../../core/index.ts";
@@ -57,6 +62,8 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
   const modeFields = h("div", { class: "session-editor__fields" });
   const rates = h("div", { class: "session-editor__fields" });
   const ratesNote = h("p", { class: "card__hint" });
+  const publicKwhNote = h("p", { class: "field__hint" });
+  const ratesCard = h("div", { class: "card" }, h("h2", { class: "card__title" }, "Platilo při zápisu"), rates, ratesNote);
   const error = h("p", { class: "field__error session-editor__error", "aria-live": "polite" });
   const panel = h("div", { class: "session-editor__panel", "aria-live": "polite" });
 
@@ -72,19 +79,29 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
     update();
   });
 
+  const kindSwitch = h("div", { class: "mode-switch mode-switch--kinds", role: "radiogroup", "aria-label": "Druh nabíjení" });
+  for (const { kind, label } of SESSION_KINDS) {
+    const button = h("button", { class: "mode-switch__option", type: "button", role: "radio" }, label);
+    button.addEventListener("click", () => {
+      set(withDraftKind(ctx.app.doc, draft, kind));
+      renderKind();
+      update();
+    });
+    kindSwitch.append(button);
+  }
+
   const modeSwitch = h("div", { class: "mode-switch", role: "radiogroup", "aria-label": "Způsob zápisu" });
   for (const { mode, label } of SESSION_MODES) {
     const button = h("button", { class: "mode-switch__option", type: "button", role: "radio" }, label);
     button.addEventListener("click", () => {
       set(withDraftMode(ctx.app.doc, draft, mode));
-      renderMode();
-      renderRates();
+      renderKind();
       update();
     });
     modeSwitch.append(button);
   }
 
-  const textInput = (name: TextField, label: string, placeholder: string, decimal = true, hint?: string): HTMLElement => {
+  const textInput = (name: TextField, label: string, placeholder: string, decimal = true, ...extra: (Node | null)[]): HTMLElement => {
     const id = `session-${name}`;
     const input = h("input", {
       class: "field__input",
@@ -96,37 +113,56 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
       value: draft[name],
     });
     input.addEventListener("input", () => {
-      set({ ...draft, [name]: input.value });
+      set(withDraftField(draft, name, input.value));
       update();
     });
-    return field(id, label, input, hint ? h("p", { class: "field__hint" }, hint) : null);
+    return field(id, label, input, ...extra);
   };
 
-  /** The kind's fields: Home the active mode's inputs, Public kWh and amount. */
-  function renderMode(): void {
+  /**
+   * The kind's fields: Home the mode switch, the active mode's inputs and
+   * card 2 (price, plus capacity and losses in pct); Public kWh and amount.
+   */
+  function renderKind(): void {
+    const home = draft.kind === "home";
+    kindSwitch.querySelectorAll<HTMLButtonElement>(".mode-switch__option").forEach((button, index) => {
+      button.setAttribute("aria-checked", String(SESSION_KINDS[index]?.kind === draft.kind));
+    });
     modeSwitch.querySelectorAll<HTMLButtonElement>(".mode-switch__option").forEach((button, index) => {
       button.setAttribute("aria-checked", String(SESSION_MODES[index]?.mode === draft.mode));
     });
+    modeSwitch.hidden = !home;
+    ratesCard.hidden = !home;
     modeFields.replaceChildren(
-      ...(draft.kind === "public"
-        ? PUBLIC_FIELDS.map(({ field: name, label, placeholder, hint }) => textInput(name, label, placeholder, true, hint))
-        : MODE_FIELDS[draft.mode].map(({ field: name, label, placeholder }) => textInput(name, label, placeholder))),
+      ...(home
+        ? MODE_FIELDS[draft.mode].map(({ field: name, label, placeholder }) => textInput(name, label, placeholder))
+        : PUBLIC_FIELDS.map(({ field: name, label, placeholder, hint }) =>
+            textInput(
+              name,
+              label,
+              placeholder,
+              true,
+              name === "publicKwh" ? publicKwhNote : null,
+              hint ? h("p", { class: "field__hint" }, hint) : null,
+            ),
+          )),
     );
-  }
-
-  /** Card 2: the price, plus capacity and losses in pct mode. */
-  function renderRates(): void {
     const pct = draft.mode === "pct";
     rates.replaceChildren(
       textInput("price", "Cena (Kč/kWh)", "např. 4,03"),
       pct ? textInput("cap", "Kapacita baterie (kWh)", "např. 77") : "",
       pct ? textInput("loss", "Ztráty při nabíjení (%)", "např. 12") : "",
     );
-    ratesNote.textContent = pct ? (draft.ratesNote ?? "") : "";
   }
 
-  /** Recomputes the panel and whether the draft can be saved. */
+  /** Recomputes the notes, the panel and whether the draft can be saved. */
   function update(): void {
+    const notes = draftNotes(draft);
+    publicKwhNote.textContent = notes.publicKwh ?? "";
+    publicKwhNote.hidden = notes.publicKwh === null;
+    ratesNote.textContent = notes.rates ?? "";
+    ratesNote.hidden = notes.rates === null;
+
     const impact = sessionEditImpact(ctx.app.doc, editSessionInput(draft), ctx.app.context());
     save.disabled = !impact.ok;
     error.textContent = impact.ok ? "" : impact.error;
@@ -173,12 +209,9 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
     },
   });
 
-  renderMode();
-  renderRates();
+  renderKind();
   update();
 
-  // Public Sessions have no mode and no "Platilo při zápisu" (price, Battery).
-  const home = draft.kind === "home";
   return h(
     "section",
     { class: "session-editor" },
@@ -189,12 +222,13 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
       h(
         "div",
         { class: "card" },
+        kindSwitch,
         field("session-date", "Datum", date),
-        home ? modeSwitch : null,
+        modeSwitch,
         modeFields,
         textInput("note", "Poznámka", "", false),
       ),
-      home ? h("div", { class: "card" }, h("h2", { class: "card__title" }, "Platilo při zápisu"), rates, ratesNote) : null,
+      ratesCard,
       error,
       remove,
     ),
