@@ -6,7 +6,6 @@ import { calculateSession, type SessionInputs } from "../session-calc.ts";
 export type LogSessionInput = {
   /** "YYYY-MM-DD" from the date field. */
   date: string;
-  carId: string;
   note: string;
   /** The active mode and its fields as typed. */
   inputs: SessionInputs;
@@ -14,22 +13,20 @@ export type LogSessionInput = {
 
 /**
  * Logs a new Session at the current Price per kWh; in pct mode it also
- * snapshots the Car's capacity and losses.
+ * snapshots the Battery's capacity and losses.
  */
 export const logSession: Command<LogSessionInput> = (doc, input, ctx) => {
   const dateError = pastDateError(input.date, ctx.now);
   if (dateError) return rejected(dateError);
 
-  const car = doc.cars.find((candidate) => candidate.id === input.carId);
-  if (!car) return rejected("Vyberte auto.");
-
-  const calc = calculateSession(input.inputs, { price: doc.settings.price, cap: car.cap, loss: car.loss });
+  const { price, battery } = doc.settings;
+  const calc = calculateSession(input.inputs, { price, cap: battery.cap, loss: battery.loss });
   if (!calc.ok) return rejected(calc.error);
 
   const session: Session = {
     id: ctx.newId(),
     date: input.date,
-    carId: car.id,
+    kind: "home",
     kwh: calc.kwh,
     price: calc.price,
     note: input.note.trim(),

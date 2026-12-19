@@ -4,10 +4,9 @@ import {
   editSessionInput,
   loadDocument,
   logSession,
-  serializeDocument,
   sessionEditDraft,
   sessionEditImpact,
-  setPrice,
+  saveHomeCharging,
   type CommandContext,
   type CommandResult,
   type Doc,
@@ -32,19 +31,12 @@ function apply(result: CommandResult): Doc {
 function november(): Doc {
   const loaded = loadDocument(null, testContext());
   if (!loaded.ok) throw new Error("the default document always loads");
-  const doc = apply(setPrice(loaded.doc, { price: "10,92" }, testContext()));
+  const doc = apply(saveHomeCharging(loaded.doc, { price: "10,92", cap: "77", loss: "12" }, testContext()));
   return logPct(doc, "2026-11-30");
 }
 
 function logPct(doc: Doc, date: string, p2 = "80"): Doc {
-  return apply(logSession(doc, { date, carId: doc.cars[0]!.id, note: "", inputs: { mode: "pct", p1: "20", p2 } }, testContext()));
-}
-
-/** `doc` as if loaded from a v1 document that also holds `payments`. */
-function withPayments(doc: Doc, payments: unknown[]): Doc {
-  const loaded = loadDocument(JSON.stringify({ ...JSON.parse(serializeDocument(doc)), payments }), testContext());
-  if (!loaded.ok) throw new Error(`document rejected: ${loaded.message}`);
-  return loaded.doc;
+  return apply(logSession(doc, { date, note: "", inputs: { mode: "pct", p1: "20", p2 } }, testContext()));
 }
 
 function impact(doc: Doc, change: Partial<SessionEditDraft>) {
@@ -84,17 +76,6 @@ describe("the month line", () => {
   it("shows an unchanged Month total when only the note changes", () => {
     expect(impact(november(), { note: "jen poznámka" })).toMatchObject({
       months: [{ text: "Celkem 565,00 → 565,00 Kč" }],
-    });
-  });
-
-  it("ignores stored Payments", () => {
-    const doc = withPayments(november(), [{ month: "2026-11", date: "2026-12-01", amount: 565 }]);
-
-    expect(impact(doc, { p2: "70" })).toEqual({
-      ok: true,
-      session: "Nabíjení: 565,00 → 470,87 Kč (43,12 kWh)",
-      months: [{ month: "2026-11", text: "Celkem 565,00 → 470,87 Kč" }],
-      toast: "Uloženo · Celkem 565,00 → 470,87 Kč",
     });
   });
 });

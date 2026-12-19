@@ -11,7 +11,6 @@ import { draftInputs, isUntouched, type SessionModeDraft } from "./session-draft
 export type LogDraft = SessionModeDraft & {
   /** "YYYY-MM-DD" from the date field. */
   date: string;
-  carId: string;
   note: string;
 };
 
@@ -35,13 +34,13 @@ export type LogPreview = {
 
 /** What `logSession` would get for the draft. */
 export function logSessionInput(draft: LogDraft): LogSessionInput {
-  return { date: draft.date, carId: draft.carId, note: draft.note, inputs: draftInputs(draft) };
+  return { date: draft.date, note: draft.note, inputs: draftInputs(draft) };
 }
 
-/** The preview of logging `draft` now (the Car's capacity and losses, the current price). */
+/** The preview of logging `draft` now (the Battery, the current price). */
 export function logPreview(doc: Doc, draft: LogDraft, ctx: CommandContext): LogPreview {
-  const car = doc.cars.find((candidate) => candidate.id === draft.carId);
-  const rates = { price: doc.settings.price, cap: car?.cap ?? 0, loss: car?.loss ?? 0 };
+  const { price, battery } = doc.settings;
+  const rates = { price, cap: battery.cap, loss: battery.loss };
   const calc = calculateSession(draftInputs(draft), rates);
   const check = logSession(doc, logSessionInput(draft), ctx);
 

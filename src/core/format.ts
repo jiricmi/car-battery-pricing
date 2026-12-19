@@ -42,7 +42,7 @@ export function formatTyped(value: number): string {
 
 const upTo2 = new Intl.NumberFormat("cs-CZ", { maximumFractionDigits: 2 });
 
-/** At most 2 decimals, no trailing zeros, e.g. a Car's capacity: 52.5 → "52,5", 77 → "77". */
+/** At most 2 decimals, no trailing zeros, e.g. a Battery capacity: 52.5 → "52,5", 77 → "77". */
 export function formatUpTo2Decimals(value: number): string {
   return upTo2.format(roundHalfAwayFromZero(value, 2));
 }

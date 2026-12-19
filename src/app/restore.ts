@@ -87,7 +87,7 @@ export function startEmptyAction(app: AppController): ActionWithPanel {
         h(
           "p",
           {},
-          "Uložená data se přepíšou výchozími (jedno auto, žádná nabíjení). ",
+          "Uložená data se přepíšou výchozími (žádná nabíjení, cena nenastavená). ",
           `Nečitelná data se předtím uloží do složky Dokumenty/${BACKUP_FOLDER}.`,
         ),
         confirm,
@@ -129,16 +129,12 @@ function preview(app: AppController, fileName: string, text: string, backup: Doc
   );
 }
 
-function summaryList({ cars, sessions, payments, from, to }: BackupSummary): HTMLElement {
+function summaryList({ sessions, from, to }: BackupSummary): HTMLElement {
   return h(
     "dl",
     { class: "restore__summary" },
-    h("dt", {}, "Auta"),
-    h("dd", {}, String(cars)),
     h("dt", {}, "Nabíjení"),
     h("dd", {}, String(sessions)),
-    h("dt", {}, "Platby"),
-    h("dd", {}, String(payments)),
     h("dt", {}, "Období"),
     h("dd", {}, from && to ? `${formatDay(from)} – ${formatDay(to)}` : "bez nabíjení"),
   );

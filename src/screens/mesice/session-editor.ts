@@ -12,7 +12,6 @@ import {
   sessionEditDraft,
   SESSION_MODES,
   sessionEditImpact,
-  withDraftCar,
   withDraftMode,
   type SessionEditDraft,
 } from "../../core/index.ts";
@@ -23,7 +22,6 @@ import type { Page, ScreenContext } from "../../app/screen.ts";
 import { showToast } from "../../app/toast.ts";
 import { twoStepButton } from "../../app/two-step-button.ts";
 import { MODE_FIELDS } from "../session-modes.ts";
-import { carSelect } from "../zapis/car-select.ts";
 import { capitalize } from "./capitalize.ts";
 
 type TextField = "p1" | "p2" | "kwh" | "start" | "end" | "price" | "cap" | "loss" | "note";
@@ -71,14 +69,6 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
   });
   date.addEventListener("input", () => {
     set({ ...draft, date: date.value });
-    update();
-  });
-
-  // No "＋ Přidat auto…" here: a new Car is added in Auta or on Zápis.
-  const car = carSelect(ctx.app.doc.cars, draft.carId, "session-car");
-  car.addEventListener("change", () => {
-    set(withDraftCar(ctx.app.doc, draft, car.value));
-    renderRates();
     update();
   });
 
@@ -194,7 +184,7 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
       h(
         "div",
         { class: "card" },
-        h("div", { class: "session-editor__row" }, field("session-date", "Datum", date), field("session-car", "Auto", car)),
+        field("session-date", "Datum", date),
         modeSwitch,
         modeFields,
         textInput("note", "Poznámka", "", false),

@@ -19,9 +19,6 @@ export const TWO_STEP_TIMEOUT_MS = 4000;
  * A destructive action that needs two taps, instead of `confirm()`
  * (docs/spec.md §2): the first tap changes the text to "Opravdu smazat?",
  * the second runs `onConfirm`; without it the button reverts after 4 s.
- *
- * The caller may set `disabled` on the returned button, e.g. for a Car
- * that can't be deleted.
  */
 export function twoStepButton({
   label,

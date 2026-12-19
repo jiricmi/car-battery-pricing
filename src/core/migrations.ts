@@ -1,15 +1,54 @@
 import { CURRENT_SCHEMA_VERSION } from "./doc.ts";
+import { isRecord } from "./validate.ts";
 
 /** A parsed but not yet validated document. */
 export type RawDoc = Record<string, unknown>;
 
 /**
  * Migration steps: `MIGRATIONS[n]` turns a version `n` document into a
- * version `n + 1` one (and sets `schemaVersion` to `n + 1`). Empty while the
- * app is on v1. When bumping `CURRENT_SCHEMA_VERSION`, add the step for the
- * previous version here; never edit or remove an existing step.
+ * version `n + 1` one (and sets `schemaVersion` to `n + 1`). A step never
+ * throws: it leaves malformed data for validation to reject. When bumping
+ * `CURRENT_SCHEMA_VERSION`, add the step for the previous version here;
+ * never edit or remove an existing step.
  */
-const MIGRATIONS: Record<number, (doc: RawDoc) => RawDoc> = {};
+const MIGRATIONS: Record<number, (doc: RawDoc) => RawDoc> = {
+  1: v1ToV2,
+};
+
+/**
+ * v1 → v2 (ADR 0004): the Car of the most recently created Session (else
+ * the first Car) becomes the Battery, keeping only its capacity and
+ * losses. Every Session becomes a Home Session without `carId`; nothing is
+ * recalculated. Other Cars and all Payments are dropped.
+ */
+function v1ToV2(doc: RawDoc): RawDoc {
+  const { cars, payments: _payments, ...rest } = doc;
+  const sessions = Array.isArray(doc.sessions)
+    ? doc.sessions.map((session) => {
+        if (!isRecord(session)) return session;
+        const { carId: _carId, ...fields } = session;
+        return { ...fields, kind: "home" };
+      })
+    : doc.sessions;
+  const car = batteryCar(cars, doc.sessions);
+  const battery = car && { cap: car.cap, loss: car.loss };
+  const settings = isRecord(doc.settings) ? { ...doc.settings, battery } : doc.settings;
+  return { ...rest, schemaVersion: 2, settings, sessions };
+}
+
+/** The v1 Car to keep: the one of the last created Session, else the first. */
+function batteryCar(cars: unknown, sessions: unknown): Record<string, unknown> | undefined {
+  if (!Array.isArray(cars)) return undefined;
+  let last: Record<string, unknown> | undefined;
+  for (const session of Array.isArray(sessions) ? sessions : []) {
+    if (!isRecord(session) || typeof session.created !== "string") continue;
+    // ISO timestamps in UTC compare in time order as strings.
+    if (!last || session.created > (last.created as string)) last = session;
+  }
+  const used = last && cars.find((car) => isRecord(car) && car.id === last.carId);
+  const car: unknown = used ?? cars[0];
+  return isRecord(car) ? car : undefined;
+}
 
 export type MigrationResult =
   | { ok: true; doc: RawDoc }

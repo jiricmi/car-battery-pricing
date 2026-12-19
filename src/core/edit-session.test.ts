@@ -1,20 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
-  addCar,
   deleteSession,
-  editCar,
   editSession,
   editSessionInput,
   loadDocument,
   logSession,
   sessionEditDraft,
-  setPrice,
+  saveHomeCharging,
   type CommandContext,
   type CommandResult,
   type Doc,
   type LogSessionInput,
   type SessionEditDraft,
-  withDraftCar,
   withDraftMode,
 } from "./index.ts";
 
@@ -29,15 +26,20 @@ function apply(result: CommandResult): Doc {
   return result.doc;
 }
 
-/** The default document ("Moje auto", 77 kWh, 12 %) with the price set. */
+/** The default document (Battery 77 kWh, 12 %) with the price set. */
 function docWithPrice(price = "4,03"): Doc {
   const loaded = loadDocument(null, testContext());
   if (!loaded.ok) throw new Error("the default document always loads");
-  return apply(setPrice(loaded.doc, { price }, testContext()));
+  return setHome(loaded.doc, price);
 }
 
-function log(doc: Doc, input: Omit<LogSessionInput, "carId" | "note"> & { carId?: string }): Doc {
-  return apply(logSession(doc, { carId: doc.cars[0]!.id, note: "", ...input }, testContext()));
+/** Saves Nastavení: the price and the Battery. */
+function setHome(doc: Doc, price: string, cap = "77", loss = "12"): Doc {
+  return apply(saveHomeCharging(doc, { price, cap, loss }, testContext()));
+}
+
+function log(doc: Doc, input: Omit<LogSessionInput, "note">): Doc {
+  return apply(logSession(doc, { note: "", ...input }, testContext()));
 }
 
 /** The editor draft of the last logged Session. */
@@ -52,9 +54,9 @@ function save(doc: Doc, draft: SessionEditDraft, ctx = testContext()): Doc {
 }
 
 describe("editing a pct Session (spec case 9)", () => {
-  it("recalculates kWh from the Session's cap/loss snapshot, not the Car's current values", () => {
+  it("recalculates kWh from the Session's cap/loss snapshot, not the current Battery", () => {
     let doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { mode: "pct", p1: "20", p2: "80" } });
-    doc = apply(editCar(doc, { id: doc.cars[0]!.id, name: "Moje auto", cap: "50", loss: "5" }, testContext()));
+    doc = setHome(doc, "4,03", "50", "5");
 
     const draft = draftOfLast(doc);
     expect(draft).toMatchObject({ mode: "pct", p1: "20", p2: "80", cap: "77", loss: "12", price: "4,03" });
@@ -66,39 +68,13 @@ describe("editing a pct Session (spec case 9)", () => {
   });
 });
 
-describe("changing the Car in an edit (spec case 10)", () => {
-  it("takes the new Car's cap/loss with a note and keeps the price", () => {
-    let doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { mode: "pct", p1: "20", p2: "80" } });
-    doc = apply(addCar(doc, { name: "Zoe", cap: "52", loss: "10" }, testContext()));
-    doc = apply(setPrice(doc, { price: "5,00" }, testContext()));
-    const zoe = doc.cars[1]!.id;
-
-    const draft = withDraftCar(doc, draftOfLast(doc), zoe);
-    expect(draft).toMatchObject({ carId: zoe, cap: "52", loss: "10", price: "4,03", ratesNote: "Kapacita a ztráty převzaty z auta Zoe" });
-
-    const edited = save(doc, draft);
-
-    // 60 % of 52 kWh + 10 % = 34,32 kWh, still at the logged 4,03
-    expect(edited.sessions[0]).toMatchObject({ carId: zoe, cap: 52, loss: 10, kwh: 34.32, price: 4.03 });
-  });
-
-  it("keeps the taken cap/loss editable", () => {
-    let doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { mode: "pct", p1: "20", p2: "80" } });
-    doc = apply(addCar(doc, { name: "Zoe", cap: "52", loss: "10" }, testContext()));
-
-    const draft = { ...withDraftCar(doc, draftOfLast(doc), doc.cars[1]!.id), loss: "0" };
-
-    expect(save(doc, draft).sessions[0]).toMatchObject({ cap: 52, loss: 0, kwh: 31.2 });
-  });
-});
-
 describe("switching a Session to pct mode", () => {
-  it("takes cap/loss from its Car when the Session has no snapshot, with the same note", () => {
+  it("takes cap/loss from the Battery when the Session has no snapshot, with a note; keeps the price", () => {
     let doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { mode: "kwh", kwh: "10" } });
-    doc = apply(editCar(doc, { id: doc.cars[0]!.id, name: "Moje auto", cap: "50", loss: "5" }, testContext()));
+    doc = setHome(doc, "5,00", "50", "5");
 
     const draft = withDraftMode(doc, draftOfLast(doc), "pct");
-    expect(draft).toMatchObject({ mode: "pct", cap: "50", loss: "5", ratesNote: "Kapacita a ztráty převzaty z auta Moje auto" });
+    expect(draft).toMatchObject({ mode: "pct", cap: "50", loss: "5", price: "4,03", ratesNote: "Kapacita a ztráty převzaty z Nastavení" });
 
     const edited = save(doc, { ...draft, p1: "20", p2: "80" });
 
@@ -106,9 +82,18 @@ describe("switching a Session to pct mode", () => {
     expect(edited.sessions[0]).toMatchObject({ mode: "pct", p1: 20, p2: 80, cap: 50, loss: 5, kwh: 31.5, price: 4.03 });
   });
 
+  it("keeps the taken cap/loss editable", () => {
+    let doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { mode: "kwh", kwh: "10" } });
+    doc = setHome(doc, "4,03", "52", "10");
+
+    const draft = { ...withDraftMode(doc, draftOfLast(doc), "pct"), p1: "20", p2: "80", loss: "0" };
+
+    expect(save(doc, draft).sessions[0]).toMatchObject({ cap: 52, loss: 0, kwh: 31.2 });
+  });
+
   it("keeps the Session's own snapshot when switching away from pct and back", () => {
     let doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { mode: "pct", p1: "20", p2: "80" } });
-    doc = apply(editCar(doc, { id: doc.cars[0]!.id, name: "Moje auto", cap: "50", loss: "5" }, testContext()));
+    doc = setHome(doc, "4,03", "50", "5");
 
     const draft = withDraftMode(doc, withDraftMode(doc, draftOfLast(doc), "kwh"), "pct");
 
@@ -123,7 +108,7 @@ describe("switching a Session to pct mode", () => {
     expect(edited.sessions[0]).toEqual({
       id: doc.sessions[0]!.id,
       date: "2026-11-30",
-      carId: doc.cars[0]!.id,
+      kind: "home",
       kwh: 18.4,
       price: 4.03,
       note: "",
@@ -136,10 +121,10 @@ describe("switching a Session to pct mode", () => {
   });
 });
 
-describe("a Car changed after logging (spec case 8, via the edit path)", () => {
+describe("a Battery changed after logging (spec case 8, via the edit path)", () => {
   it("leaves earlier Sessions alone, even when one is opened and saved unchanged", () => {
     let doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { mode: "pct", p1: "20", p2: "80" } });
-    doc = apply(editCar(doc, { id: doc.cars[0]!.id, name: "Moje auto", cap: "40", loss: "0" }, testContext()));
+    doc = setHome(doc, "4,03", "40", "0");
 
     const saved = save(doc, draftOfLast(doc));
 
@@ -164,7 +149,6 @@ describe("saving an edit", () => {
 
   it.each([
     ["a future date", { date: "2026-12-15" }, "Datum nemůže být v budoucnosti."],
-    ["an unknown Car", { carId: "gone" }, "Vyberte auto."],
     ["an empty price", { price: "" }, "Zadejte cenu za kWh."],
     ["a zero price", { price: "0" }, "Cena musí být větší než 0."],
     ["a price with 3 decimals", { price: "4,035" }, "Cena může mít nejvýš 2 desetinná místa."],

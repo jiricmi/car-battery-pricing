@@ -59,7 +59,7 @@ function sessionList(ctx: ScreenContext, detail: MonthDetail): HTMLElement {
   return h("ul", { class: "session-list" }, ...detail.sessions.map((row) => sessionRow(row, onOpen)));
 }
 
-/** One Session: date, Car, inputs, `kWh × price = cost`, note; tapping it calls `onOpen`. */
+/** One Session: date, inputs, `kWh × price = cost`, note; tapping it calls `onOpen`. */
 function sessionRow(row: MonthSessionRow, onOpen: (row: MonthSessionRow) => void): HTMLElement {
   const button = h(
     "button",
@@ -68,7 +68,6 @@ function sessionRow(row: MonthSessionRow, onOpen: (row: MonthSessionRow) => void
       "span",
       { class: "session-row__head" },
       h("span", { class: "session-row__date" }, formatDay(row.date)),
-      h("span", { class: "session-row__car" }, row.carName),
       row.edited ? h("span", { class: "session-row__edited" }, "upraveno") : null,
     ),
     row.detail ? h("span", { class: "session-row__detail" }, row.detail) : null,

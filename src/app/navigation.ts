@@ -2,7 +2,7 @@
 // screens (month detail, editors) pushed on top of it. No DOM here: the
 // shell renders it and is verified by hand (docs/spec.md §10).
 
-export type Tab = "zapis" | "mesice" | "auta" | "nastaveni";
+export type Tab = "zapis" | "mesice" | "nastaveni";
 
 export const HOME_TAB: Tab = "zapis";
 

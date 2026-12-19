@@ -3,6 +3,7 @@ import {
   currentMonth,
   formatCost,
   formatKwh,
+  formatUpTo2Decimals,
   localDate,
   logPreview,
   logSession,
@@ -17,11 +18,9 @@ import { h } from "../app/dom.ts";
 import { field } from "../app/field.ts";
 import type { ScreenContext, TabScreen } from "../app/screen.ts";
 import { showToast } from "../app/toast.ts";
-import { carEditorPage } from "./auta/car-editor.ts";
-import { ADD_CAR_OPTION, carSelect } from "./zapis/car-select.ts";
 import { MODE_FIELDS, type ModeField } from "./session-modes.ts";
 import { firstRunCard } from "./zapis/first-run.ts";
-import { clearDraft, currentDraft, selectDraftCar, type ZapisDraft } from "./zapis/draft.ts";
+import { clearDraft, currentDraft, type ZapisDraft } from "./zapis/draft.ts";
 
 export const zapisScreen: TabScreen = {
   tab: "zapis",
@@ -51,10 +50,11 @@ function monthLine(ctx: ScreenContext): HTMLElement {
 
 function logForm(ctx: ScreenContext): HTMLElement {
   const { doc } = ctx.app;
-  const draft = currentDraft(doc, ctx.app.context().now);
+  const draft = currentDraft(ctx.app.context().now);
   const priceSet = doc.settings.price !== null;
 
   const modeFields = h("div", { class: "zapis__mode-fields" });
+  const batteryLine = batteryInfo(ctx);
   const preview = h("p", { class: "zapis__preview", "aria-live": "polite" });
   const error = h("p", { class: "field__error zapis__error", "aria-live": "polite" });
   const submit = h("button", { class: "button button--primary zapis__submit", type: "submit" }, "Zapsat nabíjení");
@@ -68,24 +68,6 @@ function logForm(ctx: ScreenContext): HTMLElement {
   });
   date.addEventListener("input", () => {
     draft.date = date.value;
-    update();
-  });
-
-  const car = carSelect(doc.cars, draft.carId, "zapis-car", true);
-  car.addEventListener("change", () => {
-    if (car.value === ADD_CAR_OPTION) {
-      car.value = draft.carId;
-      ctx.nav.push(
-        carEditorPage({
-          onSaved(carId, pageCtx) {
-            selectDraftCar(carId);
-            pageCtx.nav.back();
-          },
-        }),
-      );
-      return;
-    }
-    draft.carId = car.value;
     update();
   });
 
@@ -118,6 +100,7 @@ function logForm(ctx: ScreenContext): HTMLElement {
     modeFields.replaceChildren(
       ...MODE_FIELDS[draft.mode].map(({ field, label, placeholder }) => numberField(draft, field, label, placeholder, update)),
     );
+    batteryLine.hidden = draft.mode !== "pct";
   }
 
   /** Shows the core's preview and whether the Session can be logged. */
@@ -132,8 +115,9 @@ function logForm(ctx: ScreenContext): HTMLElement {
     "form",
     { class: "card zapis", novalidate: true },
     modeSwitch,
-    h("div", { class: "zapis__row" }, field("zapis-date", "Datum", date), field("zapis-car", "Auto", car)),
+    field("zapis-date", "Datum", date),
     modeFields,
+    batteryLine,
     field("zapis-note", "Poznámka", note),
     preview,
     error,
@@ -184,6 +168,19 @@ function numberField(
     onInput();
   });
   return field(id, label, input);
+}
+
+/** pct mode only: "Baterie 77 kWh, ztráty 12 % · Změnit" ("Změnit" → Nastavení). */
+function batteryInfo(ctx: ScreenContext): HTMLElement {
+  const { cap, loss } = ctx.app.doc.settings.battery;
+  const change = h("button", { class: "zapis__link", type: "button" }, "Změnit");
+  change.addEventListener("click", () => ctx.nav.selectTab("nastaveni"));
+  return h(
+    "p",
+    { class: "card__hint zapis__battery" },
+    `Baterie ${formatUpTo2Decimals(cap)} kWh, ztráty ${formatUpTo2Decimals(loss)} % · `,
+    change,
+  );
 }
 
 /** Shown instead of a usable button while the price isn't set. */
