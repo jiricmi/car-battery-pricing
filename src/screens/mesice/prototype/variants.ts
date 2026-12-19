@@ -512,6 +512,13 @@ const C2: Variant = {
   },
 };
 
+const C2b: Variant = {
+  key: "C2b",
+  name: "C2 bez karty 12 měsíců",
+  list: (ctx, s, open) => C2.list(ctx, s, open).slice(1),
+  detail: (ctx, s, month) => C2.detail(ctx, s, month),
+};
+
 let unit: "cost" | "kwh" = "cost";
 
 const C3: Variant = {
@@ -573,4 +580,4 @@ const C3: Variant = {
 /** Round 1 (A, B, D rejected in favour of C); kept for reference. */
 export const ROUND1: readonly Variant[] = [A, B, C, D];
 
-export const VARIANTS: readonly Variant[] = [C, C1, C2, C3];
+export const VARIANTS: readonly Variant[] = [C2, C2b, C, C1, C3];
