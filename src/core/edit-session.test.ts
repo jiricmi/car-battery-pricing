@@ -56,7 +56,7 @@ function save(doc: Doc, draft: SessionEditDraft, ctx = testContext()): Doc {
   return apply(editSession(doc, editSessionInput(draft), ctx));
 }
 
-describe("editing a pct Session (spec case 9)", () => {
+describe("editing a pct Session (spec case 8)", () => {
   it("recalculates kWh from the Session's cap/loss snapshot, not the current Battery", () => {
     let doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { mode: "pct", p1: "20", p2: "80" } });
     doc = setHome(doc, "4,03", "50", "5");

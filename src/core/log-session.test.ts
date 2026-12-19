@@ -327,7 +327,7 @@ describe("the date of a Session", () => {
     expect(logSession(doc, pctInput("20", "80", date), testContext())).toEqual({ ok: false, error });
   });
 
-  it("puts a Session dated 2026-11-30 into 2026-11, not the month it was logged in (spec case 12)", () => {
+  it("puts a Session dated 2026-11-30 into 2026-11, not the month it was logged in (spec case 14)", () => {
     const doc = docWithPrice("4,03");
     const inDecember = testContext(new Date(2026, 11, 1, 0, 30));
 
