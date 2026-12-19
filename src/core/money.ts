@@ -17,8 +17,3 @@ export function roundHalfAwayFromZero(value: number, decimals: number): number {
 export function round2(value: number): number {
   return roundHalfAwayFromZero(value, 2);
 }
-
-/** Rounds to whole CZK, half away from zero (Month total, Payment, Outstanding). */
-export function roundToCzk(amount: number): number {
-  return roundHalfAwayFromZero(amount, 0);
-}

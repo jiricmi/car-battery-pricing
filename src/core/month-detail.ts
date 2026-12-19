@@ -1,8 +1,7 @@
 // The month detail of Měsíce (docs/spec.md §5.2): its Sessions as display
-// rows, its totals and status, and what can be done with its Payment.
+// rows and its totals.
 import { carName } from "./cars.ts";
 import type { Doc, Session, SessionMode } from "./doc.ts";
-import { monthStatus, type MonthStatus } from "./month-overview.ts";
 import { formatSessionInputs } from "./month-format.ts";
 import { monthKwh, monthTotal, sessionsInMonth } from "./months.ts";
 import { sessionCost } from "./session-calc.ts";
@@ -36,24 +35,16 @@ export type MonthDetail = {
   sessions: MonthSessionRow[];
   /** 2 dp. */
   kwh: number;
-  /** Month total, whole CZK. */
+  /** Month total, unrounded (display with 2 dp). */
   total: number;
-  /** The Payment, if any, is in the status. */
-  status: MonthStatus;
-  /** "Označit jako zaplacené" is offered: no Payment yet and some Sessions. */
-  canMarkPaid: boolean;
 };
 
 export function monthDetail(doc: Doc, month: string): MonthDetail {
-  const sessions = monthSessionsInOrder(doc, month);
-  const status = monthStatus(doc, month);
   return {
     month,
-    sessions: sessions.map((session) => sessionRow(doc, session)),
+    sessions: monthSessionsInOrder(doc, month).map((session) => sessionRow(doc, session)),
     kwh: monthKwh(doc, month),
     total: monthTotal(doc, month),
-    status,
-    canMarkPaid: status.kind === "unpaid" && sessions.length > 0,
   };
 }
 

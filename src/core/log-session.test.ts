@@ -4,11 +4,11 @@ import {
   calculateSession,
   currentMonth,
   defaultCarId,
+  formatCost,
   loadDocument,
   logPreview,
   logSession,
   logSessionInput,
-  monthKwh,
   monthTotal,
   sessionCost,
   sessionMonth,
@@ -235,7 +235,7 @@ describe("snapshots (spec case 7)", () => {
 
     expect(repriced.sessions[0]).toMatchObject({ kwh: 51.74, price: 4.03 });
     expect(sessionCost(repriced.sessions[0]!)).toBeCloseTo(208.5122, 10);
-    expect(monthTotal(repriced, "2026-11")).toBe(209);
+    expect(formatCost(monthTotal(repriced, "2026-11"))).toBe("208,51 Kč");
   });
 
   it("a Session logged after the change uses the new price", () => {
@@ -246,7 +246,7 @@ describe("snapshots (spec case 7)", () => {
     const after = apply(logSession(repriced, pctInput(repriced, "20", "80"), testContext()));
 
     expect(after.sessions.map((session) => session.price)).toEqual([4.03, 4.5]);
-    expect(monthTotal(after, "2026-11")).toBe(441); // 208,5122 + 232,83 = 441,3422
+    expect(monthTotal(after, "2026-11")).toBeCloseTo(441.3422, 10); // 208,5122 + 232,83
   });
 });
 
@@ -285,7 +285,7 @@ describe("the date of a Session", () => {
 
     expect(sessionMonth(after.sessions[0]!)).toBe("2026-11");
     expect(sessionsInMonth(after, "2026-11")).toEqual(after.sessions);
-    expect(monthTotal(after, "2026-11")).toBe(209);
+    expect(monthTotal(after, "2026-11")).toBeCloseTo(208.5122, 10);
     expect(sessionsInMonth(after, "2026-12")).toEqual([]);
     expect(monthTotal(after, "2026-12")).toBe(0);
     expect(currentMonth(inDecember.now)).toBe("2026-12");
@@ -293,30 +293,20 @@ describe("the date of a Session", () => {
 });
 
 describe("Session cost and Month total (spec case 1)", () => {
-  it("at 4,03 Kč/kWh the 51,74 kWh Session costs 208,5122 Kč and alone makes a Month total of 209 Kč", () => {
+  it("at 4,03 Kč/kWh the 51,74 kWh Session costs 208,5122 Kč and alone makes a Month total of 208,51 Kč", () => {
     const doc = docWithPrice("4,03");
     const after = apply(logSession(doc, pctInput(doc, "20", "80"), testContext()));
 
     expect(sessionCost(after.sessions[0]!)).toBeCloseTo(208.5122, 10);
-    expect(monthTotal(after, "2026-11")).toBe(209);
+    expect(formatCost(monthTotal(after, "2026-11"))).toBe("208,51 Kč");
   });
 
-  it("at 4,50 Kč/kWh the same Session costs 232,83 Kč and makes a Month total of 233 Kč", () => {
+  it("at 4,50 Kč/kWh the same Session costs 232,83 Kč and makes a Month total of 232,83 Kč", () => {
     const doc = docWithPrice("4,50");
     const after = apply(logSession(doc, pctInput(doc, "20", "80"), testContext()));
 
     expect(sessionCost(after.sessions[0]!)).toBeCloseTo(232.83, 10);
-    expect(monthTotal(after, "2026-11")).toBe(233);
-  });
-
-  it("sums the month's unrounded costs and rounds once: 2 × 25,93 kWh at 4,03 is 209 Kč, not 104 + 104", () => {
-    let doc = docWithPrice("4,03");
-    for (const date of ["2026-11-02", "2026-11-03"]) {
-      doc = apply(logSession(doc, { ...kwhInput(doc, "25,93"), date }, testContext()));
-    }
-
-    expect(monthTotal(doc, "2026-11")).toBe(209);
-    expect(monthKwh(doc, "2026-11")).toBe(51.86);
+    expect(formatCost(monthTotal(after, "2026-11"))).toBe("232,83 Kč");
   });
 });
 

@@ -2,7 +2,7 @@ import "./two-step-button.css";
 import { h } from "./dom.ts";
 
 export type TwoStepButtonOptions = {
-  /** The resting label, e.g. "Zrušit platbu", "Smazat nabíjení". */
+  /** The resting label, e.g. "Smazat nabíjení". */
   label: string;
   /** Run on the second tap. While a returned promise is pending the button is disabled. */
   onConfirm(): void | Promise<void>;

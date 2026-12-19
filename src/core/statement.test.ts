@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   loadDocument,
   logSession,
-  markPaid,
   serializeDocument,
   setPrice,
   statement,
@@ -107,7 +106,7 @@ describe("Statement CSV", () => {
 });
 
 describe("Statement summary", () => {
-  /** November 2026: 80,14 kWh, Σ 322,9642 Kč → Month total 323 Kč. */
+  /** November 2026: 80,14 kWh, Month total 322,9642 Kč. */
   function november(): Doc {
     let doc = docWithPrice("4,03");
     doc = log(doc, "2026-11-30", { mode: "pct", p1: "20", p2: "80" });
@@ -116,32 +115,16 @@ describe("Statement summary", () => {
     return doc;
   }
 
-  it("follows the Sessions after an empty row: Celkem and K úhradě", () => {
+  it("follows the Sessions after an empty row: Celkem only", () => {
     const lines = rows(statement(november(), "2026-11").csv);
 
-    expect(lines.slice(4)).toEqual(["", "Celkem;;;;80,14;;322,96;", "K úhradě;;;;;;323;", ""]);
+    expect(lines.slice(4)).toEqual(["", "Celkem;;;;80,14;;322,96;", ""]);
   });
 
-  it("adds Zaplaceno dne and Rozdíl when the month has a Payment", () => {
-    let doc = apply(markPaid(november(), { month: "2026-11", date: "2026-12-01" }, testContext()));
-    doc = log(doc, "2026-11-20", { mode: "kwh", kwh: "1" });
-
-    const lines = rows(statement(doc, "2026-11").csv);
-
-    expect(lines.slice(5)).toEqual([
-      "",
-      "Celkem;;;;81,14;;326,99;",
-      "K úhradě;;;;;;327;",
-      "Zaplaceno dne;01.12.2026;;;;;323;",
-      "Rozdíl;;;;;;4;",
-      "",
-    ]);
-  });
-
-  it("shows an overpaid month as a negative Rozdíl", () => {
+  it("ignores stored Payments: no K úhradě, Zaplaceno dne or Rozdíl", () => {
     const doc = withPayments(november(), [{ month: "2026-11", date: "2026-12-01", amount: 330 }]);
 
-    expect(rows(statement(doc, "2026-11").csv).at(-2)).toBe("Rozdíl;;;;;;-7;");
+    expect(rows(statement(doc, "2026-11").csv).slice(4)).toEqual(["", "Celkem;;;;80,14;;322,96;", ""]);
   });
 });
 
@@ -154,7 +137,7 @@ describe("Sharing the Statement", () => {
     const { fileName, shareText } = statement(doc, "2026-11");
 
     expect(fileName).toBe("vyuctovani-2026-11.csv");
-    // 123,45 kWh × 4,03 = 497,5035 Kč → 498 Kč
-    expect(shareText).toBe("Nabíjení listopad 2026: 123,45 kWh, 498 Kč");
+    // 123,45 kWh × 4,03 = 497,5035 Kč
+    expect(shareText).toBe("Nabíjení listopad 2026: 123,45 kWh, 497,50 Kč");
   });
 });

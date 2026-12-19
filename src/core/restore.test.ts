@@ -2,10 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   addCar,
   backupSummary,
-  deleteSession,
   editCar,
   isFirstRun,
-  markPaid,
   restoreBackup,
   startEmpty,
   loadDocument,
@@ -44,13 +42,21 @@ function docWithSessions(dates: string[], ctx = testContext()): Doc {
   return doc;
 }
 
+/** `doc` as if loaded from a v1 document that also holds a Payment. */
+function withPayments(doc: Doc): Doc {
+  const payments = [{ month: "2026-10", date: "2026-11-01", amount: 40 }];
+  const loaded = loadDocument(JSON.stringify({ ...JSON.parse(serializeDocument(doc)), payments }), testContext());
+  if (!loaded.ok) throw new Error(`document rejected: ${loaded.message}`);
+  return loaded.doc;
+}
+
 describe("import preview", () => {
   it("counts Cars, Sessions and Payments and gives the Sessions' date range", () => {
     // Logged out of date order: the range comes from the dates, not the order.
     const ctx = testContext();
     let backup = docWithSessions(["2026-11-15", "2026-10-03", "2026-11-28"], ctx);
     backup = apply(addCar(backup, { name: "Zoe", cap: "52", loss: "10" }, ctx));
-    backup = apply(markPaid(backup, { month: "2026-10", date: "2026-11-01" }, ctx));
+    backup = withPayments(backup);
 
     expect(backupSummary(backup)).toEqual({
       cars: 2,
@@ -78,7 +84,7 @@ describe("restoring from a Backup", () => {
 
   it("restores a Backup with fewer records than the current data without keeping any of them", () => {
     const ctx = testContext("current");
-    const current = apply(markPaid(docWithSessions(["2026-11-02"], ctx), { month: "2026-11", date: "2026-11-30" }, ctx));
+    const current = withPayments(docWithSessions(["2026-11-02"], ctx));
     const backup = defaultDoc(testContext("backup"));
 
     const restored = apply(restoreBackup(current, { text: serializeDocument(backup) }, testContext()));
@@ -124,7 +130,7 @@ describe("first run (offering to restore on Zápis)", () => {
     expect(isFirstRun(defaultDoc())).toBe(true);
   });
 
-  it("is a first run after restoring a Backup without Sessions or Payments", () => {
+  it("is a first run after restoring a Backup without Sessions", () => {
     const restored = apply(restoreBackup(defaultDoc(), { text: serializeDocument(defaultDoc()) }, testContext()));
 
     expect(isFirstRun(restored)).toBe(true);
@@ -145,11 +151,7 @@ describe("first run (offering to restore on Zápis)", () => {
     expect(isFirstRun(docWithSessions(["2026-11-02"]))).toBe(false);
   });
 
-  it("is not a first run while a Payment exists, even without Sessions", () => {
-    const ctx = testContext();
-    const paid = apply(markPaid(docWithSessions(["2026-11-02"], ctx), { month: "2026-11", date: "2026-11-30" }, ctx));
-    const withoutSessions = apply(deleteSession(paid, { id: paid.sessions[0]!.id }, ctx));
-
-    expect(isFirstRun(withoutSessions)).toBe(false);
+  it("is a first run when the data holds stored Payments but no Sessions", () => {
+    expect(isFirstRun(withPayments(defaultDoc()))).toBe(true);
   });
 });

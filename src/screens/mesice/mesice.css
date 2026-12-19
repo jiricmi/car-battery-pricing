@@ -1,21 +1,12 @@
-/* Měsíce: Outstanding, the month list and the month detail. */
+/* Měsíce: the month list and the month detail. */
 
-.outstanding,
 .month-summary {
   text-align: center;
 }
 
-.outstanding__label,
 .month-summary__label {
   margin: 0;
   color: var(--muted);
-}
-
-.outstanding__amount {
-  margin: 4px 0 0;
-  font-size: 2.25rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
 }
 
 .month-list,
@@ -55,25 +46,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.month-row .month-status {
-  text-align: end;
-}
-
-.month-status {
-  font-size: 0.875rem;
-}
-
-.month-status--unpaid,
-.month-status--underpaid {
-  color: var(--danger);
-  font-weight: 600;
-}
-
-.month-status--paid,
-.month-status--overpaid {
-  color: var(--accent);
-}
-
 /* Month detail */
 .month-detail__body {
   padding: 16px;
@@ -90,25 +62,6 @@
   margin: 0;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-}
-
-.month-payment {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.month-payment .field {
-  margin: 0;
-}
-
-.month-payment__paid {
-  margin: 0;
-  font-weight: 600;
-}
-
-.month-payment .month-status {
-  margin: 0;
 }
 
 .session-row {
