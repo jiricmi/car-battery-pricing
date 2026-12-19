@@ -20,6 +20,10 @@ import { MODE_FIELDS, PUBLIC_FIELDS, type ModeField, type PublicField } from "./
 import { sessionSwitches } from "./session-switches.ts";
 import { firstRunCard } from "./zapis/first-run.ts";
 import { clearDraft, currentDraft, type ZapisDraft } from "./zapis/draft.ts";
+// PROTOTYPE (ticket #74, throwaway): Place / Operator / Rated power on Public.
+import { prototypeActive, prototypeBelow, prototypeLog, publicExtras } from "./zapis/prototype/public-extras.ts";
+
+let protoKindSet = false;
 
 export const zapisScreen: TabScreen = {
   tab: "zapis",
@@ -32,6 +36,7 @@ export const zapisScreen: TabScreen = {
       monthLine(ctx),
       firstRunCard(ctx),
       logForm(ctx),
+      prototypeActive() ? prototypeBelow(() => ctx.nav.refresh()) : null,
     ),
 };
 
@@ -50,6 +55,10 @@ function monthLine(ctx: ScreenContext): HTMLElement {
 function logForm(ctx: ScreenContext): HTMLElement {
   const { doc } = ctx.app;
   const draft = currentDraft(ctx.app.context().now);
+  if (prototypeActive() && !protoKindSet) {
+    draft.kind = "public";
+    protoKindSet = true;
+  }
   const priceSet = doc.settings.price !== null;
 
   const kindFields = h("div", { class: "zapis__mode-fields" });
@@ -58,6 +67,7 @@ function logForm(ctx: ScreenContext): HTMLElement {
   const error = h("p", { class: "field__error zapis__error", "aria-live": "polite" });
   const submit = h("button", { class: "button button--primary zapis__submit", type: "submit" }, "Zapsat nabíjení");
   const missingPrice = priceSet ? null : priceHint(ctx);
+  const protoExtras = prototypeActive() ? publicExtras() : h("div");
 
   const date = h("input", {
     class: "field__input",
@@ -102,8 +112,9 @@ function logForm(ctx: ScreenContext): HTMLElement {
     kindFields.replaceChildren(
       ...(home
         ? MODE_FIELDS[draft.mode].map((spec) => numberField(draft, spec, update))
-        : PUBLIC_FIELDS.map((spec) => numberField(draft, spec, update))),
+        : [...PUBLIC_FIELDS.map((spec) => numberField(draft, spec, update))]),
     );
+    protoExtras.hidden = home || !prototypeActive();
     batteryLine.hidden = !home || draft.mode !== "pct";
     if (missingPrice) missingPrice.hidden = !home;
   }
@@ -123,6 +134,7 @@ function logForm(ctx: ScreenContext): HTMLElement {
     switches.modeSwitch,
     field("zapis-date", "Datum", date),
     kindFields,
+    protoExtras,
     batteryLine,
     field("zapis-note", "Poznámka", note),
     preview,
@@ -134,6 +146,13 @@ function logForm(ctx: ScreenContext): HTMLElement {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (submit.disabled) return;
+    if (prototypeActive() && draft.kind === "public") {
+      prototypeLog(draft.publicKwh, draft.amount, draft.date);
+      showToast("PROTOTYP: zapsáno jen do paměti");
+      clearDraft(ctx.app.context().now);
+      ctx.nav.refresh();
+      return;
+    }
     submit.disabled = true;
     const result = await ctx.app.apply(logSession, logSessionInput(draft));
     if (!result.ok) {
