@@ -33,7 +33,10 @@
 
           android = pkgs.androidenv.composeAndroidPackages {
             platformVersions = [ platformVersion ];
-            buildToolsVersions = [ buildToolsVersion ];
+            # 36.0.0: default of AGP 9.4, used by the Capacitor plugin modules
+            # in node_modules (release build). The SDK is read-only, so AGP
+            # cannot download it itself.
+            buildToolsVersions = [ buildToolsVersion "36.0.0" ];
             includeEmulator = false;
             includeSystemImages = false;
             includeNDK = false;
