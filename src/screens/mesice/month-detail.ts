@@ -53,7 +53,7 @@ function summaryCard(detail: MonthDetail): HTMLElement {
     h("p", { class: "month-summary__total" }, formatCost(detail.total)),
     h("p", { class: "month-summary__kwh" }, formatKwh(detail.kwh)),
     splitBar(detail),
-    detail.sessions.length > 0 ? kindTable(detail) : null,
+    kindTable(detail),
   );
 }
 
