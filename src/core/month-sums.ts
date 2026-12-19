@@ -1,6 +1,6 @@
 // A month's sums split by kind: Home, Public and both together
 // (docs/spec.md §4, §5.2, §7).
-import type { Doc, SessionKind } from "./doc.ts";
+import type { Doc, Session } from "./doc.ts";
 import { round2 } from "./money.ts";
 import { sessionsInMonth } from "./months.ts";
 import { sessionCost } from "./session-calc.ts";
@@ -26,17 +26,19 @@ export type MonthSums = {
 /** The sums of `month` ("YYYY-MM"); a kind without Sessions sums to 0. */
 export function monthSums(doc: Doc, month: string): MonthSums {
   const sessions = sessionsInMonth(doc, month);
-  const kindSum = (kind: SessionKind): KindSum => {
-    const ofKind = sessions.filter((session) => session.kind === kind);
-    return {
-      kwh: round2(ofKind.reduce((sum, session) => sum + session.kwh, 0)),
-      cost: ofKind.reduce((sum, session) => sum + sessionCost(session), 0),
-    };
-  };
+  const all = sum(sessions);
   return {
-    kwh: round2(sessions.reduce((sum, session) => sum + session.kwh, 0)),
-    total: sessions.reduce((sum, session) => sum + sessionCost(session), 0),
-    home: kindSum("home"),
-    public: kindSum("public"),
+    kwh: all.kwh,
+    total: all.cost,
+    home: sum(sessions.filter((session) => session.kind === "home")),
+    public: sum(sessions.filter((session) => session.kind === "public")),
+  };
+}
+
+/** kWh rounded to 2 dp; cost the exact sum, never rounded before summing. */
+function sum(sessions: Session[]): KindSum {
+  return {
+    kwh: round2(sessions.reduce((total, session) => total + session.kwh, 0)),
+    cost: sessions.reduce((total, session) => total + sessionCost(session), 0),
   };
 }

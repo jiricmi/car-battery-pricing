@@ -9,8 +9,7 @@ import {
   logPreview,
   logSession,
   logSessionInput,
-  monthKwh,
-  monthTotal,
+  monthSums,
   PRICE_NOT_SET,
   SESSION_KINDS,
   SESSION_MODES,
@@ -40,12 +39,12 @@ export const zapisScreen: TabScreen = {
 /** "Tento měsíc: X kWh · Y Kč" */
 function monthLine(ctx: ScreenContext): HTMLElement {
   const { doc } = ctx.app;
-  const month = currentMonth(ctx.app.context().now);
+  const sums = monthSums(doc, currentMonth(ctx.app.context().now));
   return h(
     "p",
     { class: "zapis__month" },
     "Tento měsíc: ",
-    h("strong", {}, `${formatKwh(monthKwh(doc, month))} · ${formatCost(monthTotal(doc, month))}`),
+    h("strong", {}, `${formatKwh(sums.kwh)} · ${formatCost(sums.total)}`),
   );
 }
 

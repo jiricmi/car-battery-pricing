@@ -8,7 +8,7 @@ import {
   logPreview,
   logSession,
   logSessionInput,
-  monthTotal,
+  monthSums,
   sessionCost,
   sessionMonth,
   sessionsInMonth,
@@ -285,7 +285,7 @@ describe("snapshots (spec case 7)", () => {
 
     expect(repriced.sessions[0]).toMatchObject({ kwh: 51.74, price: 4.03 });
     expect(sessionCost(repriced.sessions[0]!)).toBeCloseTo(208.5122, 10);
-    expect(formatCost(monthTotal(repriced, "2026-11"))).toBe("208,51 Kč");
+    expect(formatCost(monthSums(repriced, "2026-11").total)).toBe("208,51 Kč");
   });
 
   it("a Session logged after the change uses the new price", () => {
@@ -296,7 +296,7 @@ describe("snapshots (spec case 7)", () => {
     const after = apply(logSession(repriced, pctInput("20", "80"), testContext()));
 
     expect(after.sessions).toMatchObject([{ price: 4.03 }, { price: 4.5 }]);
-    expect(monthTotal(after, "2026-11")).toBeCloseTo(441.3422, 10); // 208,5122 + 232,83
+    expect(monthSums(after, "2026-11").total).toBeCloseTo(441.3422, 10); // 208,5122 + 232,83
   });
 });
 
@@ -335,9 +335,9 @@ describe("the date of a Session", () => {
 
     expect(sessionMonth(after.sessions[0]!)).toBe("2026-11");
     expect(sessionsInMonth(after, "2026-11")).toEqual(after.sessions);
-    expect(monthTotal(after, "2026-11")).toBeCloseTo(208.5122, 10);
+    expect(monthSums(after, "2026-11").total).toBeCloseTo(208.5122, 10);
     expect(sessionsInMonth(after, "2026-12")).toEqual([]);
-    expect(monthTotal(after, "2026-12")).toBe(0);
+    expect(monthSums(after, "2026-12").total).toBe(0);
     expect(currentMonth(inDecember.now)).toBe("2026-12");
   });
 });
@@ -348,7 +348,7 @@ describe("Session cost and Month total (spec case 1)", () => {
     const after = apply(logSession(doc, pctInput("20", "80"), testContext()));
 
     expect(sessionCost(after.sessions[0]!)).toBeCloseTo(208.5122, 10);
-    expect(formatCost(monthTotal(after, "2026-11"))).toBe("208,51 Kč");
+    expect(formatCost(monthSums(after, "2026-11").total)).toBe("208,51 Kč");
   });
 
   it("at 4,50 Kč/kWh the same Session costs 232,83 Kč and makes a Month total of 232,83 Kč", () => {
@@ -356,7 +356,7 @@ describe("Session cost and Month total (spec case 1)", () => {
     const after = apply(logSession(doc, pctInput("20", "80"), testContext()));
 
     expect(sessionCost(after.sessions[0]!)).toBeCloseTo(232.83, 10);
-    expect(formatCost(monthTotal(after, "2026-11"))).toBe("232,83 Kč");
+    expect(formatCost(monthSums(after, "2026-11").total)).toBe("232,83 Kč");
   });
 });
 

@@ -52,10 +52,10 @@ export { sessionEditImpact } from "./session-edit-impact.ts";
 
 // Dates and months
 export { currentMonth, localDate } from "./dates.ts";
-export { monthKwh, monthTotal, sessionMonth, sessionsInMonth } from "./months.ts";
+export { sessionMonth, sessionsInMonth } from "./months.ts";
 
 // Měsíce: month list and month detail
-export type { KindSum, MonthSums } from "./month-sums.ts";
+export { monthSums, type KindSum, type MonthSums } from "./month-sums.ts";
 export { listMonths, type MonthList, type MonthSummary } from "./month-overview.ts";
 export { monthDetail, type MonthDetail, type MonthSessionRow } from "./month-detail.ts";
 export { formatDay, formatMonth, formatMonthTitle, SESSION_KINDS, SESSION_MODES } from "./month-format.ts";
