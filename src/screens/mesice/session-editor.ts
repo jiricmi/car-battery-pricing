@@ -62,7 +62,7 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
   // Kept in the draft while switched to Home; saved as Home they are dropped.
   const publicDetails = publicDetailsView({
     idPrefix: "session",
-    // Operators ordered by use in all Sessions, the edited one included as stored.
+    // Operators and Places ordered by use in all Sessions, the edited one included as stored.
     doc: ctx.app.doc,
     details: draft.details,
     onChange: (details) => {

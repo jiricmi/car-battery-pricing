@@ -1,4 +1,4 @@
-/* The optional Public Session details (public-details.ts): titled chip groups of Provozovatel. */
+/* The optional Public Session details (public-details.ts): Place chips and the titled chip groups of Provozovatel. */
 
 .chip-group__title {
   margin: 4px 0 0;
@@ -15,4 +15,9 @@
 
 .public-details__operator {
   gap: 0;
+}
+
+/* A Place from history under Místo: smaller, as it can be a long text. */
+.chip--place {
+  font-size: 0.8125rem;
 }
