@@ -56,7 +56,7 @@ function save(doc: Doc, draft: SessionEditDraft, ctx = testContext()): Doc {
   return apply(editSession(doc, editSessionInput(draft), ctx));
 }
 
-describe("editing a pct Session (spec case 9)", () => {
+describe("editing a pct Session (spec case 8)", () => {
   it("recalculates kWh from the Session's cap/loss snapshot, not the current Battery", () => {
     let doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { mode: "pct", p1: "20", p2: "80" } });
     doc = setHome(doc, "4,03", "50", "5");
@@ -78,7 +78,7 @@ describe("switching a Session to pct mode", () => {
 
     const draft = withDraftMode(doc, draftOfLast(doc), "pct");
     expect(draft).toMatchObject({ mode: "pct", cap: "50", loss: "5", price: "4,03" });
-    expect(draftNotes(draft).rates).toBe("Kapacita a ztráty převzaty z Nastavení");
+    expect(draftNotes(draft).snapshot).toBe("Kapacita a ztráty převzaty z Nastavení");
 
     const edited = save(doc, { ...draft, p1: "20", p2: "80" });
 
@@ -102,7 +102,7 @@ describe("switching a Session to pct mode", () => {
     const draft = withDraftMode(doc, withDraftMode(doc, draftOfLast(doc), "kwh"), "pct");
 
     expect(draft).toMatchObject({ cap: "77", loss: "12" });
-    expect(draftNotes(draft).rates).toBeNull();
+    expect(draftNotes(draft).snapshot).toBeNull();
   });
 
   it("drops the cap/loss snapshot when switched away from pct", () => {
@@ -264,7 +264,7 @@ describe("switching a Session between Home and Public (spec case 11)", () => {
     const draft = withDraftKind(doc, draftOfLast(doc), "home");
 
     expect(draft).toMatchObject({ kind: "home", mode: "kwh", kwh: "38,4", price: "4,2" });
-    expect(draftNotes(draft).rates).toBe("Cena převzata z Nastavení");
+    expect(draftNotes(draft).snapshot).toBe("Cena převzata z Nastavení");
     expect(save(doc, draft).sessions[0]).toMatchObject({ kind: "home", mode: "kwh", kwh: 38.4, price: 4.2 });
   });
 
@@ -275,7 +275,7 @@ describe("switching a Session between Home and Public (spec case 11)", () => {
     const draft = withDraftMode(doc, withDraftKind(doc, draftOfLast(doc), "home"), "pct");
 
     expect(draft).toMatchObject({ mode: "pct", price: "4,2", cap: "50", loss: "5" });
-    expect(draftNotes(draft).rates).toBe("Cena, kapacita a ztráty převzaty z Nastavení");
+    expect(draftNotes(draft).snapshot).toBe("Cena, kapacita a ztráty převzaty z Nastavení");
   });
 
   it("Home → Public → Home restores the Home values, without notes", () => {
@@ -286,7 +286,7 @@ describe("switching a Session between Home and Public (spec case 11)", () => {
     const draft = withDraftKind(doc, { ...withDraftKind(doc, original, "public"), amount: "500" }, "home");
 
     expect(draft).toMatchObject({ kind: "home", mode: "pct", p1: "20", p2: "80", price: "4,03", cap: "77", loss: "12" });
-    expect(draftNotes(draft)).toEqual({ publicKwh: null, rates: null });
+    expect(draftNotes(draft)).toEqual({ publicKwh: null, snapshot: null });
     expect(save(doc, draft).sessions[0]).toEqual(save(doc, original).sessions[0]);
   });
 

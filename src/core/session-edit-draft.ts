@@ -6,9 +6,10 @@
 // taken from Nastavení (the price when a Public Session becomes Home,
 // cap/loss when switched to pct), each time with a note.
 import type { EditSessionInput } from "./commands/edit-session.ts";
-import { checkCapLoss } from "./battery-fields.ts";
+import { checkModeCapLoss } from "./battery-fields.ts";
 import type { Doc, Session, SessionKind, SessionMode } from "./doc.ts";
 import { formatTyped } from "./format.ts";
+import { isBlank } from "./parse.ts";
 import { calculateSession } from "./session-calc.ts";
 import { draftInputs, homeDraftInputs, type SessionModeDraft } from "./session-draft.ts";
 
@@ -25,7 +26,7 @@ export type SessionEditDraft = SessionModeDraft & {
   /** `price` was taken from Nastavení in this edit. */
   priceFromSettings: boolean;
   /** `cap`/`loss` were taken from the Battery in this edit. */
-  ratesFromBattery: boolean;
+  capLossFromBattery: boolean;
   /** `publicKwh` was prefilled from the Home calculation and not typed over since. */
   publicKwhFromHome: boolean;
 };
@@ -35,22 +36,22 @@ export type DraftNotes = {
   /** Under `Nabito (kWh)` (Public). */
   publicKwh: string | null;
   /** Under card 2 "Platilo při zápisu" (Home). */
-  rates: string | null;
+  snapshot: string | null;
 };
 
 export function draftNotes(draft: SessionEditDraft): DraftNotes {
   if (draft.kind === "public") {
     return {
       publicKwh: draft.publicKwhFromHome ? "Převzato z výpočtu Doma, zkontrolujte podle dokladu." : null,
-      rates: null,
+      snapshot: null,
     };
   }
-  const capLoss = draft.ratesFromBattery && draft.mode === "pct";
-  let rates: string | null = null;
-  if (draft.priceFromSettings && capLoss) rates = "Cena, kapacita a ztráty převzaty z Nastavení";
-  else if (draft.priceFromSettings) rates = "Cena převzata z Nastavení";
-  else if (capLoss) rates = "Kapacita a ztráty převzaty z Nastavení";
-  return { publicKwh: null, rates };
+  const capLoss = draft.capLossFromBattery && draft.mode === "pct";
+  let snapshot: string | null = null;
+  if (draft.priceFromSettings && capLoss) snapshot = "Cena, kapacita a ztráty převzaty z Nastavení";
+  else if (draft.priceFromSettings) snapshot = "Cena převzata z Nastavení";
+  else if (capLoss) snapshot = "Kapacita a ztráty převzaty z Nastavení";
+  return { publicKwh: null, snapshot };
 }
 
 /** The editor's starting state for a stored Session, or `null` if it no longer exists. */
@@ -62,7 +63,7 @@ export function sessionEditDraft(doc: Doc, sessionId: string): SessionEditDraft 
     date: session.date,
     note: session.note,
     priceFromSettings: false,
-    ratesFromBattery: false,
+    capLossFromBattery: false,
     publicKwhFromHome: false,
   };
   if (session.kind === "public") {
@@ -95,12 +96,12 @@ export function sessionEditDraft(doc: Doc, sessionId: string): SessionEditDraft 
     start: session.mode === "meter" ? formatTyped(session.start) : "",
     end: session.mode === "meter" ? formatTyped(session.end) : "",
     price: formatTyped(session.price),
-    ...snapshotRates(session),
+    ...snapshotCapLoss(session),
   };
 }
 
 /** The Session's cap/loss snapshot as typed; empty outside pct mode. */
-function snapshotRates(session: Session): { cap: string; loss: string } {
+function snapshotCapLoss(session: Session): { cap: string; loss: string } {
   return session.kind === "home" && session.mode === "pct"
     ? { cap: formatTyped(session.cap), loss: formatTyped(session.loss) }
     : { cap: "", loss: "" };
@@ -114,7 +115,7 @@ export function withDraftMode(doc: Doc, draft: SessionEditDraft, mode: SessionMo
   const switched = { ...draft, mode };
   if (mode !== "pct" || !isBlank(draft.cap) || !isBlank(draft.loss)) return switched;
   const { battery } = doc.settings;
-  return { ...switched, cap: formatTyped(battery.cap), loss: formatTyped(battery.loss), ratesFromBattery: true };
+  return { ...switched, cap: formatTyped(battery.cap), loss: formatTyped(battery.loss), capLossFromBattery: true };
 }
 
 /**
@@ -149,15 +150,11 @@ export function withDraftField(
 /** The draft's Home kWh, or `null` while the Home fields don't add up. */
 function homeKwh(draft: SessionEditDraft): number | null {
   const inputs = homeDraftInputs(draft);
-  const capLoss = inputs.mode === "pct" ? checkCapLoss(draft) : { ok: true as const, cap: 0, loss: 0 };
+  const capLoss = checkModeCapLoss(inputs.mode, draft);
   if (!capLoss.ok) return null;
   // The price doesn't change the kWh.
   const calc = calculateSession(inputs, { price: 1, cap: capLoss.cap, loss: capLoss.loss });
   return calc.ok ? calc.kwh : null;
-}
-
-function isBlank(raw: string): boolean {
-  return raw.trim() === "";
 }
 
 /** What "Uložit" sends to `editSession`. */

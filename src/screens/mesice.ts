@@ -1,8 +1,7 @@
 import "./mesice/mesice.css";
-import { formatCost, formatKwh, formatMonth, listMonths, type MonthSummary } from "../core/index.ts";
+import { formatCost, formatKwh, formatMonthTitle, listMonths, type MonthSummary } from "../core/index.ts";
 import { h } from "../app/dom.ts";
 import type { ScreenContext, TabScreen } from "../app/screen.ts";
-import { capitalize } from "./mesice/capitalize.ts";
 import { monthDetailPage } from "./mesice/month-detail.ts";
 import { kindTable, splitBar } from "./mesice/month-sums-view.ts";
 
@@ -26,7 +25,7 @@ function currentMonthCard(ctx: ScreenContext, month: MonthSummary): HTMLElement 
   const card = h(
     "button",
     { class: "card current-month", type: "button" },
-    h("span", { class: "current-month__label" }, `${capitalize(formatMonth(month.month))} · tento měsíc`),
+    h("span", { class: "current-month__label" }, `${formatMonthTitle(month.month)} · tento měsíc`),
     h("span", { class: "current-month__total" }, formatCost(month.total)),
     h("span", { class: "current-month__kwh" }, formatKwh(month.kwh)),
     splitBar(month),
@@ -44,7 +43,7 @@ function monthRow(ctx: ScreenContext, month: MonthSummary): HTMLElement {
   const button = h(
     "button",
     { class: "month-row", type: "button" },
-    h("span", { class: "month-row__name" }, capitalize(formatMonth(month.month))),
+    h("span", { class: "month-row__name" }, formatMonthTitle(month.month)),
     h(
       "span",
       { class: "month-row__sum" },

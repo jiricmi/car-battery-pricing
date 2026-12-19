@@ -25,6 +25,12 @@ export function formatMonth(month: string): string {
   return `${MONTH_NAMES[Number(number) - 1] ?? number} ${year}`;
 }
 
+/** "2026-11" → "Listopad 2026", for headings, list rows and toasts. */
+export function formatMonthTitle(month: string): string {
+  const name = formatMonth(month);
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
 /** "2026-12-05" → "5. 12. 2026". */
 export function formatDay(date: string): string {
   const [year, month, day] = date.split("-");
@@ -43,6 +49,9 @@ export const SESSION_KINDS: readonly { kind: SessionKind; label: string }[] = [
   { kind: "home", label: "Doma" },
   { kind: "public", label: "Veřejně" },
 ];
+
+/** The kinds within a sentence: "Zapsáno doma", "38,40 kWh · veřejně". */
+export const SESSION_KIND_IN_TEXT: Readonly<Record<SessionKind, string>> = { home: "doma", public: "veřejně" };
 
 /** "Doma" or "Veřejně". */
 export function sessionKindLabel(kind: SessionKind): string {
@@ -72,11 +81,7 @@ export function formatSessionCost(session: Session): string {
 }
 
 /** A Public amount for display: "494,95 Kč", 0 → "zdarma". */
-export function formatAmount(amount: number): string {
+function formatAmount(amount: number): string {
   return amount === 0 ? "zdarma" : formatCost(amount);
 }
 
-/** Effective price of a Public Session, amount / kWh (display only); `null` when free. */
-export function effectivePrice(kwh: number, amount: number): number | null {
-  return amount === 0 ? null : amount / kwh;
-}

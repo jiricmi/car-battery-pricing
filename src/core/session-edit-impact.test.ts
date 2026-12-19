@@ -62,6 +62,31 @@ describe("the Session line", () => {
   });
 });
 
+describe("a free Public Session", () => {
+  /** November 2026: one Public Session of 38,40 kWh for `amount` Kč. */
+  function publicNovember(amount: string): Doc {
+    const loaded = loadDocument(null, testContext());
+    if (!loaded.ok) throw new Error("the default document always loads");
+    const input = { date: "2026-11-30", note: "", inputs: { kind: "public" as const, kwh: "38,4", amount } };
+    return apply(logSession(loaded.doc, input, testContext()));
+  }
+
+  it("shows a cost of 0 as zdarma on the Session line", () => {
+    expect(impact(publicNovember("364,8"), { amount: "0" })).toMatchObject({
+      ok: true,
+      session: "Nabíjení: 364,80 Kč → zdarma (38,40 kWh)",
+    });
+  });
+
+  it("shows zdarma on the Session line while the edit can't be saved", () => {
+    expect(impact(publicNovember("0"), { amount: "-1" })).toEqual({
+      ok: false,
+      session: "Nabíjení: zdarma (38,40 kWh)",
+      error: "Částka nemůže být záporná.",
+    });
+  });
+});
+
 describe("a Session switched between Home and Public", () => {
   /** December 2026 at 4,03 Kč/kWh: Home 20 → 80 % = 51,74 kWh (208,5122 Kč), then Public 38,40 kWh for 364,80 Kč. */
   function december(): Doc {
@@ -128,6 +153,13 @@ describe("the month line", () => {
       session: "Nabíjení: 565,00 → 600,05 Kč (54,95 kWh)",
       months: [{ month: "2026-11", text: "Doma 565,00 → 600,05 Kč · Celkem 565,00 → 600,05 Kč" }],
       toast: "Uloženo · Listopad 2026: Celkem 565,00 → 600,05 Kč",
+    });
+  });
+
+  it("leaves out a kind whose sum changes only below 2 decimals", () => {
+    // 565,0008 Kč → 56,50 kWh × 10,00 Kč/kWh = 565,00 Kč
+    expect(impact(november(), { mode: "kwh", kwh: "56,5", price: "10" })).toMatchObject({
+      months: [{ text: "Celkem 565,00 → 565,00 Kč" }],
     });
   });
 

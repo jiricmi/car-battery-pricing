@@ -1,11 +1,11 @@
 // How a Session's energy and cost follow from the form (docs/spec.md §4).
 // Shared by logging on Zápis and the Session editor: Home passes the mode's
-// raw field strings plus the rates that apply (Price per kWh, and the
+// raw field strings plus what it is priced with (Price per kWh, and the
 // capacity and losses for pct mode); Public passes its kWh and amount.
 import { rejected } from "./command.ts";
-import type { Session } from "./doc.ts";
+import type { Session, Settings } from "./doc.ts";
 import { round2 } from "./money.ts";
-import { decimalPlaces, parseDecimal } from "./parse.ts";
+import { decimalPlaces, isBlank, parseDecimal } from "./parse.ts";
 
 /** A Home Session's active mode and its fields, as typed (decimal comma or dot). */
 export type HomeInputs =
@@ -24,7 +24,7 @@ export function isPublicInputs(inputs: SessionInputs): inputs is PublicInputs {
 }
 
 /** What the Session is priced and (in pct mode) converted with. */
-export type SessionRates = {
+export type PricingSnapshot = {
   /** Price per kWh; `null` while it isn't set, which blocks logging. */
   price: number | null;
   /** Usable battery capacity, kWh (pct mode only). */
@@ -32,6 +32,11 @@ export type SessionRates = {
   /** Charging losses, % (pct mode only). */
   loss: number;
 };
+
+/** What a Home Session logged now is priced and converted with: the current Price per kWh and Battery. */
+export function currentSnapshot({ price, battery }: Settings): PricingSnapshot {
+  return { price, cap: battery.cap, loss: battery.loss };
+}
 
 /** The mode-specific part of a Session, including the pct snapshot. */
 export type SessionModeFields =
@@ -56,11 +61,11 @@ export type SessionCalculation =
   | { ok: false; error: string; kwh?: number };
 
 /** Validates a Home Session's mode inputs and works out kWh and cost. */
-export function calculateSession(inputs: HomeInputs, rates: SessionRates): SessionCalculation {
-  const energy = calculateEnergy(inputs, rates);
+export function calculateSession(inputs: HomeInputs, snapshot: PricingSnapshot): SessionCalculation {
+  const energy = calculateEnergy(inputs, snapshot);
   if (!energy.ok) return energy;
-  if (rates.price === null) return { ok: false, error: PRICE_NOT_SET, kwh: energy.kwh };
-  return { ...energy, price: rates.price, cost: energy.kwh * rates.price };
+  if (snapshot.price === null) return { ok: false, error: PRICE_NOT_SET, kwh: energy.kwh };
+  return { ...energy, price: snapshot.price, cost: energy.kwh * snapshot.price };
 }
 
 /** Shown wherever logging is blocked because the price isn't set. */
@@ -68,7 +73,7 @@ export const PRICE_NOT_SET = "Nejdřív nastavte cenu za kWh";
 
 type Energy = { ok: true; kwh: number; fields: SessionModeFields } | { ok: false; error: string };
 
-function calculateEnergy(inputs: HomeInputs, rates: SessionRates): Energy {
+function calculateEnergy(inputs: HomeInputs, snapshot: PricingSnapshot): Energy {
   switch (inputs.mode) {
     case "pct": {
       if (isBlank(inputs.p1) || isBlank(inputs.p2)) return rejected("Zadejte procenta baterie před i po nabití.");
@@ -77,8 +82,8 @@ function calculateEnergy(inputs: HomeInputs, rates: SessionRates): Energy {
       if (p1 === null || p2 === null) return rejected("Procenta musí být číslo, např. 20.");
       if (p1 < 0 || p2 > 100) return rejected("Procenta musí být od 0 do 100.");
       if (p2 <= p1) return rejected("Konečná procenta musí být větší než počáteční.");
-      const kwh = round2(((p2 - p1) / 100) * rates.cap * (1 + rates.loss / 100));
-      return { ok: true, kwh, fields: { mode: "pct", p1, p2, cap: rates.cap, loss: rates.loss } };
+      const kwh = round2(((p2 - p1) / 100) * snapshot.cap * (1 + snapshot.loss / 100));
+      return { ok: true, kwh, fields: { mode: "pct", p1, p2, cap: snapshot.cap, loss: snapshot.loss } };
     }
     case "kwh": {
       const kwh = checkKwh(inputs.kwh);
@@ -128,14 +133,15 @@ export function calculatePublic(inputs: PublicInputs): PublicCalculation {
   return { ok: true, kwh: kwh.kwh, amount };
 }
 
-function isBlank(raw: string): boolean {
-  return raw.trim() === "";
-}
-
 /**
  * Cost of a stored Session in CZK, unrounded: Home = its 2 dp kWh × its
  * price snapshot, Public = the amount paid.
  */
 export function sessionCost(session: Session): number {
   return session.kind === "public" ? session.amount : session.kwh * session.price;
+}
+
+/** Effective price of a Public Session, amount / kWh (display only); `null` when free. */
+export function effectivePrice(kwh: number, amount: number): number | null {
+  return amount === 0 ? null : amount / kwh;
 }

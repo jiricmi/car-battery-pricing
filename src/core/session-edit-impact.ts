@@ -6,7 +6,7 @@ import type { CommandContext } from "./context.ts";
 import { editSession, type EditSessionInput } from "./commands/edit-session.ts";
 import type { Doc, Session } from "./doc.ts";
 import { formatCost, formatDecimal, formatKwh } from "./format.ts";
-import { formatMonth, formatSessionCost, SESSION_KINDS, sessionKindLabel } from "./month-format.ts";
+import { formatMonthTitle, formatSessionCost, SESSION_KINDS, sessionKindLabel } from "./month-format.ts";
 import { monthSums } from "./month-sums.ts";
 import { sessionMonth } from "./months.ts";
 import { sessionCost } from "./session-calc.ts";
@@ -47,7 +47,7 @@ export function sessionEditImpact(doc: Doc, input: EditSessionInput, ctx: Comman
   if (!result.ok) {
     return {
       ok: false,
-      session: `Nabíjení: ${formatCost(sessionCost(before))} (${formatKwh(before.kwh)})`,
+      session: `Nabíjení: ${formatSessionCost(before)} (${formatKwh(before.kwh)})`,
       error: result.error,
     };
   }
@@ -56,35 +56,41 @@ export function sessionEditImpact(doc: Doc, input: EditSessionInput, ctx: Comman
   const months = [...new Set([sessionMonth(before), sessionMonth(after)])].map((month) => {
     const sumsBefore = monthSums(doc, month);
     const sumsAfter = monthSums(result.doc, month);
-    const kinds = SESSION_KINDS.filter(({ kind }) => sumsBefore[kind].cost !== sumsAfter[kind].cost).map(
-      ({ kind, label }) => `${label} ${change(sumsBefore[kind].cost, sumsAfter[kind].cost)}`,
+    const kinds = SESSION_KINDS.filter(({ kind }) => displayedChange(sumsBefore[kind].cost, sumsAfter[kind].cost)).map(
+      ({ kind, label }) => `${label} ${formatCostChange(sumsBefore[kind].cost, sumsAfter[kind].cost)}`,
     );
-    return { month, kinds, total: `Celkem ${change(sumsBefore.total, sumsAfter.total)}` };
+    return { month, kinds, total: `Celkem ${formatCostChange(sumsBefore.total, sumsAfter.total)}` };
   });
   return {
     ok: true,
     session: sessionLine(before, after),
     months: months.map(({ month, kinds, total }) => ({ month, text: [...kinds, total].join(" · ") })),
-    toast: `Uloženo · ${months.map(({ month, total }) => `${monthTitle(month)}: ${total}`).join(", ")}`,
+    toast: `Uloženo · ${months.map(({ month, total }) => `${formatMonthTitle(month)}: ${total}`).join(", ")}`,
   };
 }
 
-/** "Nabíjení: 208,51 → 243,29 Kč (60,37 kWh)"; with the kinds when it changes. */
+/**
+ * "Nabíjení: 208,51 → 243,29 Kč (60,37 kWh)"; a free side in full,
+ * "364,80 Kč → zdarma"; with the kinds when it changes.
+ */
 function sessionLine(before: Session, after: Session): string {
-  const costs =
-    before.kind === after.kind
-      ? change(sessionCost(before), sessionCost(after))
-      : `${sessionKindLabel(before.kind)} ${formatSessionCost(before)} → ${sessionKindLabel(after.kind)} ${formatSessionCost(after)}`;
+  let costs: string;
+  if (before.kind !== after.kind) {
+    costs = `${sessionKindLabel(before.kind)} ${formatSessionCost(before)} → ${sessionKindLabel(after.kind)} ${formatSessionCost(after)}`;
+  } else if (sessionCost(before) !== 0 && sessionCost(after) !== 0) {
+    costs = formatCostChange(sessionCost(before), sessionCost(after));
+  } else {
+    costs = `${formatSessionCost(before)} → ${formatSessionCost(after)}`;
+  }
   return `Nabíjení: ${costs} (${formatKwh(after.kwh)})`;
 }
 
-/** "2026-12" → "Prosinec 2026". */
-function monthTitle(month: string): string {
-  const name = formatMonth(month);
-  return name.charAt(0).toUpperCase() + name.slice(1);
+/** "565,00 → 600,05 Kč" */
+function formatCostChange(before: number, after: number): string {
+  return `${formatDecimal(before, 2)} → ${formatCost(after)}`;
 }
 
-/** "565,00 → 600,05 Kč" */
-function change(before: number, after: number): string {
-  return `${formatDecimal(before, 2)} → ${formatCost(after)}`;
+/** The costs differ as shown, at 2 dp, so a kind never shows "X → X". */
+function displayedChange(before: number, after: number): boolean {
+  return formatDecimal(before, 2) !== formatDecimal(after, 2);
 }

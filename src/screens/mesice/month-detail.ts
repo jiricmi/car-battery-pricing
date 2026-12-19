@@ -4,7 +4,7 @@ import {
   formatCost,
   formatDay,
   formatKwh,
-  formatMonth,
+  formatMonthTitle,
   monthDetail,
   type MonthDetail,
   type MonthSessionRow,
@@ -12,7 +12,6 @@ import {
 import { h } from "../../app/dom.ts";
 import { pageHeader } from "../../app/page-header.ts";
 import type { Page, ScreenContext } from "../../app/screen.ts";
-import { capitalize } from "./capitalize.ts";
 import { sessionEditorPage } from "./session-editor.ts";
 import { kindTable, splitBar } from "./month-sums-view.ts";
 import { statementButton } from "./statement-button.ts";
@@ -25,7 +24,7 @@ export function monthDetailPage(month: string): Page {
       return h(
         "section",
         { class: "month-detail" },
-        pageHeader(ctx, capitalize(formatMonth(month))),
+        pageHeader(ctx, formatMonthTitle(month)),
         h(
           "div",
           { class: "month-detail__body" },
@@ -53,7 +52,7 @@ function summaryCard(detail: MonthDetail): HTMLElement {
     h("p", { class: "month-summary__total" }, formatCost(detail.total)),
     h("p", { class: "month-summary__kwh" }, formatKwh(detail.kwh)),
     splitBar(detail),
-    detail.sessions.length > 0 ? kindTable(detail) : null,
+    kindTable(detail),
   );
 }
 
