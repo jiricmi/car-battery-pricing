@@ -1,0 +1,60 @@
+/* PROTOTYPE (throwaway, never merge): ticket #53. */
+
+.proto-nastaveni__group {
+  margin: 16px 0 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-weight: 600;
+}
+
+.proto-nastaveni__row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  width: 100%;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.proto-nastaveni__row-title,
+.proto-nastaveni__row-value,
+.proto-nastaveni__row-hint {
+  grid-column: 1;
+}
+
+.proto-nastaveni__row-title {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.proto-nastaveni__row-value {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.proto-nastaveni__row-hint {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.proto-nastaveni__chevron {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  align-self: center;
+  font-size: 1.5rem;
+  color: var(--muted);
+}
+
+.proto-nastaveni__preview {
+  margin: 24px 0 120px;
+  padding: 12px;
+  border: 2px dashed #ff2d95;
+  border-radius: 8px;
+  font-size: 0.875rem;
+}
+
+.proto-nastaveni__preview p {
+  margin: 6px 0 0;
+}
