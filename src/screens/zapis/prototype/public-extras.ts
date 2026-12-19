@@ -265,17 +265,17 @@ function variantB(rerender: () => void): HTMLElement {
       }, "proto-chip--place")),
   );
 
-  // Operator: collapsed = Česko top 6 + Vlastní; "Další…" reveals the rest of Česko, Zahraničí and Jiný….
+  // Operator: collapsed = Česko top 6; "Další…" reveals the rest of Česko, Vlastní, Zahraničí and Jiný….
   const select = (name: string): void => {
     extras.operator = extras.operator === name && !extras.custom ? "" : name;
     extras.custom = false;
     rerender();
   };
   const all = operatorGroups();
-  const hiddenCount = (all.find((g) => g.title === "Česko")?.items.length ?? 0) - 6 + (all.find((g) => g.title === "Zahraničí")?.items.length ?? 0) + 1;
+  const hiddenCount = (all.find((g) => g.title === "Česko")?.items.length ?? 0) - 6 + (all.find((g) => g.title === "Zahraničí")?.items.length ?? 0) + (all.find((g) => g.title === "Vlastní")?.items.length ?? 0) + 1;
   // A selected hidden Operator keeps the list expanded so the selection stays visible.
-  const expanded = showAllCzech || extras.custom || (extras.operator !== "" && !all.some((g) => (g.title === "Česko" ? g.items.slice(0, 6) : g.title === "Vlastní" ? g.items : []).some((i) => i.name === extras.operator)));
-  const order = expanded ? ["Česko", "Vlastní", "Zahraničí"] : ["Česko", "Vlastní"];
+  const expanded = showAllCzech || extras.custom || (extras.operator !== "" && !all.some((g) => (g.title === "Česko" ? g.items.slice(0, 6) : []).some((i) => i.name === extras.operator)));
+  const order = expanded ? ["Česko", "Vlastní", "Zahraničí"] : ["Česko"];
   const groups = order.flatMap((title) => all.filter((g) => g.title === title)).map((group) => {
     const items = group.title === "Česko" && !expanded ? group.items.slice(0, 6) : group.items;
     return h(
