@@ -21,7 +21,7 @@ const ABROAD: readonly { name: string; countries: string }[] = [
   { name: "OMV", countries: "AT" },
   { name: "EnBW", countries: "DE" },
 ];
-const POWER_PICKS = ["11", "22", "50", "150", "350"];
+const POWER_PICKS = ["22", "50", "75", "150", "350"];
 
 type FakeSession = { date: string; place: string; operator: string; power: string; kwh: string; amount: string };
 
@@ -265,29 +265,33 @@ function variantB(rerender: () => void): HTMLElement {
       }, "proto-chip--place")),
   );
 
-  // Operator: chips per group; Česko shows 6 then "Další…".
+  // Operator: collapsed = Česko top 6 + Vlastní; "Další…" reveals the rest of Česko, Zahraničí and Jiný….
   const select = (name: string): void => {
     extras.operator = extras.operator === name && !extras.custom ? "" : name;
     extras.custom = false;
     rerender();
   };
-  const groups = operatorGroups().map((group) => {
-    const items = group.title === "Česko" && !showAllCzech ? group.items.slice(0, 6) : group.items;
-    const more =
-      group.title === "Česko" && !showAllCzech
-        ? chip(`Další… (${group.items.length - 6})`, false, () => {
-            showAllCzech = true;
-            rerender();
-          }, "proto-chip--more")
-        : null;
+  const all = operatorGroups();
+  const hiddenCount = (all.find((g) => g.title === "Česko")?.items.length ?? 0) - 6 + (all.find((g) => g.title === "Zahraničí")?.items.length ?? 0) + 1;
+  // A selected hidden Operator keeps the list expanded so the selection stays visible.
+  const expanded = showAllCzech || extras.custom || (extras.operator !== "" && !all.some((g) => (g.title === "Česko" ? g.items.slice(0, 6) : g.title === "Vlastní" ? g.items : []).some((i) => i.name === extras.operator)));
+  const order = expanded ? ["Česko", "Vlastní", "Zahraničí"] : ["Česko", "Vlastní"];
+  const groups = order.flatMap((title) => all.filter((g) => g.title === title)).map((group) => {
+    const items = group.title === "Česko" && !expanded ? group.items.slice(0, 6) : group.items;
     return h(
       "div",
       { class: "proto-group" },
       h("p", { class: "proto-group__title" }, group.title),
-      h("div", { class: "proto-chips" }, ...items.map((i) => chip(i.label, !extras.custom && extras.operator === i.name, () => select(i.name))), more),
+      h("div", { class: "proto-chips" }, ...items.map((i) => chip(i.label, !extras.custom && extras.operator === i.name, () => select(i.name)))),
     );
   });
-  const other = h(
+  const more = expanded
+    ? null
+    : h("div", { class: "proto-chips" }, chip(`Další… (${hiddenCount})`, false, () => {
+        showAllCzech = true;
+        rerender();
+      }, "proto-chip--more"));
+  const other = !expanded ? more : h(
     "div",
     { class: "proto-group" },
     h(
