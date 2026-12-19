@@ -13,6 +13,7 @@ export type RawDoc = Record<string, unknown>;
  */
 const MIGRATIONS: Record<number, (doc: RawDoc) => RawDoc> = {
   1: v1ToV2,
+  2: v2ToV3,
 };
 
 /**
@@ -34,6 +35,19 @@ function v1ToV2(doc: RawDoc): RawDoc {
   const battery = car && { cap: car.cap, loss: car.loss };
   const settings = isRecord(doc.settings) ? { ...doc.settings, battery } : doc.settings;
   return { ...rest, schemaVersion: 2, settings, sessions };
+}
+
+/**
+ * v2 → v3 (docs/spec.md §6): every Public Session gets an empty Place and
+ * Operator and no Rated power; Home Sessions and everything else stay.
+ */
+function v2ToV3(doc: RawDoc): RawDoc {
+  const sessions = Array.isArray(doc.sessions)
+    ? doc.sessions.map((session) =>
+        isRecord(session) && session.kind === "public" ? { ...session, place: "", operator: "", power: null } : session,
+      )
+    : doc.sessions;
+  return { ...doc, schemaVersion: 3, sessions };
 }
 
 /** The v1 Car to keep: the one of the last created Session, else the first. */

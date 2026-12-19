@@ -2,7 +2,7 @@
 // re-renders and tab switches (e.g. a trip to Nastavení to set the price).
 // It lives in memory only, so a fresh app start opens on Doma + Procenta
 // baterie.
-import { localDate, type LogDraft, type SessionKind, type SessionMode } from "../../core/index.ts";
+import { emptyPublicDetails, localDate, type LogDraft, type SessionKind, type SessionMode } from "../../core/index.ts";
 
 export type ZapisDraft = LogDraft;
 
@@ -14,7 +14,7 @@ export function currentDraft(now: Date): ZapisDraft {
   return draft;
 }
 
-/** After logging: clear the inputs, date back to today, keep the kind and the Home mode. */
+/** After logging: clear the inputs (Public details included), date back to today, keep the kind and the Home mode. */
 export function clearDraft(now: Date): void {
   if (draft) draft = emptyDraft(draft.kind, draft.mode, now);
 }
@@ -32,5 +32,6 @@ function emptyDraft(kind: SessionKind, mode: SessionMode, now: Date): ZapisDraft
     end: "",
     publicKwh: "",
     amount: "",
+    details: emptyPublicDetails(),
   };
 }

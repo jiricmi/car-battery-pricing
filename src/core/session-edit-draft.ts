@@ -10,6 +10,7 @@ import { checkModeCapLoss } from "./battery-fields.ts";
 import type { Doc, Session, SessionKind, SessionMode } from "./doc.ts";
 import { formatTyped } from "./format.ts";
 import { isBlank } from "./parse.ts";
+import { emptyPublicDetails, publicDetailsDraft } from "./public-details.ts";
 import { calculateSession } from "./session-calc.ts";
 import { draftInputs, homeDraftInputs, type SessionModeDraft } from "./session-draft.ts";
 
@@ -72,6 +73,7 @@ export function sessionEditDraft(doc: Doc, sessionId: string): SessionEditDraft 
       kind: "public",
       publicKwh: formatTyped(session.kwh),
       amount: formatTyped(session.amount),
+      details: publicDetailsDraft(session),
       // No Home side until switched to Home.
       mode: "kwh",
       p1: "",
@@ -89,6 +91,8 @@ export function sessionEditDraft(doc: Doc, sessionId: string): SessionEditDraft 
     kind: "home",
     publicKwh: "",
     amount: "",
+    // Switched to Public, the details start empty (no prefill).
+    details: emptyPublicDetails(),
     mode: session.mode,
     p1: session.mode === "pct" ? formatTyped(session.p1) : "",
     p2: session.mode === "pct" ? formatTyped(session.p2) : "",

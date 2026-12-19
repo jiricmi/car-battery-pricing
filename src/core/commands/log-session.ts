@@ -7,7 +7,7 @@ export type LogSessionInput = {
   /** "YYYY-MM-DD" from the date field. */
   date: string;
   note: string;
-  /** Home: the active mode and its fields; Public: kWh and amount. As typed. */
+  /** Home: the active mode and its fields; Public: kWh, amount and details. As typed. */
   inputs: SessionInputs;
 };
 
@@ -29,7 +29,7 @@ export const logSession: Command<LogSessionInput> = (doc, input, ctx) => {
   if (isPublicInputs(input.inputs)) {
     const calc = calculatePublic(input.inputs);
     if (!calc.ok) return rejected(calc.error);
-    return withSession(doc, { ...common, kind: "public", kwh: calc.kwh, amount: calc.amount });
+    return withSession(doc, { ...common, kind: "public", kwh: calc.kwh, amount: calc.amount, ...calc.details });
   }
 
   const calc = calculateSession(input.inputs, currentSnapshot(doc.settings));

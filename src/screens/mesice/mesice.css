@@ -207,6 +207,12 @@
   font-weight: 600;
 }
 
+/* A long Place wraps instead of pushing the cost off the row. */
+.session-row__date {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .session-row__edited {
   color: var(--muted);
   font-size: 0.8125rem;

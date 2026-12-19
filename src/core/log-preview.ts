@@ -70,7 +70,7 @@ function homePreview(doc: Doc, draft: LogDraft, dryRun: CommandResult): LogPrevi
 }
 
 function publicPreview(draft: LogDraft, dryRun: CommandResult): LogPreview {
-  const calc = calculatePublic({ kind: "public", kwh: draft.publicKwh, amount: draft.amount });
+  const calc = calculatePublic({ kind: "public", kwh: draft.publicKwh, amount: draft.amount, details: draft.details });
   const error = dryRun.ok || (!calc.ok && isUntouched(draft)) ? "" : dryRun.error;
   if (!calc.ok) return { canLog: false, kwh: null, price: null, cost: null, text: "", error };
   const effective = effectivePrice(calc.kwh, calc.amount);

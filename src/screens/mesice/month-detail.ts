@@ -2,7 +2,6 @@
 // month's total split into Home and Public, its Sessions and "Vyúčtování".
 import {
   formatCost,
-  formatDay,
   formatKwh,
   formatMonthTitle,
   monthDetail,
@@ -63,7 +62,7 @@ function sessionList(ctx: ScreenContext, detail: MonthDetail): HTMLElement {
 }
 
 /**
- * One Session, with a left stripe coloured by kind: date and cost, the
+ * One Session, with a left stripe coloured by kind: date line and cost, the
  * detail line, note; tapping it calls `onOpen`.
  */
 function sessionRow(row: MonthSessionRow, onOpen: (row: MonthSessionRow) => void): HTMLElement {
@@ -73,7 +72,7 @@ function sessionRow(row: MonthSessionRow, onOpen: (row: MonthSessionRow) => void
     h(
       "span",
       { class: "session-row__head" },
-      h("span", { class: "session-row__date" }, formatDay(row.date)),
+      h("span", { class: "session-row__date" }, row.dateLine),
       row.edited ? h("span", { class: "session-row__edited" }, "upraveno") : null,
       h("span", { class: "session-row__cost" }, row.costText),
     ),

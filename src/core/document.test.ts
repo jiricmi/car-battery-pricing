@@ -8,7 +8,7 @@ function testContext(now = "2026-11-30T21:15:00.000Z"): CommandContext {
 }
 
 describe("loading the document from storage", () => {
-  it("empty storage yields the v2 default document: Battery 77 kWh, 12 %, no price, no Sessions (spec case 17)", () => {
+  it("empty storage yields the v3 default document: Battery 77 kWh, 12 %, no price, no Sessions (spec cases 17, 33)", () => {
     const result = loadDocument(null, testContext());
 
     expect(result).toEqual({
@@ -16,7 +16,7 @@ describe("loading the document from storage", () => {
       empty: true,
       doc: {
         format: "car-battery-pricing",
-        schemaVersion: 2,
+        schemaVersion: 3,
         savedAt: "2026-11-30T21:15:00.000Z",
         settings: { price: null, battery: { cap: 77, loss: 12 } },
         sessions: [],
@@ -28,7 +28,7 @@ describe("loading the document from storage", () => {
 /** A document using every kind of record, as a Backup from real use would. */
 const fullDoc: Doc = {
   format: "car-battery-pricing",
-  schemaVersion: 2,
+  schemaVersion: 3,
   savedAt: "2026-12-01T07:00:00.000Z",
   settings: { price: 4.03, battery: { cap: 52, loss: 10.5 } },
   sessions: [
@@ -78,6 +78,9 @@ const fullDoc: Doc = {
       note: "Ionity",
       created: "2026-11-20T12:00:00.000Z",
       updated: "2026-11-21T08:00:00.000Z",
+      place: "Humpolec, Shell u D1",
+      operator: "Shell",
+      power: 7.4,
     },
     {
       id: "s-5",
@@ -87,12 +90,15 @@ const fullDoc: Doc = {
       amount: 0,
       note: "",
       created: "2026-11-21T12:00:00.000Z",
+      place: "",
+      operator: "",
+      power: null,
     },
   ],
 };
 
 describe("serializing and loading back", () => {
-  it("returns the same document (export followed by import = same data)", () => {
+  it("returns the same document, Place / Operator / Rated power included (export followed by import = same data, spec case 33)", () => {
     const result = loadDocument(serializeDocument(fullDoc), testContext());
 
     expect(result).toEqual({ ok: true, empty: false, doc: fullDoc });
@@ -128,8 +134,8 @@ describe("rejecting data the app can't read", () => {
     });
   });
 
-  it("rejects a Backup from a newer app version (higher schemaVersion)", () => {
-    const fromTheFuture = JSON.stringify({ ...fullDoc, schemaVersion: 3, newField: true });
+  it("rejects a Backup from a newer app version (higher schemaVersion, spec case 36)", () => {
+    const fromTheFuture = JSON.stringify({ ...fullDoc, schemaVersion: 4, newField: true });
 
     expect(loadDocument(fromTheFuture, testContext())).toEqual({
       ok: false,
@@ -154,11 +160,34 @@ describe("rejecting data the app can't read", () => {
     ["a meter Session without its end", { ...fullDoc, sessions: [{ ...meterSession, end: null }] }],
     ["a Session with a malformed date", { ...fullDoc, sessions: [{ ...kwhSession, date: "15.11.2026" }] }],
     ["a Public Session without its amount", { ...fullDoc, sessions: [{ ...publicSession, amount: undefined }] }],
+    // Spec case 35: the types of Place, Operator and Rated power are checked.
+    ["a Public Session without a Place", { ...fullDoc, sessions: [{ ...publicSession, place: undefined }] }],
+    ["a Public Session with a Place that isn't text", { ...fullDoc, sessions: [{ ...publicSession, place: 12 }] }],
+    ["a Public Session without an Operator", { ...fullDoc, sessions: [{ ...publicSession, operator: undefined }] }],
+    ["a Public Session with an Operator that isn't text", { ...fullDoc, sessions: [{ ...publicSession, operator: null }] }],
+    ["a Public Session without a Rated power", { ...fullDoc, sessions: [{ ...publicSession, power: undefined }] }],
+    ["a Public Session with a Rated power given as text", { ...fullDoc, sessions: [{ ...publicSession, power: "150" }] }],
   ])("rejects a document with %s as damaged", (_case, damaged) => {
     expect(loadDocument(JSON.stringify(damaged), testContext())).toEqual({
       ok: false,
       reason: "invalid-data",
       message: "Data jsou poškozená.",
     });
+  });
+
+  it("loads a Home Session carrying Place / Operator / Rated power without them (spec case 35)", () => {
+    const stray = { ...kwhSession, place: "Doma", operator: "ČEZ", power: 11 };
+
+    const result = loadDocument(JSON.stringify({ ...fullDoc, sessions: [stray] }), testContext());
+
+    expect(result).toEqual({ ok: true, empty: false, doc: { ...fullDoc, sessions: [kwhSession] } });
+  });
+
+  it("loads a Rated power out of range: only its type is checked on load", () => {
+    const outOfRange = { ...publicSession, power: 5000 };
+
+    const result = loadDocument(JSON.stringify({ ...fullDoc, sessions: [outOfRange] }), testContext());
+
+    expect(result).toEqual({ ok: true, empty: false, doc: { ...fullDoc, sessions: [outOfRange] } });
   });
 });
