@@ -25,7 +25,7 @@ export type SessionEditDraft = SessionModeDraft & {
   /** `price` was taken from Nastavení in this edit. */
   priceFromSettings: boolean;
   /** `cap`/`loss` were taken from the Battery in this edit. */
-  ratesFromBattery: boolean;
+  capLossFromBattery: boolean;
   /** `publicKwh` was prefilled from the Home calculation and not typed over since. */
   publicKwhFromHome: boolean;
 };
@@ -35,22 +35,22 @@ export type DraftNotes = {
   /** Under `Nabito (kWh)` (Public). */
   publicKwh: string | null;
   /** Under card 2 "Platilo při zápisu" (Home). */
-  rates: string | null;
+  snapshot: string | null;
 };
 
 export function draftNotes(draft: SessionEditDraft): DraftNotes {
   if (draft.kind === "public") {
     return {
       publicKwh: draft.publicKwhFromHome ? "Převzato z výpočtu Doma, zkontrolujte podle dokladu." : null,
-      rates: null,
+      snapshot: null,
     };
   }
-  const capLoss = draft.ratesFromBattery && draft.mode === "pct";
-  let rates: string | null = null;
-  if (draft.priceFromSettings && capLoss) rates = "Cena, kapacita a ztráty převzaty z Nastavení";
-  else if (draft.priceFromSettings) rates = "Cena převzata z Nastavení";
-  else if (capLoss) rates = "Kapacita a ztráty převzaty z Nastavení";
-  return { publicKwh: null, rates };
+  const capLoss = draft.capLossFromBattery && draft.mode === "pct";
+  let snapshot: string | null = null;
+  if (draft.priceFromSettings && capLoss) snapshot = "Cena, kapacita a ztráty převzaty z Nastavení";
+  else if (draft.priceFromSettings) snapshot = "Cena převzata z Nastavení";
+  else if (capLoss) snapshot = "Kapacita a ztráty převzaty z Nastavení";
+  return { publicKwh: null, snapshot };
 }
 
 /** The editor's starting state for a stored Session, or `null` if it no longer exists. */
@@ -62,7 +62,7 @@ export function sessionEditDraft(doc: Doc, sessionId: string): SessionEditDraft 
     date: session.date,
     note: session.note,
     priceFromSettings: false,
-    ratesFromBattery: false,
+    capLossFromBattery: false,
     publicKwhFromHome: false,
   };
   if (session.kind === "public") {
@@ -95,12 +95,12 @@ export function sessionEditDraft(doc: Doc, sessionId: string): SessionEditDraft 
     start: session.mode === "meter" ? formatTyped(session.start) : "",
     end: session.mode === "meter" ? formatTyped(session.end) : "",
     price: formatTyped(session.price),
-    ...snapshotRates(session),
+    ...snapshotCapLoss(session),
   };
 }
 
 /** The Session's cap/loss snapshot as typed; empty outside pct mode. */
-function snapshotRates(session: Session): { cap: string; loss: string } {
+function snapshotCapLoss(session: Session): { cap: string; loss: string } {
   return session.kind === "home" && session.mode === "pct"
     ? { cap: formatTyped(session.cap), loss: formatTyped(session.loss) }
     : { cap: "", loss: "" };
@@ -114,7 +114,7 @@ export function withDraftMode(doc: Doc, draft: SessionEditDraft, mode: SessionMo
   const switched = { ...draft, mode };
   if (mode !== "pct" || !isBlank(draft.cap) || !isBlank(draft.loss)) return switched;
   const { battery } = doc.settings;
-  return { ...switched, cap: formatTyped(battery.cap), loss: formatTyped(battery.loss), ratesFromBattery: true };
+  return { ...switched, cap: formatTyped(battery.cap), loss: formatTyped(battery.loss), capLossFromBattery: true };
 }
 
 /**
