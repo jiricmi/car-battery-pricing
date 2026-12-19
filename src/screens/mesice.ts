@@ -12,11 +12,16 @@ import { h } from "../app/dom.ts";
 import type { ScreenContext, TabScreen } from "../app/screen.ts";
 import { capitalize } from "./mesice/capitalize.ts";
 import { monthDetailPage } from "./mesice/month-detail.ts";
+import { prototypeVariant } from "../app/prototype-switcher.ts";
+import { mesicePrototype } from "./mesice/prototype/mesice-prototype.ts";
 
 export const mesiceScreen: TabScreen = {
   tab: "mesice",
   label: "Měsíce",
   render: (ctx) => {
+    // PROTOTYPE (throwaway, never merge): `?variant=` on the dev server.
+    const variant = prototypeVariant();
+    if (variant) return mesicePrototype(ctx, variant);
     const months = listMonths(ctx.app.doc);
     return h(
       "section",

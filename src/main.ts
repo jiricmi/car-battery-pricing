@@ -5,6 +5,7 @@ import { preferencesStorage } from "./adapters/storage.ts";
 import { backUpAfterChange, loadBackupStatus } from "./app/auto-backup.ts";
 import { createController } from "./app/controller.ts";
 import { startShell } from "./app/shell.ts";
+import { prototypeTab } from "./app/prototype-switcher.ts";
 import { autaScreen } from "./screens/auta.ts";
 import { mesiceScreen } from "./screens/mesice.ts";
 import { nastaveniScreen } from "./screens/nastaveni.ts";
@@ -26,6 +27,9 @@ async function main(): Promise<void> {
     onExit: exitApp,
     app,
   });
+
+  // PROTOTYPE (throwaway, never merge): `?tab=mesice` opens that tab.
+  if (prototypeTab() === "mesice") nav.selectTab("mesice");
 
   onBackButton(() => nav.back());
 }
