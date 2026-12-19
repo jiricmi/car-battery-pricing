@@ -177,6 +177,51 @@ describe("saving an edit", () => {
   });
 });
 
+describe("editing a Public Session", () => {
+  function publicDoc(): Doc {
+    return log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8" } });
+  }
+
+  it("opens with its own fields: kWh and amount as typed", () => {
+    expect(draftOfLast(publicDoc())).toMatchObject({ kind: "public", publicKwh: "38,4", amount: "364,8" });
+  });
+
+  it("saves the changed kWh and amount, without price or mode", () => {
+    const doc = publicDoc();
+
+    const edited = save(doc, { ...draftOfLast(doc), publicKwh: "40,004", amount: "0", note: " zdarma " });
+
+    expect(edited.sessions[0]).toEqual({
+      id: doc.sessions[0]!.id,
+      date: "2026-11-30",
+      kind: "public",
+      kwh: 40,
+      amount: 0,
+      note: "zdarma",
+      created: doc.sessions[0]!.created,
+      updated: testContext().now.toISOString(),
+    });
+  });
+
+  it("saves while the Price per kWh isn't set", () => {
+    const loaded = loadDocument(null, testContext());
+    if (!loaded.ok) throw new Error("the default document always loads");
+    const doc = log(loaded.doc, { date: "2026-11-30", inputs: { kind: "public", kwh: "20", amount: "100" } });
+
+    expect(save(doc, { ...draftOfLast(doc), amount: "120" }).sessions[0]).toMatchObject({ amount: 120 });
+  });
+
+  it.each([
+    ["an empty amount", { amount: "" }, "Zadejte zaplacenou částku."],
+    ["an amount with 3 decimals", { amount: "12,345" }, "Částka může mít nejvýš 2 desetinná místa."],
+    ["kWh 0", { publicKwh: "0" }, "Množství musí být větší než 0 kWh."],
+  ])("rejects %s", (_, change, error) => {
+    const doc = publicDoc();
+
+    expect(editSession(doc, editSessionInput({ ...draftOfLast(doc), ...change }), testContext())).toEqual({ ok: false, error });
+  });
+});
+
 describe("deleting a Session", () => {
   it("removes only that Session", () => {
     let doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { mode: "kwh", kwh: "10" } });

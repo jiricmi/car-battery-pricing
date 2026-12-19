@@ -5,7 +5,7 @@
 
 // Document lifecycle
 export type { CommandContext } from "./context.ts";
-export type { Battery, Doc, Session, SessionMode } from "./doc.ts";
+export type { Battery, Doc, Session, SessionKind, SessionMode } from "./doc.ts";
 export { isFirstRun, loadDocument } from "./load.ts";
 export { markSaved, serializeDocument } from "./serialize.ts";
 
@@ -33,7 +33,7 @@ export { startEmpty } from "./commands/start-empty.ts";
 
 // Sessions
 export { calculateSession, PRICE_NOT_SET, sessionCost, type SessionInputs } from "./session-calc.ts";
-export { logPreview, logSessionInput, type LogDraft } from "./log-preview.ts";
+export { loggedToast, logPreview, logSessionInput, type LogDraft } from "./log-preview.ts";
 
 // Session editor
 export { editSession, type EditSessionInput } from "./commands/edit-session.ts";
@@ -53,7 +53,7 @@ export { monthKwh, monthTotal, sessionMonth, sessionsInMonth } from "./months.ts
 // Měsíce: month list and month detail
 export { listMonths, type MonthSummary } from "./month-overview.ts";
 export { monthDetail, type MonthDetail, type MonthSessionRow } from "./month-detail.ts";
-export { formatDay, formatMonth, SESSION_MODES } from "./month-format.ts";
+export { formatDay, formatMonth, SESSION_KINDS, SESSION_MODES } from "./month-format.ts";
 
 // Statement CSV (Vyúčtování)
 export { statement, type Statement } from "./statement.ts";

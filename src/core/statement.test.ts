@@ -45,19 +45,30 @@ describe("Statement CSV", () => {
 
     expect(csv.startsWith("﻿Datum;")).toBe(true);
     expect(csv.replaceAll("\r\n", "")).not.toMatch(/[\r\n]/);
-    expect(rows(csv)[0]).toBe("Datum;Způsob;Detail;kWh;Cena za kWh;Částka;Poznámka");
+    expect(rows(csv)[0]).toBe("Datum;Druh;Způsob;Detail;kWh;Cena za kWh;Částka;Poznámka");
   });
 
-  it("has one row per Session with Czech dates, decimal commas and the mode's Detail", () => {
+  it("has one row per Home Session with Czech dates, decimal commas and the mode's Detail", () => {
     let doc = docWithPrice("4,03");
     doc = log(doc, "2026-11-30", { mode: "pct", p1: "20", p2: "80" });
     doc = log(doc, "2026-11-05", { mode: "meter", start: "1250,5", end: "1268,9" });
     doc = log(doc, "2026-11-12", { mode: "kwh", kwh: "10" });
 
     expect(rows(statement(doc, "2026-11").csv).slice(1, 4)).toEqual([
-      "05.11.2026;Elektroměr od–do;1250,5 → 1268,9;18,40;4,03;74,15;",
-      "12.11.2026;Odečet;;10,00;4,03;40,30;",
-      "30.11.2026;Procenta baterie;20 → 80 % · 77 kWh · ztráty 12 %;51,74;4,03;208,51;",
+      "05.11.2026;Doma;Elektroměr od–do;1250,5 → 1268,9;18,40;4,03;74,15;",
+      "12.11.2026;Doma;Odečet;;10,00;4,03;40,30;",
+      "30.11.2026;Doma;Procenta baterie;20 → 80 % · 77 kWh · ztráty 12 %;51,74;4,03;208,51;",
+    ]);
+  });
+
+  it("writes a Public row without Způsob and Detail, with the effective price and the amount", () => {
+    let doc = docWithPrice("4,03");
+    doc = log(doc, "2026-11-10", { kind: "public", kwh: "51,74", amount: "494,95" }, "Ionity");
+    doc = log(doc, "2026-11-11", { kind: "public", kwh: "20", amount: "0" });
+
+    expect(rows(statement(doc, "2026-11").csv).slice(1, 3)).toEqual([
+      "10.11.2026;Veřejně;;;51,74;9,57;494,95;Ionity",
+      "11.11.2026;Veřejně;;;20,00;;0,00;",
     ]);
   });
 
@@ -65,7 +76,7 @@ describe("Statement CSV", () => {
     const doc = log(docWithPrice("4"), "2026-11-01", { mode: "meter", start: "10000", end: "11234,5" });
 
     expect(rows(statement(doc, "2026-11").csv)[1]).toBe(
-      "01.11.2026;Elektroměr od–do;10000 → 11234,5;1234,50;4,00;4938,00;",
+      "01.11.2026;Doma;Elektroměr od–do;10000 → 11234,5;1234,50;4,00;4938,00;",
     );
   });
 
@@ -74,7 +85,7 @@ describe("Statement CSV", () => {
     doc = log(doc, "2026-11-10", { mode: "kwh", kwh: "2" }, "", testContext(new Date(2026, 11, 2)));
     doc = log(doc, "2026-11-10", { mode: "kwh", kwh: "1" }, "", testContext(new Date(2026, 11, 1)));
 
-    expect(rows(statement(doc, "2026-11").csv).slice(1, 3).map((row) => row.split(";")[3])).toEqual([
+    expect(rows(statement(doc, "2026-11").csv).slice(1, 3).map((row) => row.split(";")[4])).toEqual([
       "1,00",
       "2,00",
     ]);
@@ -109,7 +120,7 @@ describe("Statement summary", () => {
   it("follows the Sessions after an empty row: Celkem only", () => {
     const lines = rows(statement(november(), "2026-11").csv);
 
-    expect(lines.slice(4)).toEqual(["", "Celkem;;;80,14;;322,96;", ""]);
+    expect(lines.slice(4)).toEqual(["", "Celkem;;;;80,14;;322,96;", ""]);
   });
 });
 

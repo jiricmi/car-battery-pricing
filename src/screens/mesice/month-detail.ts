@@ -5,7 +5,6 @@ import {
   formatDay,
   formatKwh,
   formatMonth,
-  formatPricePerKwh,
   monthDetail,
   type MonthDetail,
   type MonthSessionRow,
@@ -59,23 +58,22 @@ function sessionList(ctx: ScreenContext, detail: MonthDetail): HTMLElement {
   return h("ul", { class: "session-list" }, ...detail.sessions.map((row) => sessionRow(row, onOpen)));
 }
 
-/** One Session: date, inputs, `kWh × price = cost`, note; tapping it calls `onOpen`. */
+/**
+ * One Session, with a left stripe coloured by kind: date and cost, the
+ * detail line, note; tapping it calls `onOpen`.
+ */
 function sessionRow(row: MonthSessionRow, onOpen: (row: MonthSessionRow) => void): HTMLElement {
   const button = h(
     "button",
-    { class: "session-row session-row--button", type: "button" },
+    { class: `session-row session-row--button session-row--${row.kind}`, type: "button" },
     h(
       "span",
       { class: "session-row__head" },
       h("span", { class: "session-row__date" }, formatDay(row.date)),
       row.edited ? h("span", { class: "session-row__edited" }, "upraveno") : null,
+      h("span", { class: "session-row__cost" }, row.costText),
     ),
-    row.detail ? h("span", { class: "session-row__detail" }, row.detail) : null,
-    h(
-      "span",
-      { class: "session-row__cost" },
-      `${formatKwh(row.kwh)} × ${formatPricePerKwh(row.price)} = ${formatCost(row.cost)}`,
-    ),
+    h("span", { class: "session-row__detail" }, row.detail),
     row.note ? h("span", { class: "session-row__note" }, row.note) : null,
   );
   button.addEventListener("click", () => onOpen(row));

@@ -1,8 +1,14 @@
 // The Statement (UI "Vyúčtování") of one month as a CSV for Czech Excel and
 // Google Sheets (docs/spec.md §7).
-import type { Doc, Session } from "./doc.ts";
+import type { Doc, HomeSession, Session } from "./doc.ts";
 import { formatCost, formatKwh, formatTyped } from "./format.ts";
-import { formatMonth, formatSessionInputs, sessionModeLabel } from "./month-format.ts";
+import {
+  effectivePrice,
+  formatMonth,
+  formatSessionInputs,
+  sessionKindLabel,
+  sessionModeLabel,
+} from "./month-format.ts";
 import { monthSessionsInOrder } from "./month-detail.ts";
 import { monthKwh, monthTotal } from "./months.ts";
 import { roundHalfAwayFromZero } from "./money.ts";
@@ -18,7 +24,7 @@ export type Statement = {
 };
 
 const BOM = "﻿";
-const HEADER = ["Datum", "Způsob", "Detail", "kWh", "Cena za kWh", "Částka", "Poznámka"];
+const HEADER = ["Datum", "Druh", "Způsob", "Detail", "kWh", "Cena za kWh", "Částka", "Poznámka"];
 
 /**
  * The Statement of `month` ("YYYY-MM"): one row per Session, sorted by date
@@ -39,13 +45,16 @@ export function statement(doc: Doc, month: string): Statement {
   };
 }
 
+/** Home: mode, Detail, the price snapshot. Public: no mode or Detail, the effective price (empty when free). */
 function sessionRow(session: Session): string[] {
+  const kindFields =
+    session.kind === "public"
+      ? ["", "", decimal(session.kwh, 2), optionalDecimal(effectivePrice(session.kwh, session.amount))]
+      : [sessionModeLabel(session.mode), detail(session), decimal(session.kwh, 2), decimal(session.price, 2)];
   return [
     csvDate(session.date),
-    sessionModeLabel(session.mode),
-    detail(session),
-    decimal(session.kwh, 2),
-    decimal(session.price, 2),
+    sessionKindLabel(session.kind),
+    ...kindFields,
     decimal(sessionCost(session), 2),
     session.note,
   ];
@@ -53,11 +62,11 @@ function sessionRow(session: Session): string[] {
 
 /** `Celkem`: Σ kWh and the Month total, label under Datum. */
 function summaryRows(doc: Doc, month: string): string[][] {
-  return [["Celkem", "", "", decimal(monthKwh(doc, month), 2), "", decimal(monthTotal(doc, month), 2), ""]];
+  return [["Celkem", "", "", "", decimal(monthKwh(doc, month), 2), "", decimal(monthTotal(doc, month), 2), ""]];
 }
 
 /** pct `20 → 80 % · 77 kWh · ztráty 12 %` (the snapshot), meter `1250,5 → 1268,9`, kwh empty. */
-function detail(session: Session): string {
+function detail(session: HomeSession): string {
   const inputs = formatSessionInputs(session);
   if (session.mode !== "pct") return inputs;
   return `${inputs} · ${formatTyped(session.cap)} kWh · ztráty ${formatTyped(session.loss)} %`;
@@ -72,6 +81,11 @@ function csvDate(date: string): string {
 /** Decimal comma, no thousands separator, exactly `decimals` decimals: 1234.5 → "1234,50". */
 function decimal(value: number, decimals: number): string {
   return roundHalfAwayFromZero(value, decimals).toFixed(decimals).replace(".", ",");
+}
+
+/** Like `decimal` with 2 decimals; `null` gives an empty field. */
+function optionalDecimal(value: number | null): string {
+  return value === null ? "" : decimal(value, 2);
 }
 
 /** RFC 4180: quote a field containing `;`, `"` or a line break, doubling its quotes. */

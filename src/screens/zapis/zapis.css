@@ -70,6 +70,20 @@
   font-weight: 600;
 }
 
+.mode-switch[hidden] {
+  display: none;
+}
+
+/* Doma / Veřejně: two options, a bit larger than the mode switch under it. */
+.mode-switch--kinds {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.mode-switch--kinds .mode-switch__option {
+  min-height: 52px;
+  font-size: 1.0625rem;
+}
+
 .zapis__battery {
   margin: -4px 0 12px;
 }

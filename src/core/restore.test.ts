@@ -49,11 +49,19 @@ describe("import preview (spec case 21)", () => {
     // Logged out of date order: the range comes from the dates, not the order.
     const backup = docWithSessions(["2026-11-15", "2026-10-03", "2026-11-28"]);
 
-    expect(backupSummary(backup)).toEqual({ sessions: 3, from: "2026-10-03", to: "2026-11-28" });
+    expect(backupSummary(backup)).toEqual({ sessions: 3, home: 3, public: 0, from: "2026-10-03", to: "2026-11-28" });
+  });
+
+  it("splits the count into Home and Public", () => {
+    const ctx = testContext();
+    let backup = docWithSessions(["2026-11-15", "2026-11-16"], ctx);
+    backup = apply(logSession(backup, { date: "2026-11-20", note: "", inputs: { kind: "public", kwh: "20", amount: "0" } }, ctx));
+
+    expect(backupSummary(backup)).toMatchObject({ sessions: 3, home: 2, public: 1 });
   });
 
   it("has no date range when the Backup holds no Sessions", () => {
-    expect(backupSummary(defaultDoc())).toEqual({ sessions: 0, from: null, to: null });
+    expect(backupSummary(defaultDoc())).toEqual({ sessions: 0, home: 0, public: 0, from: null, to: null });
   });
 });
 

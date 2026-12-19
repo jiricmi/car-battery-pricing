@@ -5,20 +5,21 @@ import {
   formatKwh,
   formatUpTo2Decimals,
   localDate,
+  loggedToast,
   logPreview,
   logSession,
   logSessionInput,
   monthKwh,
   monthTotal,
   PRICE_NOT_SET,
-  sessionCost,
+  SESSION_KINDS,
   SESSION_MODES,
 } from "../core/index.ts";
 import { h } from "../app/dom.ts";
 import { field } from "../app/field.ts";
 import type { ScreenContext, TabScreen } from "../app/screen.ts";
 import { showToast } from "../app/toast.ts";
-import { MODE_FIELDS, type ModeField } from "./session-modes.ts";
+import { MODE_FIELDS, PUBLIC_FIELDS, type ModeField, type PublicField } from "./session-modes.ts";
 import { firstRunCard } from "./zapis/first-run.ts";
 import { clearDraft, currentDraft, type ZapisDraft } from "./zapis/draft.ts";
 
@@ -53,11 +54,12 @@ function logForm(ctx: ScreenContext): HTMLElement {
   const draft = currentDraft(ctx.app.context().now);
   const priceSet = doc.settings.price !== null;
 
-  const modeFields = h("div", { class: "zapis__mode-fields" });
+  const kindFields = h("div", { class: "zapis__mode-fields" });
   const batteryLine = batteryInfo(ctx);
   const preview = h("p", { class: "zapis__preview", "aria-live": "polite" });
   const error = h("p", { class: "field__error zapis__error", "aria-live": "polite" });
   const submit = h("button", { class: "button button--primary zapis__submit", type: "submit" }, "Zapsat nabíjení");
+  const missingPrice = priceSet ? null : priceHint(ctx);
 
   const date = h("input", {
     class: "field__input",
@@ -82,25 +84,45 @@ function logForm(ctx: ScreenContext): HTMLElement {
     draft.note = note.value;
   });
 
+  const kindSwitch = h("div", { class: "mode-switch mode-switch--kinds", role: "radiogroup", "aria-label": "Druh nabíjení" });
+  for (const { kind, label } of SESSION_KINDS) {
+    const button = h("button", { class: "mode-switch__option", type: "button", role: "radio" }, label);
+    button.addEventListener("click", () => {
+      draft.kind = kind;
+      renderKind();
+      update();
+    });
+    kindSwitch.append(button);
+  }
+
   const modeSwitch = h("div", { class: "mode-switch", role: "radiogroup", "aria-label": "Způsob zápisu" });
   for (const { mode, label } of SESSION_MODES) {
     const button = h("button", { class: "mode-switch__option", type: "button", role: "radio" }, label);
     button.addEventListener("click", () => {
       draft.mode = mode;
-      renderMode();
+      renderKind();
       update();
     });
     modeSwitch.append(button);
   }
 
-  function renderMode(): void {
+  /** Shows the active kind's inputs (for Home the active mode's), each kind's typed values kept. */
+  function renderKind(): void {
+    const home = draft.kind === "home";
+    kindSwitch.querySelectorAll<HTMLButtonElement>(".mode-switch__option").forEach((button, index) => {
+      button.setAttribute("aria-checked", String(SESSION_KINDS[index]?.kind === draft.kind));
+    });
     modeSwitch.querySelectorAll<HTMLButtonElement>(".mode-switch__option").forEach((button, index) => {
       button.setAttribute("aria-checked", String(SESSION_MODES[index]?.mode === draft.mode));
     });
-    modeFields.replaceChildren(
-      ...MODE_FIELDS[draft.mode].map(({ field, label, placeholder }) => numberField(draft, field, label, placeholder, update)),
+    modeSwitch.hidden = !home;
+    kindFields.replaceChildren(
+      ...(home
+        ? MODE_FIELDS[draft.mode].map((spec) => numberField(draft, spec, update))
+        : PUBLIC_FIELDS.map((spec) => numberField(draft, spec, update))),
     );
-    batteryLine.hidden = draft.mode !== "pct";
+    batteryLine.hidden = !home || draft.mode !== "pct";
+    if (missingPrice) missingPrice.hidden = !home;
   }
 
   /** Shows the core's preview and whether the Session can be logged. */
@@ -114,15 +136,16 @@ function logForm(ctx: ScreenContext): HTMLElement {
   const form = h(
     "form",
     { class: "card zapis", novalidate: true },
+    kindSwitch,
     modeSwitch,
     field("zapis-date", "Datum", date),
-    modeFields,
+    kindFields,
     batteryLine,
     field("zapis-note", "Poznámka", note),
     preview,
     error,
     submit,
-    priceSet ? null : priceHint(ctx),
+    missingPrice,
   );
 
   form.addEventListener("submit", async (event) => {
@@ -136,21 +159,19 @@ function logForm(ctx: ScreenContext): HTMLElement {
       return;
     }
     const logged = result.doc.sessions[result.doc.sessions.length - 1];
-    if (logged) showToast(`Zapsáno: ${formatKwh(logged.kwh)} · ${formatCost(sessionCost(logged))}`);
+    if (logged) showToast(loggedToast(logged));
     clearDraft(ctx.app.context().now);
     ctx.nav.refresh();
   });
 
-  renderMode();
+  renderKind();
   update();
   return form;
 }
 
 function numberField(
   draft: ZapisDraft,
-  name: ModeField,
-  label: string,
-  placeholder: string,
+  { field: name, label, placeholder, hint }: { field: ModeField | PublicField; label: string; placeholder: string; hint?: string },
   onInput: () => void,
 ): HTMLElement {
   const id = `zapis-${name}`;
@@ -167,7 +188,7 @@ function numberField(
     draft[name] = input.value;
     onInput();
   });
-  return field(id, label, input);
+  return field(id, label, input, hint ? h("p", { class: "field__hint" }, hint) : null);
 }
 
 /** pct mode only: "Baterie 77 kWh, ztráty 12 % · Změnit" ("Změnit" → Nastavení). */
@@ -183,7 +204,7 @@ function batteryInfo(ctx: ScreenContext): HTMLElement {
   );
 }
 
-/** Shown instead of a usable button while the price isn't set. */
+/** Shown on Doma instead of a usable button while the price isn't set; Veřejně logs without it. */
 function priceHint(ctx: ScreenContext): HTMLElement {
   const link = h("button", { class: "zapis__link", type: "button" }, PRICE_NOT_SET);
   link.addEventListener("click", () => ctx.nav.selectTab("nastaveni"));

@@ -11,6 +11,8 @@
   --accent: #0a6c5a;
   --accent-text: #ffffff;
   --danger: #b3261e;
+  /* Public Sessions; Home ones use --accent. */
+  --public: #2f62c9;
 
   --inset-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
   --inset-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
@@ -36,6 +38,7 @@
     --accent: #4fc3a8;
     --accent-text: #0b1d18;
     --danger: #c4413a;
+    --public: #7ea6ff;
   }
 }
 

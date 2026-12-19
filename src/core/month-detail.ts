@@ -1,7 +1,8 @@
 // The month detail of Měsíce (docs/spec.md §5.2): its Sessions as display
 // rows and its totals.
-import type { Doc, Session, SessionMode } from "./doc.ts";
-import { formatSessionInputs } from "./month-format.ts";
+import type { Doc, Session, SessionKind } from "./doc.ts";
+import { formatKwh, formatPricePerKwh } from "./format.ts";
+import { effectivePrice, formatSessionCost, formatSessionInputs } from "./month-format.ts";
 import { monthKwh, monthTotal, sessionsInMonth } from "./months.ts";
 import { sessionCost } from "./session-calc.ts";
 
@@ -10,15 +11,17 @@ export type MonthSessionRow = {
   id: string;
   /** "YYYY-MM-DD". */
   date: string;
-  mode: SessionMode;
-  /** The inputs: pct "20 → 80 %", meter "1250,5 → 1268,9", kwh "". */
+  kind: SessionKind;
+  /**
+   * The detail line: Home "20 → 80 % · 51,74 kWh · 4,03 Kč/kWh" (meter
+   * readings, or just kWh and price in kwh mode); Public "38,40 kWh ·
+   * 9,50 Kč/kWh · veřejně", without the price when free.
+   */
   detail: string;
-  /** 2 dp. */
-  kwh: number;
-  /** Price per kWh snapshot. */
-  price: number;
-  /** kwh × price, unrounded (display with 2 dp). */
+  /** Session cost, unrounded. */
   cost: number;
+  /** "208,51 Kč", or "zdarma" for a free Public Session. */
+  costText: string;
   note: string;
   /** Edited after logging ("upraveno"). */
   edited: boolean;
@@ -62,13 +65,24 @@ function sessionRow(session: Session): MonthSessionRow {
   return {
     id: session.id,
     date: session.date,
-    mode: session.mode,
-    detail: formatSessionInputs(session),
-    kwh: session.kwh,
-    price: session.price,
+    kind: session.kind,
+    detail: detailLine(session),
     cost: sessionCost(session),
+    costText: formatSessionCost(session),
     note: session.note,
     edited: session.updated !== undefined,
     session,
   };
+}
+
+function detailLine(session: Session): string {
+  if (session.kind === "public") {
+    const effective = effectivePrice(session.kwh, session.amount);
+    return [formatKwh(session.kwh), effective === null ? "" : formatPricePerKwh(effective), "veřejně"]
+      .filter((part) => part !== "")
+      .join(" · ");
+  }
+  return [formatSessionInputs(session), formatKwh(session.kwh), formatPricePerKwh(session.price)]
+    .filter((part) => part !== "")
+    .join(" · ");
 }

@@ -60,6 +60,12 @@
   display: none;
 }
 
+.field__hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
 .button {
   min-height: 44px;
   padding: 8px 20px;

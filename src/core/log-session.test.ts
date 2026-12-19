@@ -4,6 +4,7 @@ import {
   currentMonth,
   formatCost,
   loadDocument,
+  loggedToast,
   logPreview,
   logSession,
   logSessionInput,
@@ -52,6 +53,75 @@ function meterInput(start: string, end: string): LogSessionInput {
 function kwhInput(kwh: string, date = "2026-11-30"): LogSessionInput {
   return { date, note: "", inputs: { mode: "kwh", kwh } };
 }
+
+function publicInput(kwh: string, amount: string, date = "2026-11-30"): LogSessionInput {
+  return { date, note: "", inputs: { kind: "public", kwh, amount } };
+}
+
+describe("logging a Public Session (spec case 5)", () => {
+  it("stores the kWh rounded to 2 dp and the amount from the receipt, without price or mode", () => {
+    const doc = docWithPrice();
+    const ctx = testContext();
+
+    const after = apply(logSession(doc, { ...publicInput("38,404", "364,8"), note: " Ionity " }, ctx));
+
+    expect(after.sessions).toEqual([
+      {
+        id: "id-1",
+        date: "2026-11-30",
+        kind: "public",
+        kwh: 38.4,
+        amount: 364.8,
+        note: "Ionity",
+        created: ctx.now.toISOString(),
+      },
+    ]);
+    expect(sessionCost(after.sessions[0]!)).toBe(364.8);
+  });
+
+  it("logs amount 0 as a free Session costing 0", () => {
+    const after = apply(logSession(docWithPrice(), publicInput("20", "0"), testContext()));
+
+    expect(after.sessions[0]).toMatchObject({ kind: "public", kwh: 20, amount: 0 });
+    expect(sessionCost(after.sessions[0]!)).toBe(0);
+  });
+
+  it.each([
+    ["kWh 0", "0", "100", "Množství musí být větší než 0 kWh."],
+    ["negative kWh", "-3", "100", "Množství musí být větší než 0 kWh."],
+    ["empty kWh", "", "100", "Zadejte množství v kWh."],
+    ["kWh not a number", "hodně", "100", "Množství musí být číslo, např. 12,5."],
+    ["empty amount", "20", " ", "Zadejte zaplacenou částku."],
+    ["a negative amount", "20", "-1", "Částka nemůže být záporná."],
+    ["an amount with 3 decimals", "20", "12,345", "Částka může mít nejvýš 2 desetinná místa."],
+    ["amount not a number", "20", "dvě stě", "Částka musí být číslo, např. 380."],
+  ])("rejects %s", (_case, kwh, amount, error) => {
+    expect(logSession(docWithPrice(), publicInput(kwh, amount), testContext())).toEqual({ ok: false, error });
+  });
+
+  it("rejects a future date", () => {
+    expect(logSession(docWithPrice(), publicInput("20", "100", "2026-12-01"), testContext())).toEqual({
+      ok: false,
+      error: "Datum nemůže být v budoucnosti.",
+    });
+  });
+});
+
+describe("the Price per kWh not set (spec case 9)", () => {
+  function defaultDoc(): Doc {
+    const loaded = loadDocument(null, testContext());
+    if (!loaded.ok) throw new Error("the default document always loads");
+    return loaded.doc;
+  }
+
+  it("blocks a Home Session but not a Public one", () => {
+    expect(logSession(defaultDoc(), kwhInput("10"), testContext())).toEqual({
+      ok: false,
+      error: "Nejdřív nastavte cenu za kWh",
+    });
+    expect(apply(logSession(defaultDoc(), publicInput("20", "100"), testContext())).sessions).toHaveLength(1);
+  });
+});
 
 describe("logging a Session in Procenta baterie mode", () => {
   it("stores 20 → 80 % of 77 kWh with 12 % losses as 51,74 kWh with the price, cap and loss snapshot", () => {
@@ -225,7 +295,7 @@ describe("snapshots (spec case 7)", () => {
 
     const after = apply(logSession(repriced, pctInput("20", "80"), testContext()));
 
-    expect(after.sessions.map((session) => session.price)).toEqual([4.03, 4.5]);
+    expect(after.sessions).toMatchObject([{ price: 4.03 }, { price: 4.5 }]);
     expect(monthTotal(after, "2026-11")).toBeCloseTo(441.3422, 10); // 208,5122 + 232,83
   });
 });
@@ -296,6 +366,9 @@ describe("the live preview on Zápis", () => {
     return {
       date: "2026-11-30",
       note: "",
+      kind: "home",
+      publicKwh: "",
+      amount: "",
       mode: "pct",
       p1: "",
       p2: "",
@@ -375,10 +448,76 @@ describe("the live preview on Zápis", () => {
   });
 
   it("gives logSession the active mode's fields only", () => {
-    expect(logSessionInput(draft({ mode: "kwh", kwh: "12,5", p1: "20", note: "x" }))).toEqual({
+    expect(logSessionInput(draft({ mode: "kwh", kwh: "12,5", p1: "20", note: "x", publicKwh: "7" }))).toEqual({
       date: "2026-11-30",
       note: "x",
       inputs: { mode: "kwh", kwh: "12,5" },
     });
+  });
+
+  it("gives logSession the Public fields only on Veřejně, the Home ones kept aside", () => {
+    expect(logSessionInput(draft({ kind: "public", publicKwh: "51,74", amount: "494,95", kwh: "12,5" }))).toEqual({
+      date: "2026-11-30",
+      note: "",
+      inputs: { kind: "public", kwh: "51,74", amount: "494,95" },
+    });
+  });
+
+  it("shows a Public Session as kWh for the amount with the effective price", () => {
+    const preview = logPreview(docWithPrice(), draft({ kind: "public", publicKwh: "51,74", amount: "494,95" }), testContext());
+
+    expect(preview).toEqual({
+      canLog: true,
+      kwh: 51.74,
+      price: null,
+      cost: 494.95,
+      text: "51,74 kWh za 494,95 Kč (9,57 Kč/kWh)",
+      error: "",
+    });
+  });
+
+  it("shows a free Public Session as zdarma", () => {
+    const preview = logPreview(docWithPrice(), draft({ kind: "public", publicKwh: "20", amount: "0" }), testContext());
+
+    expect(preview).toMatchObject({ canLog: true, text: "20,00 kWh zdarma", error: "" });
+  });
+
+  it("lets a Public Session be logged while the price isn't set", () => {
+    const loaded = loadDocument(null, testContext());
+    if (!loaded.ok) throw new Error("the default document always loads");
+
+    const preview = logPreview(loaded.doc, draft({ kind: "public", publicKwh: "20", amount: "100" }), testContext());
+
+    expect(preview).toMatchObject({ canLog: true, text: "20,00 kWh za 100,00 Kč (5,00 Kč/kWh)", error: "" });
+  });
+
+  it("stays quiet on an untouched Veřejně form even with Home inputs typed", () => {
+    expect(logPreview(docWithPrice(), draft({ kind: "public", p1: "20", p2: "80" }), testContext())).toMatchObject({
+      canLog: false,
+      text: "",
+      error: "",
+    });
+  });
+
+  it("explains a missing amount once the kWh is typed", () => {
+    expect(logPreview(docWithPrice(), draft({ kind: "public", publicKwh: "20" }), testContext())).toMatchObject({
+      canLog: false,
+      text: "",
+      error: "Zadejte zaplacenou částku.",
+    });
+  });
+});
+
+describe("the toast after logging", () => {
+  it("names the kind with the kWh and the cost", () => {
+    let doc = apply(logSession(docWithPrice("4,03"), pctInput("20", "80"), testContext()));
+    doc = apply(logSession(doc, publicInput("51,74", "494,95"), testContext()));
+    doc = apply(logSession(doc, publicInput("20", "0"), testContext()));
+
+    expect(doc.sessions.map(loggedToast)).toEqual([
+      "Zapsáno doma: 51,74 kWh · 208,51 Kč",
+      "Zapsáno veřejně: 51,74 kWh · 494,95 Kč",
+      "Zapsáno veřejně: 20,00 kWh · zdarma",
+    ]);
   });
 });
