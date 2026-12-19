@@ -9,6 +9,8 @@ import {
   isPickedOperator,
   operatorGroups,
   operatorPicker,
+  placeSuggestions,
+  prefillFromPlace,
   RATED_POWER_PICKS,
   type Doc,
   type OperatorOption,
@@ -21,7 +23,7 @@ import { field } from "../app/field.ts";
 export type PublicDetailsViewOptions = {
   /** Prefix of the inputs' IDs, e.g. "zapis" or "session". */
   idPrefix: string;
-  /** The document, for the Operators ordered by use (all Sessions). */
+  /** The document, for the Places and Operators ordered by use (all Sessions). */
   doc: Doc;
   /** The details as typed so far. */
   details: PublicDetailsDraft;
@@ -37,24 +39,72 @@ export function publicDetailsView({ idPrefix, doc, details, onChange }: PublicDe
     onChange(current);
   };
 
+  const operator = operatorField(idPrefix, doc, () => current, change);
+  const ratedPower = ratedPowerInput(idPrefix, () => current, change);
+  // A tapped Place may prefill the Operator and Rated power.
+  const place = placeInput(idPrefix, doc, () => current, change, () => {
+    operator.render();
+    ratedPower.render();
+  });
+
+  return h("div", { class: "public-details" }, place, operator.element, ratedPower.element);
+}
+
+/** A part of the view that redraws from the current details. */
+type DetailsPart = { element: HTMLElement; render: () => void };
+
+/**
+ * Místo: a text field and under it up to 3 Places from history (with nothing
+ * typed the most used, while typing the matching ones). Tapping one fills
+ * it in and prefills the empty Operator and Rated power; typing alone
+ * never prefills. Only the chips redraw while typing, so the field keeps
+ * its focus.
+ */
+function placeInput(
+  idPrefix: string,
+  doc: Doc,
+  details: () => PublicDetailsDraft,
+  change: (next: Partial<PublicDetailsDraft>) => void,
+  onPrefilled: () => void,
+): HTMLElement {
   const placeId = `${idPrefix}-place`;
-  const place = h("input", {
+  const input = h("input", {
     class: "field__input",
     id: placeId,
     type: "text",
     autocomplete: "off",
     placeholder: "např. Humpolec, Shell u D1",
-    value: current.place,
+    value: details().place,
   });
-  place.addEventListener("input", () => change({ place: place.value }));
+  const suggestions = h("div");
 
-  return h(
-    "div",
-    { class: "public-details" },
-    field(placeId, "Místo (nepovinné)", place),
-    operatorField(idPrefix, doc, () => current, change),
-    ratedPowerInput(idPrefix, () => current, change),
-  );
+  const pick = (place: string): void => {
+    change(prefillFromPlace(doc, place, details()));
+    input.value = place;
+    renderSuggestions();
+    onPrefilled();
+  };
+
+  function renderSuggestions(): void {
+    const places = placeSuggestions(doc, details().place);
+    const chips = places.map((place) => actionChip(place, () => pick(place), "place"));
+    suggestions.replaceChildren(...(chips.length > 0 ? [chipRow(...chips)] : []));
+  }
+
+  input.addEventListener("input", () => {
+    change({ place: input.value });
+    renderSuggestions();
+  });
+
+  renderSuggestions();
+  return field(placeId, "Místo (nepovinné)", input, suggestions);
+}
+
+/** A chip that is an action, not a toggle (a Place from history, "Další… (N)"). */
+function actionChip(label: string, onTap: () => void, modifier: string): HTMLElement {
+  const button = chip(label, false, onTap, modifier);
+  button.removeAttribute("aria-pressed");
+  return button;
 }
 
 /**
@@ -68,7 +118,7 @@ function operatorField(
   doc: Doc,
   details: () => PublicDetailsDraft,
   change: (next: Partial<PublicDetailsDraft>) => void,
-): HTMLElement {
+): DetailsPart {
   const groups = operatorGroups(doc);
   const labelId = `${idPrefix}-operator-label`;
   const otherId = `${idPrefix}-operator-other`;
@@ -95,10 +145,12 @@ function operatorField(
     const czech = picker.collapsed.map(optionChip);
     if (expanded) czech.push(...picker.rest.map(optionChip));
     else
-      czech.push(moreChip(picker.hiddenCount, () => {
-        expanded = true;
-        render();
-      }));
+      czech.push(
+        actionChip(`Další… (${picker.hiddenCount})`, () => {
+          expanded = true;
+          render();
+        }, "more"),
+      );
 
     const other = h("input", {
       class: "field__input",
@@ -124,7 +176,7 @@ function operatorField(
   }
 
   render();
-  return box;
+  return { element: box, render };
 }
 
 /** A titled group of chips. */
@@ -137,12 +189,6 @@ function chipGroup(title: string | null, chips: HTMLElement[]): HTMLElement {
   );
 }
 
-/** "Další… (N)": an action, not a toggle. */
-function moreChip(hidden: number, onTap: () => void): HTMLElement {
-  const more = chip(`Další… (${hidden})`, false, onTap, "more");
-  more.removeAttribute("aria-pressed");
-  return more;
-}
 
 /**
  * Výkon stanice: a chip per quick pick and `jiný` with its own kW field.
@@ -153,7 +199,7 @@ function ratedPowerInput(
   idPrefix: string,
   details: () => PublicDetailsDraft,
   change: (next: Partial<PublicDetailsDraft>) => void,
-): HTMLElement {
+): DetailsPart {
   const labelId = `${idPrefix}-power-label`;
   const content = h("div");
 
@@ -193,10 +239,11 @@ function ratedPowerInput(
   }
 
   render();
-  return h(
+  const element = h(
     "div",
     { class: "field", role: "group", "aria-labelledby": labelId },
     h("div", { class: "field__label", id: labelId }, "Výkon stanice"),
     content,
   );
+  return { element, render };
 }
