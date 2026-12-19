@@ -17,6 +17,7 @@ import { field } from "../app/field.ts";
 import type { ScreenContext, TabScreen } from "../app/screen.ts";
 import { showToast } from "../app/toast.ts";
 import { MODE_FIELDS, PUBLIC_FIELDS, type ModeField, type PublicField } from "./session-modes.ts";
+import { publicDetailsView } from "./public-details.ts";
 import { sessionSwitches } from "./session-switches.ts";
 import { firstRunCard } from "./zapis/first-run.ts";
 import { clearDraft, currentDraft, type ZapisDraft } from "./zapis/draft.ts";
@@ -53,6 +54,15 @@ function logForm(ctx: ScreenContext): HTMLElement {
   const priceSet = doc.settings.price !== null;
 
   const kindFields = h("div", { class: "zapis__mode-fields" });
+  // Kept in the draft while on Doma, cleared with the other inputs after logging.
+  const publicDetails = publicDetailsView({
+    idPrefix: "zapis",
+    details: draft.details,
+    onChange: (details) => {
+      draft.details = details;
+      update();
+    },
+  });
   const batteryLine = batteryInfo(ctx);
   const preview = h("p", { class: "zapis__preview", "aria-live": "polite" });
   const error = h("p", { class: "field__error zapis__error", "aria-live": "polite" });
@@ -104,6 +114,7 @@ function logForm(ctx: ScreenContext): HTMLElement {
         ? MODE_FIELDS[draft.mode].map((spec) => numberField(draft, spec, update))
         : PUBLIC_FIELDS.map((spec) => numberField(draft, spec, update))),
     );
+    publicDetails.hidden = home;
     batteryLine.hidden = !home || draft.mode !== "pct";
     if (missingPrice) missingPrice.hidden = !home;
   }
@@ -123,6 +134,7 @@ function logForm(ctx: ScreenContext): HTMLElement {
     switches.modeSwitch,
     field("zapis-date", "Datum", date),
     kindFields,
+    publicDetails,
     batteryLine,
     field("zapis-note", "Poznámka", note),
     preview,
