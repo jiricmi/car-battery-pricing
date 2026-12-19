@@ -12,8 +12,6 @@ import {
   formatMonthTitle,
   localDate,
   sessionEditDraft,
-  SESSION_KINDS,
-  SESSION_MODES,
   sessionEditImpact,
   withDraftField,
   withDraftKind,
@@ -27,6 +25,7 @@ import type { Page, ScreenContext } from "../../app/screen.ts";
 import { showToast } from "../../app/toast.ts";
 import { twoStepButton } from "../../app/two-step-button.ts";
 import { MODE_FIELDS, PUBLIC_FIELDS, type ModeField, type PublicField } from "../session-modes.ts";
+import { sessionSwitches } from "../session-switches.ts";
 
 type TextField = ModeField | PublicField | "price" | "cap" | "loss" | "note";
 
@@ -78,27 +77,18 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
     update();
   });
 
-  const kindSwitch = h("div", { class: "mode-switch mode-switch--kinds", role: "radiogroup", "aria-label": "Druh nabíjení" });
-  for (const { kind, label } of SESSION_KINDS) {
-    const button = h("button", { class: "mode-switch__option", type: "button", role: "radio" }, label);
-    button.addEventListener("click", () => {
+  const switches = sessionSwitches(
+    (kind) => {
       set(withDraftKind(ctx.app.doc, draft, kind));
       renderKind();
       update();
-    });
-    kindSwitch.append(button);
-  }
-
-  const modeSwitch = h("div", { class: "mode-switch", role: "radiogroup", "aria-label": "Způsob zápisu" });
-  for (const { mode, label } of SESSION_MODES) {
-    const button = h("button", { class: "mode-switch__option", type: "button", role: "radio" }, label);
-    button.addEventListener("click", () => {
+    },
+    (mode) => {
       set(withDraftMode(ctx.app.doc, draft, mode));
       renderKind();
       update();
-    });
-    modeSwitch.append(button);
-  }
+    },
+  );
 
   const textInput = (name: TextField, label: string, placeholder: string, decimal = true, ...extra: (Node | null)[]): HTMLElement => {
     const id = `session-${name}`;
@@ -124,13 +114,7 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
    */
   function renderKind(): void {
     const home = draft.kind === "home";
-    kindSwitch.querySelectorAll<HTMLButtonElement>(".mode-switch__option").forEach((button, index) => {
-      button.setAttribute("aria-checked", String(SESSION_KINDS[index]?.kind === draft.kind));
-    });
-    modeSwitch.querySelectorAll<HTMLButtonElement>(".mode-switch__option").forEach((button, index) => {
-      button.setAttribute("aria-checked", String(SESSION_MODES[index]?.mode === draft.mode));
-    });
-    modeSwitch.hidden = !home;
+    switches.show(draft.kind, draft.mode);
     snapshotCard.hidden = !home;
     modeFields.replaceChildren(
       ...(home
@@ -221,9 +205,9 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
       h(
         "div",
         { class: "card" },
-        kindSwitch,
+        switches.kindSwitch,
         field("session-date", "Datum", date),
-        modeSwitch,
+        switches.modeSwitch,
         modeFields,
         textInput("note", "Poznámka", "", false),
       ),

@@ -11,14 +11,13 @@ import {
   logSessionInput,
   monthSums,
   PRICE_NOT_SET,
-  SESSION_KINDS,
-  SESSION_MODES,
 } from "../core/index.ts";
 import { h } from "../app/dom.ts";
 import { field } from "../app/field.ts";
 import type { ScreenContext, TabScreen } from "../app/screen.ts";
 import { showToast } from "../app/toast.ts";
 import { MODE_FIELDS, PUBLIC_FIELDS, type ModeField, type PublicField } from "./session-modes.ts";
+import { sessionSwitches } from "./session-switches.ts";
 import { firstRunCard } from "./zapis/first-run.ts";
 import { clearDraft, currentDraft, type ZapisDraft } from "./zapis/draft.ts";
 
@@ -83,38 +82,23 @@ function logForm(ctx: ScreenContext): HTMLElement {
     draft.note = note.value;
   });
 
-  const kindSwitch = h("div", { class: "mode-switch mode-switch--kinds", role: "radiogroup", "aria-label": "Druh nabíjení" });
-  for (const { kind, label } of SESSION_KINDS) {
-    const button = h("button", { class: "mode-switch__option", type: "button", role: "radio" }, label);
-    button.addEventListener("click", () => {
+  const switches = sessionSwitches(
+    (kind) => {
       draft.kind = kind;
       renderKind();
       update();
-    });
-    kindSwitch.append(button);
-  }
-
-  const modeSwitch = h("div", { class: "mode-switch", role: "radiogroup", "aria-label": "Způsob zápisu" });
-  for (const { mode, label } of SESSION_MODES) {
-    const button = h("button", { class: "mode-switch__option", type: "button", role: "radio" }, label);
-    button.addEventListener("click", () => {
+    },
+    (mode) => {
       draft.mode = mode;
       renderKind();
       update();
-    });
-    modeSwitch.append(button);
-  }
+    },
+  );
 
   /** Shows the active kind's inputs (for Home the active mode's), each kind's typed values kept. */
   function renderKind(): void {
     const home = draft.kind === "home";
-    kindSwitch.querySelectorAll<HTMLButtonElement>(".mode-switch__option").forEach((button, index) => {
-      button.setAttribute("aria-checked", String(SESSION_KINDS[index]?.kind === draft.kind));
-    });
-    modeSwitch.querySelectorAll<HTMLButtonElement>(".mode-switch__option").forEach((button, index) => {
-      button.setAttribute("aria-checked", String(SESSION_MODES[index]?.mode === draft.mode));
-    });
-    modeSwitch.hidden = !home;
+    switches.show(draft.kind, draft.mode);
     kindFields.replaceChildren(
       ...(home
         ? MODE_FIELDS[draft.mode].map((spec) => numberField(draft, spec, update))
@@ -135,8 +119,8 @@ function logForm(ctx: ScreenContext): HTMLElement {
   const form = h(
     "form",
     { class: "card zapis", novalidate: true },
-    kindSwitch,
-    modeSwitch,
+    switches.kindSwitch,
+    switches.modeSwitch,
     field("zapis-date", "Datum", date),
     kindFields,
     batteryLine,
