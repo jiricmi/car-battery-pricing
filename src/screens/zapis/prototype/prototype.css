@@ -1,0 +1,91 @@
+/* PROTOTYPE (throwaway, never merge) */
+
+.proto-kind-big .mode-switch__option {
+  min-height: 52px;
+  font-size: 1.0625rem;
+}
+
+.proto-grid-switch .mode-switch__option:nth-child(3) {
+  border-inline-start: 0;
+}
+
+.proto-grid-switch .mode-switch__option:nth-child(n + 3) {
+  border-top: 1px solid var(--border);
+}
+
+.proto-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.proto-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 150px;
+  margin: 0;
+  text-align: start;
+  cursor: pointer;
+}
+
+.proto-tile__title {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.proto-tile__sum {
+  font-size: 1.375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.proto-tile__cta {
+  margin-top: auto;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.proto-chips {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.proto-chip {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  font-variant-numeric: tabular-nums;
+}
+
+.proto-panel {
+  margin: 32px 0 120px;
+  padding: 12px;
+  border: 2px dashed #ff2d95;
+  border-radius: 8px;
+  font-size: 0.875rem;
+}
+
+.proto-panel summary {
+  color: #ff2d95;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.proto-panel__table {
+  width: 100%;
+  margin: 8px 0 12px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.proto-panel__table td {
+  padding: 2px 4px;
+  border-top: 1px solid var(--border);
+}

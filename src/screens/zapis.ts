@@ -23,19 +23,25 @@ import { ADD_CAR_OPTION, carSelect } from "./zapis/car-select.ts";
 import { MODE_FIELDS, type ModeField } from "./session-modes.ts";
 import { firstRunCard } from "./zapis/first-run.ts";
 import { clearDraft, currentDraft, selectDraftCar, type ZapisDraft } from "./zapis/draft.ts";
+import { prototypeVariant } from "../app/prototype-switcher.ts";
+import { zapisPrototype } from "./zapis/prototype/zapis-prototype.ts";
 
 export const zapisScreen: TabScreen = {
   tab: "zapis",
   label: "Zápis",
-  render: (ctx) =>
-    h(
+  render: (ctx) => {
+    // PROTOTYPE (throwaway, never merge): `?variant=` on the dev server.
+    const variant = prototypeVariant();
+    if (variant) return zapisPrototype(ctx, variant);
+    return h(
       "section",
       { class: "screen" },
       h("h1", { class: "screen__title" }, "Zápis"),
       monthLine(ctx),
       firstRunCard(ctx),
       logForm(ctx),
-    ),
+    );
+  },
 };
 
 /** "Tento měsíc: X kWh · Y Kč" */
