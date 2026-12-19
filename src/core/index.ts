@@ -37,6 +37,7 @@ export { loggedToast, logPreview, logSessionInput, type LogDraft } from "./log-p
 export { emptyPublicDetails, type PublicDetailsDraft } from "./public-details.ts";
 export { matchingKey, sameByMatching } from "./matching.ts";
 export { operatorGroups, type OperatorGroups, type OperatorOption } from "./operators.ts";
+export { isPickedOperator, operatorPicker, type OperatorPicker } from "./operator-picker.ts";
 
 // Session editor
 export { editSession, type EditSessionInput } from "./commands/edit-session.ts";

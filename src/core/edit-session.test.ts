@@ -236,6 +236,24 @@ describe("editing a Public Session", () => {
     expect(monthSums(edited, "2026-11")).toEqual(monthSums(doc, "2026-11"));
   });
 
+  it("saves a change of only the Operator and marks it updated; month sums unchanged (spec case 32)", () => {
+    const doc = publicDoc();
+    const draft = draftOfLast(doc);
+
+    const edited = save(doc, { ...draft, details: { ...draft.details, operator: "eon", operatorOther: true } });
+
+    expect(edited.sessions[0]).toEqual({ ...doc.sessions[0], operator: "E.ON", updated: testContext().now.toISOString() });
+    expect(monthSums(edited, "2026-11")).toEqual(monthSums(doc, "2026-11"));
+  });
+
+  it("opens a custom Operator as picked, not as Jiný… text, and saves it unchanged", () => {
+    const doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: { operator: "hotel u lipy" } } });
+    const draft = draftOfLast(doc);
+
+    expect(draft.details).toMatchObject({ operator: "hotel u lipy", operatorOther: false });
+    expect(save(doc, draft).sessions[0]).toMatchObject({ operator: "hotel u lipy" });
+  });
+
   it("saves a cleared Place as not filled in", () => {
     const doc = publicDocAt("Humpolec");
     const draft = draftOfLast(doc);

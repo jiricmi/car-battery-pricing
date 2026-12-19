@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  emptyPublicDetails,
+  isPickedOperator,
   loadDocument,
   logSession,
   operatorGroups,
+  operatorPicker,
   type CommandContext,
   type CommandResult,
   type Doc,
@@ -114,5 +117,39 @@ describe("Operator groups (spec case 28)", () => {
 
     expect(operatorGroups(doc).custom).toEqual([]);
     expect(names(operatorGroups(doc).czech)[0]).toBe("ČEZ");
+  });
+});
+
+describe("Operator picker", () => {
+  const picked = (operator: string, operatorOther = false) => ({ ...emptyPublicDetails(), operator, operatorOther });
+
+  it("shows the first 6 of Česko collapsed; Další… counts the rest of Česko, Vlastní, Zahraničí and Jiný…", () => {
+    const groups = operatorGroups(withPublic(emptyDoc(), ["2026-11-01", "Hotel U Lípy"]));
+
+    const picker = operatorPicker(groups, emptyPublicDetails());
+
+    expect(names(picker.collapsed)).toEqual(["ČEZ", "PRE", "E.ON", "innogy", "Tesla", "Teplárny Brno"]);
+    expect(names(picker.rest)).toEqual(["Lidl", "Shell", "Ionity", "MOL", "ORLEN", "Chargee"]);
+    expect(picker.hiddenCount).toBe(6 + 1 + 3 + 1);
+    expect(picker.expanded).toBe(false);
+  });
+
+  it.each([
+    ["nothing", false, picked("")],
+    ["one of the first 6", false, picked("PRE")],
+    ["the rest of Česko", true, picked("Shell")],
+    ["Zahraničí", true, picked("EnBW")],
+    ["a custom Operator", true, picked("Hotel U Lípy")],
+    ["Jiný…", true, picked("", true)],
+  ])("with %s picked, shows expanded: %j", (_case, expanded, details) => {
+    expect(operatorPicker(operatorGroups(emptyDoc()), details).expanded).toBe(expanded);
+  });
+
+  it("marks a chip picked by Matching, a stored older spelling included, but none while Jiný… is picked", () => {
+    expect(isPickedOperator({ name: "Hotel U Lípy", label: "Hotel U Lípy" }, picked("hotel u lipy"))).toBe(true);
+    expect(isPickedOperator({ name: "Shell", label: "Shell" }, picked("Shell"))).toBe(true);
+    expect(isPickedOperator({ name: "Shell", label: "Shell" }, picked("PRE"))).toBe(false);
+    expect(isPickedOperator({ name: "Shell", label: "Shell" }, picked("Shell", true))).toBe(false);
+    expect(isPickedOperator({ name: "Shell", label: "Shell" }, picked(""))).toBe(false);
   });
 });

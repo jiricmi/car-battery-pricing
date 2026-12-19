@@ -21,7 +21,8 @@ export type MonthSessionRow = {
   /**
    * The detail line: Home "20 → 80 % · 51,74 kWh · 4,03 Kč/kWh" (meter
    * readings, or just kWh and price in kwh mode); Public "38,40 kWh ·
-   * 9,50 Kč/kWh", without the price when free.
+   * 9,50 Kč/kWh · Shell", without the price when free and without the
+   * Operator when not filled in.
    */
   detail: string;
   /** Session cost, unrounded. */
@@ -87,7 +88,11 @@ function dateLine(session: Session): string {
 function detailLine(session: Session): string {
   if (session.kind === "public") {
     const effective = effectivePrice(session.kwh, session.amount);
-    return joinDetail(formatKwh(session.kwh), effective === null ? "" : formatPricePerKwh(effective));
+    return joinDetail(
+      formatKwh(session.kwh),
+      effective === null ? "" : formatPricePerKwh(effective),
+      session.operator,
+    );
   }
   return joinDetail(formatSessionInputs(session), formatKwh(session.kwh), formatPricePerKwh(session.price));
 }

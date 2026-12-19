@@ -157,6 +157,17 @@ describe("month detail", () => {
       detail: "38,40 kWh · 9,50 Kč/kWh",
     });
   });
+
+  it("shows the Operator in the detail line after the price, by its name without countries", () => {
+    let doc = docWithPrice("4,03");
+    doc = log(doc, new Date(2026, 11, 1), { date: "2026-11-10", note: "", inputs: { kind: "public", kwh: "38,40", amount: "364,80", details: { operator: "Shell" } } });
+    doc = log(doc, new Date(2026, 11, 1), { date: "2026-11-11", note: "", inputs: { kind: "public", kwh: "20", amount: "0", details: { operator: "GreenWay" } } });
+
+    expect(monthDetail(doc, "2026-11").sessions.map((row) => row.detail)).toEqual([
+      "38,40 kWh · 9,50 Kč/kWh · Shell",
+      "20,00 kWh · GreenWay",
+    ]);
+  });
 });
 
 describe("Month total with Home and Public Sessions (spec case 12)", () => {
