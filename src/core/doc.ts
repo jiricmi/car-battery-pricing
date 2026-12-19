@@ -4,7 +4,7 @@
 export const DOC_FORMAT = "car-battery-pricing";
 
 /** The schema version this app writes. Older versions are migrated on load. */
-export const CURRENT_SCHEMA_VERSION = 2;
+export const CURRENT_SCHEMA_VERSION = 3;
 
 export type Doc = {
   format: typeof DOC_FORMAT;
@@ -61,6 +61,19 @@ export type PublicSession = SessionCommon & {
   kind: "public";
   /** CZK paid, ≥ 0 (0 = free), at most 2 decimals. */
   amount: number;
+} & PublicDetails;
+
+/**
+ * Where a Public Session happened: all optional and not part of its cost.
+ * Stored as logged (a snapshot), never rewritten later.
+ */
+export type PublicDetails = {
+  /** Place in the user's words, trimmed; "" = not filled in. */
+  place: string;
+  /** Operator name as logged, trimmed; "" = not filled in. */
+  operator: string;
+  /** Rated power in kW, 0 < power ≤ 1000, at most 1 decimal; `null` = not filled in. */
+  power: number | null;
 };
 
 export type Session = HomeSession | PublicSession;

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   calculateSession,
   currentMonth,
+  emptyPublicDetails,
   formatCost,
   loadDocument,
   loggedToast,
@@ -59,7 +60,7 @@ function publicInput(kwh: string, amount: string, date = "2026-11-30"): LogSessi
 }
 
 describe("logging a Public Session (spec case 5)", () => {
-  it("stores the kWh rounded to 2 dp and the amount from the receipt, without price or mode", () => {
+  it("stores the kWh rounded to 2 dp and the amount from the receipt, without price or mode; details left empty (spec case 25)", () => {
     const doc = docWithPrice();
     const ctx = testContext();
 
@@ -74,9 +75,27 @@ describe("logging a Public Session (spec case 5)", () => {
         amount: 364.8,
         note: "Ionity",
         created: ctx.now.toISOString(),
+        place: "",
+        operator: "",
+        power: null,
       },
     ]);
     expect(sessionCost(after.sessions[0]!)).toBe(364.8);
+  });
+
+  it("stores the Place trimmed (spec case 25)", () => {
+    const input = publicInput("38,4", "364,8");
+    const withPlace: LogSessionInput = { ...input, inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: { place: "  Humpolec, Shell u D1 " } } };
+
+    const after = apply(logSession(docWithPrice(), withPlace, testContext()));
+
+    expect(after.sessions[0]).toMatchObject({ kind: "public", place: "Humpolec, Shell u D1", operator: "", power: null });
+  });
+
+  it("stores a Place of only spaces as not filled in", () => {
+    const blank: LogSessionInput = { ...publicInput("20", "0"), inputs: { kind: "public", kwh: "20", amount: "0", details: { place: "   " } } };
+
+    expect(apply(logSession(docWithPrice(), blank, testContext())).sessions[0]).toMatchObject({ place: "" });
   });
 
   it("logs amount 0 as a free Session costing 0", () => {
@@ -375,6 +394,7 @@ describe("the live preview on Zápis", () => {
       kwh: "",
       start: "",
       end: "",
+      details: emptyPublicDetails(),
       ...fields,
     };
   }
@@ -455,11 +475,25 @@ describe("the live preview on Zápis", () => {
     });
   });
 
-  it("gives logSession the Public fields only on Veřejně, the Home ones kept aside", () => {
-    expect(logSessionInput(draft({ kind: "public", publicKwh: "51,74", amount: "494,95", kwh: "12,5" }))).toEqual({
+  it("gives logSession the Public fields and details only on Veřejně, the Home ones kept aside", () => {
+    const typed = draft({ kind: "public", publicKwh: "51,74", amount: "494,95", kwh: "12,5", details: { place: "Humpolec" } });
+
+    expect(logSessionInput(typed)).toEqual({
       date: "2026-11-30",
       note: "",
-      inputs: { kind: "public", kwh: "51,74", amount: "494,95" },
+      inputs: { kind: "public", kwh: "51,74", amount: "494,95", details: { place: "Humpolec" } },
+    });
+  });
+
+  it("keeps the details aside on Doma", () => {
+    expect(logSessionInput(draft({ mode: "kwh", kwh: "12,5", details: { place: "Humpolec" } })).inputs).toEqual({ mode: "kwh", kwh: "12,5" });
+  });
+
+  it("stays quiet on a Veřejně form with only the Place typed", () => {
+    expect(logPreview(docWithPrice(), draft({ kind: "public", details: { place: "Humpolec" } }), testContext())).toMatchObject({
+      canLog: false,
+      text: "",
+      error: "",
     });
   });
 

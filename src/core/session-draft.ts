@@ -2,6 +2,7 @@
 // draft and the Session editor's draft: the inputs of both kinds and every
 // mode are kept, so switching back and forth doesn't lose them.
 import type { SessionKind, SessionMode } from "./doc.ts";
+import type { PublicDetailsDraft } from "./public-details.ts";
 import type { HomeInputs, SessionInputs } from "./session-calc.ts";
 
 export type SessionModeDraft = {
@@ -17,11 +18,13 @@ export type SessionModeDraft = {
   /** Public: kWh charged and amount paid, as typed. Never prefilled from Home's `kwh`. */
   publicKwh: string;
   amount: string;
+  /** Public: the optional details (Místo, …), as typed. */
+  details: PublicDetailsDraft;
 };
 
 /** The active kind's (and for Home the active mode's) fields, as the commands take them. */
 export function draftInputs(draft: SessionModeDraft): SessionInputs {
-  if (draft.kind === "public") return { kind: "public", kwh: draft.publicKwh, amount: draft.amount };
+  if (draft.kind === "public") return { kind: "public", kwh: draft.publicKwh, amount: draft.amount, details: draft.details };
   return homeDraftInputs(draft);
 }
 
@@ -37,7 +40,12 @@ export function homeDraftInputs(draft: SessionModeDraft): HomeInputs {
   }
 }
 
-/** True while none of the active kind's (mode's) fields has been filled in. */
+/**
+ * True while none of the active kind's (mode's) required fields has been
+ * filled in; the optional Public details don't count.
+ */
 export function isUntouched(draft: SessionModeDraft): boolean {
-  return Object.entries(draftInputs(draft)).every(([key, value]) => key === "mode" || key === "kind" || value.trim() === "");
+  const { mode: _mode, ...homeFields } = homeDraftInputs(draft);
+  const required: string[] = draft.kind === "public" ? [draft.publicKwh, draft.amount] : Object.values(homeFields);
+  return required.every((value) => value.trim() === "");
 }

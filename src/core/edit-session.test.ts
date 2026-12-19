@@ -5,6 +5,7 @@ import {
   editSessionInput,
   loadDocument,
   logSession,
+  monthSums,
   sessionEditDraft,
   saveHomeCharging,
   type CommandContext,
@@ -187,8 +188,17 @@ describe("editing a Public Session", () => {
     return log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8" } });
   }
 
+  function publicDocAt(place: string): Doc {
+    return log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: { place } } });
+  }
+
   it("opens with its own fields: kWh and amount as typed", () => {
     expect(draftOfLast(publicDoc())).toMatchObject({ kind: "public", publicKwh: "38,4", amount: "364,8" });
+  });
+
+  it("opens with its details as stored", () => {
+    expect(draftOfLast(publicDocAt("Humpolec, Shell u D1")).details).toEqual({ place: "Humpolec, Shell u D1" });
+    expect(draftOfLast(publicDoc()).details).toEqual({ place: "" });
   });
 
   it("saves the changed kWh and amount, without price or mode", () => {
@@ -205,7 +215,31 @@ describe("editing a Public Session", () => {
       note: "zdarma",
       created: doc.sessions[0]!.created,
       updated: testContext().now.toISOString(),
+      place: "",
+      operator: "",
+      power: null,
     });
+  });
+
+  it("saves a change of only the Place, trimmed, and marks it updated; costs and month sums unchanged (spec case 32)", () => {
+    const doc = publicDoc();
+    const draft = draftOfLast(doc);
+
+    const edited = save(doc, { ...draft, details: { ...draft.details, place: " Humpolec, Shell u D1  " } });
+
+    expect(edited.sessions[0]).toEqual({
+      ...doc.sessions[0],
+      place: "Humpolec, Shell u D1",
+      updated: testContext().now.toISOString(),
+    });
+    expect(monthSums(edited, "2026-11")).toEqual(monthSums(doc, "2026-11"));
+  });
+
+  it("saves a cleared Place as not filled in", () => {
+    const doc = publicDocAt("Humpolec");
+    const draft = draftOfLast(doc);
+
+    expect(save(doc, { ...draft, details: { ...draft.details, place: "  " } }).sessions[0]).toMatchObject({ place: "" });
   });
 
   it("saves while the Price per kWh isn't set", () => {
@@ -298,6 +332,35 @@ describe("switching a Session between Home and Public (spec case 11)", () => {
 
     expect(draft).toMatchObject({ kind: "public", publicKwh: "38,4", amount: "364,8" });
     expect(draftNotes(draft).publicKwh).toBeNull();
+  });
+
+  it("Public → Home → Public restores the Place (spec case 31)", () => {
+    const doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: { place: "Humpolec" } } });
+
+    const draft = withDraftKind(doc, withDraftKind(doc, draftOfLast(doc), "home"), "public");
+
+    expect(draft.details).toEqual({ place: "Humpolec" });
+    expect(save(doc, draft).sessions[0]).toMatchObject({ kind: "public", place: "Humpolec" });
+  });
+
+  it("drops the Place when saved as Home (spec case 31)", () => {
+    const doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: { place: "Humpolec" } } });
+
+    const saved = save(doc, withDraftKind(doc, draftOfLast(doc), "home")).sessions[0];
+
+    expect(saved).toMatchObject({ kind: "home", mode: "kwh", kwh: 38.4 });
+    expect(saved).not.toHaveProperty("place");
+    expect(saved).not.toHaveProperty("operator");
+    expect(saved).not.toHaveProperty("power");
+  });
+
+  it("Home → Public starts with empty details (spec case 31)", () => {
+    const doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { mode: "kwh", kwh: "10" } });
+
+    const draft = withDraftKind(doc, draftOfLast(doc), "public");
+
+    expect(draft.details).toEqual({ place: "" });
+    expect(save(doc, { ...draft, amount: "100" }).sessions[0]).toMatchObject({ kind: "public", place: "", operator: "", power: null });
   });
 
   it("keeps a Public kWh typed over the prefill when switched to Home and back", () => {
