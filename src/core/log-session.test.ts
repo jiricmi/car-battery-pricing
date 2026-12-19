@@ -502,21 +502,21 @@ describe("the live preview on Zápis", () => {
   });
 
   it("gives logSession the Public fields and details only on Veřejně, the Home ones kept aside", () => {
-    const typed = draft({ kind: "public", publicKwh: "51,74", amount: "494,95", kwh: "12,5", details: { place: "Humpolec" } });
+    const typed = draft({ kind: "public", publicKwh: "51,74", amount: "494,95", kwh: "12,5", details: { ...emptyPublicDetails(), place: "Humpolec" } });
 
     expect(logSessionInput(typed)).toEqual({
       date: "2026-11-30",
       note: "",
-      inputs: { kind: "public", kwh: "51,74", amount: "494,95", details: { place: "Humpolec" } },
+      inputs: { kind: "public", kwh: "51,74", amount: "494,95", details: { ...emptyPublicDetails(), place: "Humpolec" } },
     });
   });
 
   it("keeps the details aside on Doma", () => {
-    expect(logSessionInput(draft({ mode: "kwh", kwh: "12,5", details: { place: "Humpolec" } })).inputs).toEqual({ mode: "kwh", kwh: "12,5" });
+    expect(logSessionInput(draft({ mode: "kwh", kwh: "12,5", details: { ...emptyPublicDetails(), place: "Humpolec" } })).inputs).toEqual({ mode: "kwh", kwh: "12,5" });
   });
 
   it("stays quiet on a Veřejně form with only the Place typed", () => {
-    expect(logPreview(docWithPrice(), draft({ kind: "public", details: { place: "Humpolec" } }), testContext())).toMatchObject({
+    expect(logPreview(docWithPrice(), draft({ kind: "public", details: { ...emptyPublicDetails(), place: "Humpolec" } }), testContext())).toMatchObject({
       canLog: false,
       text: "",
       error: "",
