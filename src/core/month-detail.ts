@@ -2,7 +2,7 @@
 // rows and its totals.
 import type { Doc, Session, SessionKind } from "./doc.ts";
 import { formatKwh, formatPricePerKwh } from "./format.ts";
-import { formatSessionCost, formatSessionInputs } from "./month-format.ts";
+import { formatSessionCost, formatSessionInputs, SESSION_KIND_IN_TEXT } from "./month-format.ts";
 import { monthSums, type MonthSums } from "./month-sums.ts";
 import { sessionsInMonth } from "./months.ts";
 import { effectivePrice, sessionCost } from "./session-calc.ts";
@@ -75,11 +75,12 @@ function sessionRow(session: Session): MonthSessionRow {
 function detailLine(session: Session): string {
   if (session.kind === "public") {
     const effective = effectivePrice(session.kwh, session.amount);
-    return [formatKwh(session.kwh), effective === null ? "" : formatPricePerKwh(effective), "veřejně"]
-      .filter((part) => part !== "")
-      .join(" · ");
+    return joinDetail(formatKwh(session.kwh), effective === null ? "" : formatPricePerKwh(effective), SESSION_KIND_IN_TEXT.public);
   }
-  return [formatSessionInputs(session), formatKwh(session.kwh), formatPricePerKwh(session.price)]
-    .filter((part) => part !== "")
-    .join(" · ");
+  return joinDetail(formatSessionInputs(session), formatKwh(session.kwh), formatPricePerKwh(session.price));
+}
+
+/** The non-empty parts joined with " · ". */
+function joinDetail(...parts: string[]): string {
+  return parts.filter((part) => part !== "").join(" · ");
 }

@@ -12,6 +12,7 @@ import {
   loadDocument,
   preImportBackupFile,
   restoreBackup,
+  SESSION_KIND_IN_TEXT,
   startEmpty,
   type BackupSummary,
   type Doc,
@@ -135,7 +136,7 @@ function summaryList({ sessions, home, public: publicCount, from, to }: BackupSu
     { class: "restore__summary" },
     h("dt", {}, "Nabíjení"),
     // "42 (doma 30, veřejně 12)"
-    h("dd", {}, sessions > 0 ? `${sessions} (doma ${home}, veřejně ${publicCount})` : "0"),
+    h("dd", {}, sessions > 0 ? `${sessions} (${SESSION_KIND_IN_TEXT.home} ${home}, ${SESSION_KIND_IN_TEXT.public} ${publicCount})` : "0"),
     h("dt", {}, "Období"),
     h("dd", {}, from && to ? `${formatDay(from)} – ${formatDay(to)}` : "bez nabíjení"),
   );

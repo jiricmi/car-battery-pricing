@@ -5,7 +5,7 @@ import type { CommandResult } from "./command.ts";
 import type { CommandContext } from "./context.ts";
 import type { Doc, Session } from "./doc.ts";
 import { formatKwh, formatCost, formatPricePerKwh } from "./format.ts";
-import { formatSessionCost } from "./month-format.ts";
+import { formatSessionCost, SESSION_KIND_IN_TEXT } from "./month-format.ts";
 import { calculatePublic, calculateSession, currentSnapshot, effectivePrice, PRICE_NOT_SET } from "./session-calc.ts";
 import { draftInputs, homeDraftInputs, isUntouched, type SessionModeDraft } from "./session-draft.ts";
 
@@ -89,6 +89,5 @@ function publicPreview(draft: LogDraft, dryRun: CommandResult): LogPreview {
 
 /** After logging: "Zapsáno doma: 51,74 kWh · 208,51 Kč", "Zapsáno veřejně: 20,00 kWh · zdarma". */
 export function loggedToast(session: Session): string {
-  const where = session.kind === "public" ? "veřejně" : "doma";
-  return `Zapsáno ${where}: ${formatKwh(session.kwh)} · ${formatSessionCost(session)}`;
+  return `Zapsáno ${SESSION_KIND_IN_TEXT[session.kind]}: ${formatKwh(session.kwh)} · ${formatSessionCost(session)}`;
 }

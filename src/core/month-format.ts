@@ -50,6 +50,9 @@ export const SESSION_KINDS: readonly { kind: SessionKind; label: string }[] = [
   { kind: "public", label: "Veřejně" },
 ];
 
+/** The kinds within a sentence: "Zapsáno doma", "38,40 kWh · veřejně". */
+export const SESSION_KIND_IN_TEXT: Readonly<Record<SessionKind, string>> = { home: "doma", public: "veřejně" };
+
 /** "Doma" or "Veřejně". */
 export function sessionKindLabel(kind: SessionKind): string {
   return SESSION_KINDS.find((candidate) => candidate.kind === kind)!.label;

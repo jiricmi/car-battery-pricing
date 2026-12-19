@@ -5,6 +5,7 @@ import { formatCost, formatKwh, formatTyped } from "./format.ts";
 import {
   formatMonth,
   formatSessionInputs,
+  SESSION_KIND_IN_TEXT,
   sessionKindLabel,
   sessionModeLabel,
 } from "./month-format.ts";
@@ -49,8 +50,8 @@ export function statement(doc: Doc, month: string): Statement {
 function shareText(month: string, sums: MonthSums): string {
   const part = (label: string, kwh: number, cost: number): string => `${label} ${formatKwh(kwh)} · ${formatCost(cost)}`;
   return `Nabíjení ${formatMonth(month)}: ${[
-    part("doma", sums.home.kwh, sums.home.cost),
-    part("veřejně", sums.public.kwh, sums.public.cost),
+    part(SESSION_KIND_IN_TEXT.home, sums.home.kwh, sums.home.cost),
+    part(SESSION_KIND_IN_TEXT.public, sums.public.kwh, sums.public.cost),
     part("celkem", sums.kwh, sums.total),
   ].join(", ")}`;
 }
