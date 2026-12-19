@@ -22,14 +22,9 @@ export function formatKwh(kwh: number): string {
   return `${formatDecimal(kwh, 2)} kWh`;
 }
 
-/** A Session cost, 2 decimals: "208,51 Kč". */
+/** Money (Session cost, Month total), 2 decimals: "208,51 Kč". */
 export function formatCost(cost: number): string {
   return `${formatDecimal(cost, 2)} Kč`;
-}
-
-/** A whole-CZK amount (Month total, Outstanding, Payment): "209 Kč". */
-export function formatCzk(amount: number): string {
-  return `${formatDecimal(amount, 0)} Kč`;
 }
 
 /** Price per kWh as shown in the UI: "4,03 Kč/kWh". */
@@ -47,7 +42,7 @@ export function formatTyped(value: number): string {
 
 const upTo2 = new Intl.NumberFormat("cs-CZ", { maximumFractionDigits: 2 });
 
-/** At most 2 decimals, no trailing zeros, e.g. a Car's capacity: 52.5 → "52,5", 77 → "77". */
+/** At most 2 decimals, no trailing zeros, e.g. a Battery capacity: 52.5 → "52,5", 77 → "77". */
 export function formatUpTo2Decimals(value: number): string {
   return upTo2.format(roundHalfAwayFromZero(value, 2));
 }

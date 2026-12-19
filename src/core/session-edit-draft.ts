@@ -1,47 +1,94 @@
 // The Session editor's form state (docs/spec.md §5.3): every field as
-// typed, starting from the stored Session. Card 2 "Platilo při zápisu"
-// (price, cap, loss) starts from the Session's own snapshot and is never
-// filled from the current Settings; only changing the Car, or switching a
-// Session without a cap/loss snapshot to pct, takes cap/loss from a Car.
+// typed, starting from the stored Session. Both kinds' fields stay in the
+// draft, so switching kind or mode back restores what was there. Card 2
+// "Platilo při zápisu" (price, cap, loss; Home only) starts from the
+// Session's own snapshot; only fields the Session has no value for are
+// taken from Nastavení (the price when a Public Session becomes Home,
+// cap/loss when switched to pct), each time with a note.
 import type { EditSessionInput } from "./commands/edit-session.ts";
-import type { Doc, Session, SessionMode } from "./doc.ts";
+import { checkModeCapLoss } from "./battery-fields.ts";
+import type { Doc, Session, SessionKind, SessionMode } from "./doc.ts";
 import { formatTyped } from "./format.ts";
-import { draftInputs } from "./session-draft.ts";
+import { isBlank } from "./parse.ts";
+import { calculateSession } from "./session-calc.ts";
+import { draftInputs, homeDraftInputs, type SessionModeDraft } from "./session-draft.ts";
 
-export type SessionEditDraft = {
+export type SessionEditDraft = SessionModeDraft & {
   /** The Session being edited. */
   id: string;
   /** "YYYY-MM-DD". */
   date: string;
-  carId: string;
   note: string;
-  mode: SessionMode;
-  /** The inputs of all modes as typed; only the active mode's are used. */
-  p1: string;
-  p2: string;
-  kwh: string;
-  start: string;
-  end: string;
   /** Card 2 "Platilo při zápisu", as typed. cap/loss apply to pct mode only. */
   price: string;
   cap: string;
   loss: string;
-  /**
-   * "Kapacita a ztráty převzaty z auta X" right after cap/loss were taken
-   * from a Car; `null` while they are the Session's own snapshot.
-   */
-  ratesNote: string | null;
+  /** `price` was taken from Nastavení in this edit. */
+  priceFromSettings: boolean;
+  /** `cap`/`loss` were taken from the Battery in this edit. */
+  capLossFromBattery: boolean;
+  /** `publicKwh` was prefilled from the Home calculation and not typed over since. */
+  publicKwhFromHome: boolean;
 };
+
+/** The hints for fields that were filled in for the user; `null` = none. */
+export type DraftNotes = {
+  /** Under `Nabito (kWh)` (Public). */
+  publicKwh: string | null;
+  /** Under card 2 "Platilo při zápisu" (Home). */
+  snapshot: string | null;
+};
+
+export function draftNotes(draft: SessionEditDraft): DraftNotes {
+  if (draft.kind === "public") {
+    return {
+      publicKwh: draft.publicKwhFromHome ? "Převzato z výpočtu Doma, zkontrolujte podle dokladu." : null,
+      snapshot: null,
+    };
+  }
+  const capLoss = draft.capLossFromBattery && draft.mode === "pct";
+  let snapshot: string | null = null;
+  if (draft.priceFromSettings && capLoss) snapshot = "Cena, kapacita a ztráty převzaty z Nastavení";
+  else if (draft.priceFromSettings) snapshot = "Cena převzata z Nastavení";
+  else if (capLoss) snapshot = "Kapacita a ztráty převzaty z Nastavení";
+  return { publicKwh: null, snapshot };
+}
 
 /** The editor's starting state for a stored Session, or `null` if it no longer exists. */
 export function sessionEditDraft(doc: Doc, sessionId: string): SessionEditDraft | null {
   const session = doc.sessions.find((candidate) => candidate.id === sessionId);
   if (!session) return null;
-  return {
+  const common = {
     id: session.id,
     date: session.date,
-    carId: session.carId,
     note: session.note,
+    priceFromSettings: false,
+    capLossFromBattery: false,
+    publicKwhFromHome: false,
+  };
+  if (session.kind === "public") {
+    return {
+      ...common,
+      kind: "public",
+      publicKwh: formatTyped(session.kwh),
+      amount: formatTyped(session.amount),
+      // No Home side until switched to Home.
+      mode: "kwh",
+      p1: "",
+      p2: "",
+      kwh: "",
+      start: "",
+      end: "",
+      price: "",
+      cap: "",
+      loss: "",
+    };
+  }
+  return {
+    ...common,
+    kind: "home",
+    publicKwh: "",
+    amount: "",
     mode: session.mode,
     p1: session.mode === "pct" ? formatTyped(session.p1) : "",
     p2: session.mode === "pct" ? formatTyped(session.p2) : "",
@@ -49,36 +96,65 @@ export function sessionEditDraft(doc: Doc, sessionId: string): SessionEditDraft 
     start: session.mode === "meter" ? formatTyped(session.start) : "",
     end: session.mode === "meter" ? formatTyped(session.end) : "",
     price: formatTyped(session.price),
-    ...snapshotRates(session),
-    ratesNote: null,
+    ...snapshotCapLoss(session),
   };
 }
 
 /** The Session's cap/loss snapshot as typed; empty outside pct mode. */
-function snapshotRates(session: Session): { cap: string; loss: string } {
-  return session.mode === "pct" ? { cap: formatTyped(session.cap), loss: formatTyped(session.loss) } : { cap: "", loss: "" };
-}
-
-/** Selecting another Car: takes its cap/loss (with the note), leaves the price alone. */
-export function withDraftCar(doc: Doc, draft: SessionEditDraft, carId: string): SessionEditDraft {
-  if (carId === draft.carId) return draft;
-  return { ...draft, carId, ...ratesFromCar(doc, carId) };
+function snapshotCapLoss(session: Session): { cap: string; loss: string } {
+  return session.kind === "home" && session.mode === "pct"
+    ? { cap: formatTyped(session.cap), loss: formatTyped(session.loss) }
+    : { cap: "", loss: "" };
 }
 
 /**
  * Switching the mode. Switching to pct without a cap/loss in the draft
- * (a Session logged in another mode) takes them from the selected Car.
+ * (a Session logged in another mode) takes them from the Battery.
  */
 export function withDraftMode(doc: Doc, draft: SessionEditDraft, mode: SessionMode): SessionEditDraft {
   const switched = { ...draft, mode };
-  if (mode !== "pct" || draft.cap.trim() !== "" || draft.loss.trim() !== "") return switched;
-  return { ...switched, ...ratesFromCar(doc, draft.carId) };
+  if (mode !== "pct" || !isBlank(draft.cap) || !isBlank(draft.loss)) return switched;
+  const { battery } = doc.settings;
+  return { ...switched, cap: formatTyped(battery.cap), loss: formatTyped(battery.loss), capLossFromBattery: true };
 }
 
-function ratesFromCar(doc: Doc, carId: string): Partial<Pick<SessionEditDraft, "cap" | "loss" | "ratesNote">> {
-  const car = doc.cars.find((candidate) => candidate.id === carId);
-  if (!car) return {};
-  return { cap: formatTyped(car.cap), loss: formatTyped(car.loss), ratesNote: `Kapacita a ztráty převzaty z auta ${car.name}` };
+/**
+ * Switching the kind. Home → Public prefills the Public kWh from the Home
+ * calculation (unless typed); Public → Home without any Home fields gives
+ * Odečet with the Public kWh and, without a price, the current Price per kWh.
+ */
+export function withDraftKind(doc: Doc, draft: SessionEditDraft, kind: SessionKind): SessionEditDraft {
+  if (kind === draft.kind) return draft;
+  const switched = { ...draft, kind };
+  if (kind === "public") {
+    const kwh = homeKwh(draft);
+    if (kwh === null || (!isBlank(draft.publicKwh) && !draft.publicKwhFromHome)) return switched;
+    return { ...switched, publicKwh: formatTyped(kwh), publicKwhFromHome: true };
+  }
+  const homeFields = [draft.p1, draft.p2, draft.kwh, draft.start, draft.end];
+  const toHome = homeFields.every(isBlank) ? { ...switched, mode: "kwh" as const, kwh: draft.publicKwh } : switched;
+  const { price } = doc.settings;
+  if (!isBlank(draft.price) || price === null) return toHome;
+  return { ...toHome, price: formatTyped(price), priceFromSettings: true };
+}
+
+/** A typed field changed. Typing over a prefilled Public kWh drops its hint. */
+export function withDraftField(
+  draft: SessionEditDraft,
+  field: keyof SessionEditDraft & ("p1" | "p2" | "kwh" | "start" | "end" | "publicKwh" | "amount" | "price" | "cap" | "loss" | "note"),
+  value: string,
+): SessionEditDraft {
+  return { ...draft, [field]: value, ...(field === "publicKwh" ? { publicKwhFromHome: false } : {}) };
+}
+
+/** The draft's Home kWh, or `null` while the Home fields don't add up. */
+function homeKwh(draft: SessionEditDraft): number | null {
+  const inputs = homeDraftInputs(draft);
+  const capLoss = checkModeCapLoss(inputs.mode, draft);
+  if (!capLoss.ok) return null;
+  // The price doesn't change the kWh.
+  const calc = calculateSession(inputs, { price: 1, cap: capLoss.cap, loss: capLoss.loss });
+  return calc.ok ? calc.kwh : null;
 }
 
 /** What "Uložit" sends to `editSession`. */
@@ -86,7 +162,6 @@ export function editSessionInput(draft: SessionEditDraft): EditSessionInput {
   return {
     id: draft.id,
     date: draft.date,
-    carId: draft.carId,
     note: draft.note,
     inputs: draftInputs(draft),
     price: draft.price,

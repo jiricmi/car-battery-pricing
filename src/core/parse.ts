@@ -19,3 +19,8 @@ export function decimalPlaces(raw: string): number {
   const match = /[.,](\d+)$/.exec(raw.trim());
   return match?.[1]?.length ?? 0;
 }
+
+/** Nothing typed, or only spaces. */
+export function isBlank(raw: string): boolean {
+  return raw.trim() === "";
+}

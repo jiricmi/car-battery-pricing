@@ -1,17 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
-  addCar,
   backupSummary,
-  deleteSession,
-  editCar,
   isFirstRun,
-  markPaid,
   restoreBackup,
   startEmpty,
   loadDocument,
   logSession,
   serializeDocument,
-  setPrice,
+  saveHomeCharging,
   type CommandContext,
   type CommandResult,
   type Doc,
@@ -34,35 +30,38 @@ function defaultDoc(ctx = testContext()): Doc {
   return loaded.doc;
 }
 
+/** Saves Nastavení: the price and the Battery. */
+function setHome(doc: Doc, price = "4,03", cap = "77", loss = "12"): Doc {
+  return apply(saveHomeCharging(doc, { price, cap, loss }, testContext()));
+}
+
 /** The default document with the price set and a kWh Session on each given date. */
 function docWithSessions(dates: string[], ctx = testContext()): Doc {
-  let doc = apply(setPrice(defaultDoc(ctx), { price: "4,03" }, ctx));
+  let doc = setHome(defaultDoc(ctx));
   for (const date of dates) {
-    const carId = doc.cars[0]!.id;
-    doc = apply(logSession(doc, { date, carId, note: "", inputs: { mode: "kwh", kwh: "10" } }, ctx));
+    doc = apply(logSession(doc, { date, note: "", inputs: { mode: "kwh", kwh: "10" } }, ctx));
   }
   return doc;
 }
 
-describe("import preview", () => {
-  it("counts Cars, Sessions and Payments and gives the Sessions' date range", () => {
+describe("import preview (spec case 21)", () => {
+  it("counts the Sessions and gives their date range", () => {
     // Logged out of date order: the range comes from the dates, not the order.
-    const ctx = testContext();
-    let backup = docWithSessions(["2026-11-15", "2026-10-03", "2026-11-28"], ctx);
-    backup = apply(addCar(backup, { name: "Zoe", cap: "52", loss: "10" }, ctx));
-    backup = apply(markPaid(backup, { month: "2026-10", date: "2026-11-01" }, ctx));
+    const backup = docWithSessions(["2026-11-15", "2026-10-03", "2026-11-28"]);
 
-    expect(backupSummary(backup)).toEqual({
-      cars: 2,
-      sessions: 3,
-      payments: 1,
-      from: "2026-10-03",
-      to: "2026-11-28",
-    });
+    expect(backupSummary(backup)).toEqual({ sessions: 3, home: 3, public: 0, from: "2026-10-03", to: "2026-11-28" });
+  });
+
+  it("splits the count into Home and Public", () => {
+    const ctx = testContext();
+    let backup = docWithSessions(["2026-11-15", "2026-11-16"], ctx);
+    backup = apply(logSession(backup, { date: "2026-11-20", note: "", inputs: { kind: "public", kwh: "20", amount: "0" } }, ctx));
+
+    expect(backupSummary(backup)).toMatchObject({ sessions: 3, home: 2, public: 1 });
   });
 
   it("has no date range when the Backup holds no Sessions", () => {
-    expect(backupSummary(defaultDoc())).toEqual({ cars: 1, sessions: 0, payments: 0, from: null, to: null });
+    expect(backupSummary(defaultDoc())).toEqual({ sessions: 0, home: 0, public: 0, from: null, to: null });
   });
 });
 
@@ -77,16 +76,13 @@ describe("restoring from a Backup", () => {
   });
 
   it("restores a Backup with fewer records than the current data without keeping any of them", () => {
-    const ctx = testContext("current");
-    const current = apply(markPaid(docWithSessions(["2026-11-02"], ctx), { month: "2026-11", date: "2026-11-30" }, ctx));
+    const current = setHome(docWithSessions(["2026-11-02"], testContext("current")), "4,03", "52", "10");
     const backup = defaultDoc(testContext("backup"));
 
     const restored = apply(restoreBackup(current, { text: serializeDocument(backup) }, testContext()));
 
     expect(restored.sessions).toEqual([]);
-    expect(restored.payments).toEqual([]);
-    expect(restored.settings.price).toBeNull();
-    expect(restored.cars.map((car) => car.id)).toEqual(["backup-1"]);
+    expect(restored.settings).toEqual({ price: null, battery: { cap: 77, loss: 12 } });
   });
 
   it.each([
@@ -124,32 +120,20 @@ describe("first run (offering to restore on Zápis)", () => {
     expect(isFirstRun(defaultDoc())).toBe(true);
   });
 
-  it("is a first run after restoring a Backup without Sessions or Payments", () => {
+  it("is a first run after restoring a Backup without Sessions", () => {
     const restored = apply(restoreBackup(defaultDoc(), { text: serializeDocument(defaultDoc()) }, testContext()));
 
     expect(isFirstRun(restored)).toBe(true);
   });
 
   it.each([
-    ["the price is set", (doc: Doc) => apply(setPrice(doc, { price: "4,03" }, testContext()))],
-    [
-      "the default Car is edited",
-      (doc: Doc) => apply(editCar(doc, { id: doc.cars[0]!.id, name: "Octavia", cap: "58", loss: "10" }, testContext())),
-    ],
-    ["a Car is added", (doc: Doc) => apply(addCar(doc, { name: "Zoe", cap: "52", loss: "10" }, testContext("car")))],
+    ["the price is set", (doc: Doc) => setHome(doc)],
+    ["the Battery is changed", (doc: Doc) => setHome(doc, "4,03", "58", "10")],
   ])("is still a first run once %s, as long as nothing is logged", (_case, change) => {
     expect(isFirstRun(change(defaultDoc()))).toBe(true);
   });
 
   it("is not a first run once a Session is logged", () => {
     expect(isFirstRun(docWithSessions(["2026-11-02"]))).toBe(false);
-  });
-
-  it("is not a first run while a Payment exists, even without Sessions", () => {
-    const ctx = testContext();
-    const paid = apply(markPaid(docWithSessions(["2026-11-02"], ctx), { month: "2026-11", date: "2026-11-30" }, ctx));
-    const withoutSessions = apply(deleteSession(paid, { id: paid.sessions[0]!.id }, ctx));
-
-    expect(isFirstRun(withoutSessions)).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 # car-battery-pricing
 
-Offline Android app **Nabíjení** for logging electric car charging sessions and calculating what to pay for the electricity at the night (low) tariff price.
+Offline Android app **Nabíjení** for logging electric car charging at home and at public chargers, and showing what it cost per month: Home Sessions priced at the night (low) tariff price, Public Sessions at the amount on the receipt.
 
 Planning happens in [GitHub Issues](https://github.com/jiricmi/car-battery-pricing/issues/1); the detailed spec is [`docs/spec.md`](docs/spec.md), terms are in [`GLOSSARY.md`](GLOSSARY.md), decisions in [`docs/adr/`](docs/adr/).
 
@@ -10,11 +10,11 @@ Issues are welcome; pull requests only after agreeing on them in an issue. See [
 
 ## Disclaimer
 
-The amounts the app calculates are indicative. Nobody guarantees the payments between the people who use it; check the numbers yourself. The code is written with AI coding agents.
+The amounts the app calculates are indicative; check the numbers yourself. Who pays whom happens outside the app. The code is written with AI coding agents.
 
 ## Privacy
 
-The APK requests no Android permissions, so it has no network access. Sessions, Payments and Cars stay on the phone; they leave it only as a Backup or a Statement that you share yourself through the share sheet. Why, and what this does and doesn't protect against: [ADR 0003](docs/adr/0003-no-network-access-apk-requests-no-permissions.md).
+The APK requests no Android permissions, so it has no network access. Sessions and settings stay on the phone; they leave it only as a Backup or a Statement that you share yourself through the share sheet. Why, and what this does and doesn't protect against: [ADR 0003](docs/adr/0003-no-network-access-apk-requests-no-permissions.md).
 
 ## Code layout
 

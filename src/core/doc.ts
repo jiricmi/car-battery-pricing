@@ -4,7 +4,7 @@
 export const DOC_FORMAT = "car-battery-pricing";
 
 /** The schema version this app writes. Older versions are migrated on load. */
-export const CURRENT_SCHEMA_VERSION = 1;
+export const CURRENT_SCHEMA_VERSION = 2;
 
 export type Doc = {
   format: typeof DOC_FORMAT;
@@ -12,20 +12,17 @@ export type Doc = {
   /** ISO timestamp of the last write. */
   savedAt: string;
   settings: Settings;
-  cars: Car[];
   sessions: Session[];
-  payments: Payment[];
 };
 
 export type Settings = {
   /** Price per kWh in CZK incl. VAT, at most 2 decimals; `null` until set. */
   price: number | null;
+  /** Always set; used only to log Home Sessions in pct mode. */
+  battery: Battery;
 };
 
-export type Car = {
-  id: string;
-  /** Non-empty, unique case-insensitive. */
-  name: string;
+export type Battery = {
   /** Usable battery capacity, kWh, 1–200. */
   cap: number;
   /** Charging losses, %, 0–50. */
@@ -34,31 +31,38 @@ export type Car = {
 
 export type SessionMode = "pct" | "kwh" | "meter";
 
-export type Session = {
+/** What every Session has, whatever its kind. */
+type SessionCommon = {
   id: string;
   /** "YYYY-MM-DD", the day charging started; decides the Session's month. */
   date: string;
-  carId: string;
   /** Derived from the inputs, rounded to 2 dp. */
   kwh: number;
-  /** Snapshot of the Price per kWh when the Session was logged. */
-  price: number;
   note: string;
   /** ISO timestamp. */
   created: string;
   /** ISO timestamp of the last edit ("upraveno" marker). */
   updated?: string;
-} & (
-  | { mode: "pct"; p1: number; p2: number; cap: number; loss: number } // cap/loss snapshot
-  | { mode: "kwh" }
-  | { mode: "meter"; start: number; end: number }
-);
+};
 
-export type Payment = {
-  /** "YYYY-MM", at most one Payment per month. */
-  month: string;
-  /** "YYYY-MM-DD". */
-  date: string;
-  /** Whole CZK: the Month total when the month was marked paid. */
+/** A Session on the home supply, priced at the Price per kWh valid when logged. */
+export type HomeSession = SessionCommon & {
+  kind: "home";
+  /** Snapshot of the Price per kWh when the Session was logged. */
+  price: number;
+} & (
+    | { mode: "pct"; p1: number; p2: number; cap: number; loss: number } // Battery snapshot
+    | { mode: "kwh" }
+    | { mode: "meter"; start: number; end: number }
+  );
+
+/** A Session at a public charger: the amount paid is taken from the receipt. */
+export type PublicSession = SessionCommon & {
+  kind: "public";
+  /** CZK paid, ≥ 0 (0 = free), at most 2 decimals. */
   amount: number;
 };
+
+export type Session = HomeSession | PublicSession;
+
+export type SessionKind = Session["kind"];

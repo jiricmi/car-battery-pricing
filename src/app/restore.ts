@@ -12,6 +12,7 @@ import {
   loadDocument,
   preImportBackupFile,
   restoreBackup,
+  SESSION_KIND_IN_TEXT,
   startEmpty,
   type BackupSummary,
   type Doc,
@@ -87,7 +88,7 @@ export function startEmptyAction(app: AppController): ActionWithPanel {
         h(
           "p",
           {},
-          "Uložená data se přepíšou výchozími (jedno auto, žádná nabíjení ani platby). ",
+          "Uložená data se přepíšou výchozími (žádná nabíjení, cena nenastavená). ",
           `Nečitelná data se předtím uloží do složky Dokumenty/${BACKUP_FOLDER}.`,
         ),
         confirm,
@@ -129,16 +130,13 @@ function preview(app: AppController, fileName: string, text: string, backup: Doc
   );
 }
 
-function summaryList({ cars, sessions, payments, from, to }: BackupSummary): HTMLElement {
+function summaryList({ sessions, home, public: publicCount, from, to }: BackupSummary): HTMLElement {
   return h(
     "dl",
     { class: "restore__summary" },
-    h("dt", {}, "Auta"),
-    h("dd", {}, String(cars)),
     h("dt", {}, "Nabíjení"),
-    h("dd", {}, String(sessions)),
-    h("dt", {}, "Platby"),
-    h("dd", {}, String(payments)),
+    // "42 (doma 30, veřejně 12)"
+    h("dd", {}, sessions > 0 ? `${sessions} (${SESSION_KIND_IN_TEXT.home} ${home}, ${SESSION_KIND_IN_TEXT.public} ${publicCount})` : "0"),
     h("dt", {}, "Období"),
     h("dd", {}, from && to ? `${formatDay(from)} – ${formatDay(to)}` : "bez nabíjení"),
   );

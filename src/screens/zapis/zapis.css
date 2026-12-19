@@ -9,13 +9,6 @@
   color: var(--text);
 }
 
-.zapis__row {
-  display: grid;
-  /* Stacks below ~360 px of card width so "Moje auto (77 kWh)" fits. */
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  column-gap: 12px;
-}
-
 .zapis__mode-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
@@ -75,4 +68,22 @@
   background: var(--accent);
   color: var(--accent-text);
   font-weight: 600;
+}
+
+.mode-switch[hidden] {
+  display: none;
+}
+
+/* Doma / Veřejně: two options, a bit larger than the mode switch under it. */
+.mode-switch--kinds {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.mode-switch--kinds .mode-switch__option {
+  min-height: 52px;
+  font-size: 1.0625rem;
+}
+
+.zapis__battery {
+  margin: -4px 0 12px;
 }

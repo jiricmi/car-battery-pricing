@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   formatCost,
-  formatCzk,
   formatDateTime,
   formatDecimal,
   formatKwh,
@@ -28,11 +27,6 @@ describe("Czech number display", () => {
     expect(formatCost(208.5122)).toBe("208,51 Kč");
     expect(formatCost(15 * 4.1)).toBe("61,50 Kč");
     expect(formatCost(10.005)).toBe("10,01 Kč");
-  });
-
-  it("shows whole CZK amounts (Month total) without decimals: 209 Kč", () => {
-    expect(formatCzk(209)).toBe("209 Kč");
-    expect(formatCzk(0)).toBe("0 Kč");
   });
 
   it("shows a number with a decimal comma and fixed decimals, e.g. for prefilling a field", () => {

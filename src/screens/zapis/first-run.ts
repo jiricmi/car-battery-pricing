@@ -4,7 +4,7 @@ import type { ScreenContext } from "../../app/screen.ts";
 import { BACKUP_FOLDER, isFirstRun } from "../../core/index.ts";
 
 /**
- * First run (no Sessions, no Payments): offers restoring from a Backup,
+ * First run (no Sessions): offers restoring from a Backup,
  * e.g. after a reinstall. Gone once a Session is logged or data restored. Not
  * shown while stored data is unreadable; the error banner offers it then.
  */

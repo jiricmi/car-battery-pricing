@@ -8,7 +8,7 @@ function testContext(now = "2026-11-30T21:15:00.000Z"): CommandContext {
 }
 
 describe("loading the document from storage", () => {
-  it("empty storage yields the default document: Moje auto, 77 kWh, 12 %, no price", () => {
+  it("empty storage yields the v2 default document: Battery 77 kWh, 12 %, no price, no Sessions (spec case 17)", () => {
     const result = loadDocument(null, testContext());
 
     expect(result).toEqual({
@@ -16,12 +16,10 @@ describe("loading the document from storage", () => {
       empty: true,
       doc: {
         format: "car-battery-pricing",
-        schemaVersion: 1,
+        schemaVersion: 2,
         savedAt: "2026-11-30T21:15:00.000Z",
-        settings: { price: null },
-        cars: [{ id: "id-1", name: "Moje auto", cap: 77, loss: 12 }],
+        settings: { price: null, battery: { cap: 77, loss: 12 } },
         sessions: [],
-        payments: [],
       },
     });
   });
@@ -30,18 +28,14 @@ describe("loading the document from storage", () => {
 /** A document using every kind of record, as a Backup from real use would. */
 const fullDoc: Doc = {
   format: "car-battery-pricing",
-  schemaVersion: 1,
+  schemaVersion: 2,
   savedAt: "2026-12-01T07:00:00.000Z",
-  settings: { price: 4.03 },
-  cars: [
-    { id: "car-1", name: "Moje auto", cap: 77, loss: 12 },
-    { id: "car-2", name: "Zoe", cap: 52, loss: 10.5 },
-  ],
+  settings: { price: 4.03, battery: { cap: 52, loss: 10.5 } },
   sessions: [
     {
       id: "s-1",
       date: "2026-11-02",
-      carId: "car-1",
+      kind: "home",
       kwh: 51.74,
       price: 4.03,
       note: "",
@@ -55,7 +49,7 @@ const fullDoc: Doc = {
     {
       id: "s-2",
       date: "2026-11-15",
-      carId: "car-2",
+      kind: "home",
       kwh: 12.5,
       price: 4.03,
       note: "z nabíječky; \"rychle\"",
@@ -66,7 +60,7 @@ const fullDoc: Doc = {
     {
       id: "s-3",
       date: "2026-11-30",
-      carId: "car-1",
+      kind: "home",
       kwh: 18.4,
       price: 4.5,
       note: "přes půlnoc\ndo prosince",
@@ -75,8 +69,26 @@ const fullDoc: Doc = {
       start: 1250.5,
       end: 1268.9,
     },
+    {
+      id: "s-4",
+      date: "2026-11-20",
+      kind: "public",
+      kwh: 38.4,
+      amount: 364.8,
+      note: "Ionity",
+      created: "2026-11-20T12:00:00.000Z",
+      updated: "2026-11-21T08:00:00.000Z",
+    },
+    {
+      id: "s-5",
+      date: "2026-11-21",
+      kind: "public",
+      kwh: 20,
+      amount: 0,
+      note: "",
+      created: "2026-11-21T12:00:00.000Z",
+    },
   ],
-  payments: [{ month: "2026-11", date: "2026-12-01", amount: 340 }],
 };
 
 describe("serializing and loading back", () => {
@@ -117,7 +129,7 @@ describe("rejecting data the app can't read", () => {
   });
 
   it("rejects a Backup from a newer app version (higher schemaVersion)", () => {
-    const fromTheFuture = JSON.stringify({ ...fullDoc, schemaVersion: 2, newField: true });
+    const fromTheFuture = JSON.stringify({ ...fullDoc, schemaVersion: 3, newField: true });
 
     expect(loadDocument(fromTheFuture, testContext())).toEqual({
       ok: false,
@@ -126,22 +138,22 @@ describe("rejecting data the app can't read", () => {
     });
   });
 
-  const [pctSession, kwhSession, meterSession] = fullDoc.sessions;
+  const [pctSession, kwhSession, meterSession, publicSession] = fullDoc.sessions;
   it.each([
     ["no schemaVersion", { ...fullDoc, schemaVersion: undefined }],
     ["schemaVersion 0", { ...fullDoc, schemaVersion: 0 }],
-    ["a price given as text", { ...fullDoc, settings: { price: "4,03" } }],
+    ["a price given as text", { ...fullDoc, settings: { ...fullDoc.settings, price: "4,03" } }],
     ["no settings", { ...fullDoc, settings: undefined }],
-    ["cars that aren't a list", { ...fullDoc, cars: {} }],
-    ["no Car at all", { ...fullDoc, cars: [] }],
-    ["a Car without a name", { ...fullDoc, cars: [{ id: "car-1", cap: 77, loss: 12 }] }],
+    ["no Battery", { ...fullDoc, settings: { price: 4.03 } }],
+    ["a Battery without losses", { ...fullDoc, settings: { price: 4.03, battery: { cap: 77 } } }],
+    ["sessions that aren't a list", { ...fullDoc, sessions: {} }],
+    ["a Session of an unknown kind", { ...fullDoc, sessions: [{ ...kwhSession, kind: "elsewhere" }] }],
+    ["a Session without a kind", { ...fullDoc, sessions: [{ ...kwhSession, kind: undefined }] }],
     ["a Session of an unknown mode", { ...fullDoc, sessions: [{ ...kwhSession, mode: "reading" }] }],
     ["a pct Session without its snapshot", { ...fullDoc, sessions: [{ ...pctSession, cap: undefined }] }],
     ["a meter Session without its end", { ...fullDoc, sessions: [{ ...meterSession, end: null }] }],
     ["a Session with a malformed date", { ...fullDoc, sessions: [{ ...kwhSession, date: "15.11.2026" }] }],
-    ["a Session of a missing Car", { ...fullDoc, sessions: [{ ...kwhSession, carId: "car-9" }] }],
-    ["a Payment without an amount", { ...fullDoc, payments: [{ month: "2026-11", date: "2026-12-01" }] }],
-    ["two Payments for one month", { ...fullDoc, payments: [fullDoc.payments[0], fullDoc.payments[0]] }],
+    ["a Public Session without its amount", { ...fullDoc, sessions: [{ ...publicSession, amount: undefined }] }],
   ])("rejects a document with %s as damaged", (_case, damaged) => {
     expect(loadDocument(JSON.stringify(damaged), testContext())).toEqual({
       ok: false,

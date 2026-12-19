@@ -5,7 +5,6 @@ import { preferencesStorage } from "./adapters/storage.ts";
 import { backUpAfterChange, loadBackupStatus } from "./app/auto-backup.ts";
 import { createController } from "./app/controller.ts";
 import { startShell } from "./app/shell.ts";
-import { autaScreen } from "./screens/auta.ts";
 import { mesiceScreen } from "./screens/mesice.ts";
 import { nastaveniScreen } from "./screens/nastaveni.ts";
 import { zapisScreen } from "./screens/zapis.ts";
@@ -22,7 +21,7 @@ async function main(): Promise<void> {
 
   const nav = startShell({
     root,
-    tabs: [zapisScreen, mesiceScreen, autaScreen, nastaveniScreen],
+    tabs: [zapisScreen, mesiceScreen, nastaveniScreen],
     onExit: exitApp,
     app,
   });
