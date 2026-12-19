@@ -1,4 +1,4 @@
-// "Vyúčtování" in the month detail header (docs/spec.md §7): shares the
+// "Vyúčtování" at the bottom of the month detail (docs/spec.md §5.2, §7): shares the
 // month's Statement CSV through the system share sheet.
 import { shareFile } from "../../adapters/files.ts";
 import { h } from "../../app/dom.ts";
@@ -8,7 +8,7 @@ import { formatMonth, statement } from "../../core/index.ts";
 
 /** The "Vyúčtování" button of `month` ("YYYY-MM"); the caller hides it when the month has no Sessions. */
 export function statementButton(ctx: ScreenContext, month: string): HTMLElement {
-  const button = h("button", { class: "button", type: "button" }, "Vyúčtování");
+  const button = h("button", { class: "button button--primary statement-button", type: "button" }, "Vyúčtování");
   button.addEventListener("click", async () => {
     button.disabled = true;
     try {

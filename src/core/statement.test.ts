@@ -117,23 +117,60 @@ describe("Statement summary", () => {
     return doc;
   }
 
-  it("follows the Sessions after an empty row: Celkem only", () => {
+  it("follows the Sessions after an empty row: Doma, Veřejně and Celkem, 0,00 for a kind without Sessions", () => {
     const lines = rows(statement(november(), "2026-11").csv);
 
-    expect(lines.slice(4)).toEqual(["", "Celkem;;;;80,14;;322,96;", ""]);
+    expect(lines.slice(4)).toEqual(["", "Doma;;;;80,14;;322,96;", "Veřejně;;;;0,00;;0,00;", "Celkem;;;;80,14;;322,96;", ""]);
+  });
+
+  it("sums Home and Public separately and both together (spec case 23)", () => {
+    let doc = docWithPrice("4,03");
+    doc = log(doc, "2026-11-05", { mode: "kwh", kwh: "51,74" });
+    doc = log(doc, "2026-11-20", { kind: "public", kwh: "38,4", amount: "364,80" });
+
+    expect(rows(statement(doc, "2026-11").csv).slice(3)).toEqual([
+      "",
+      "Doma;;;;51,74;;208,51;",
+      "Veřejně;;;;38,40;;364,80;",
+      "Celkem;;;;90,14;;573,31;",
+      "",
+    ]);
+  });
+
+  it("lists Doma at 0,00 in a Public-only month", () => {
+    const doc = log(docWithPrice("4,03"), "2026-11-20", { kind: "public", kwh: "20", amount: "0" });
+
+    expect(rows(statement(doc, "2026-11").csv).slice(2)).toEqual([
+      "",
+      "Doma;;;;0,00;;0,00;",
+      "Veřejně;;;;20,00;;0,00;",
+      "Celkem;;;;20,00;;0,00;",
+      "",
+    ]);
   });
 });
 
 describe("Sharing the Statement", () => {
-  it("names the file after the month and sums up kWh and the Month total in the share text", () => {
+  it("names the file after the month and sums up Home, Public and both in the share text (spec case 24)", () => {
     let doc = docWithPrice("4,03");
-    doc = log(doc, "2026-11-30", { mode: "kwh", kwh: "100" });
-    doc = log(doc, "2026-11-05", { mode: "kwh", kwh: "23,45" });
+    doc = log(doc, "2026-11-30", { mode: "kwh", kwh: "50" });
+    doc = log(doc, "2026-11-05", { mode: "kwh", kwh: "30" });
+    doc = log(doc, "2026-11-12", { kind: "public", kwh: "38,4", amount: "364,80" });
 
     const { fileName, shareText } = statement(doc, "2026-11");
 
     expect(fileName).toBe("vyuctovani-2026-11.csv");
-    // 123,45 kWh × 4,03 = 497,5035 Kč
-    expect(shareText).toBe("Nabíjení listopad 2026: 123,45 kWh, 497,50 Kč");
+    // 80 kWh × 4,03 = 322,40 Kč
+    expect(shareText).toBe(
+      "Nabíjení listopad 2026: doma 80,00 kWh · 322,40 Kč, veřejně 38,40 kWh · 364,80 Kč, celkem 118,40 kWh · 687,20 Kč",
+    );
+  });
+
+  it("shares 0,00 for a kind without Sessions", () => {
+    const doc = log(docWithPrice("4,03"), "2026-11-30", { mode: "kwh", kwh: "10" });
+
+    expect(statement(doc, "2026-11").shareText).toBe(
+      "Nabíjení listopad 2026: doma 10,00 kWh · 40,30 Kč, veřejně 0,00 kWh · 0,00 Kč, celkem 10,00 kWh · 40,30 Kč",
+    );
   });
 });

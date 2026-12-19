@@ -1,5 +1,5 @@
 // Month detail (docs/spec.md §5.2): full screen with a back arrow, the
-// month's total and Sessions.
+// month's total split into Home and Public, its Sessions and "Vyúčtování".
 import {
   formatCost,
   formatDay,
@@ -14,6 +14,7 @@ import { pageHeader } from "../../app/page-header.ts";
 import type { Page, ScreenContext } from "../../app/screen.ts";
 import { capitalize } from "./capitalize.ts";
 import { sessionEditorPage } from "./session-editor.ts";
+import { kindTable, splitBar } from "./month-sums-view.ts";
 import { statementButton } from "./statement-button.ts";
 
 /** The detail of one "YYYY-MM" month; re-reads the document on every render. */
@@ -24,24 +25,26 @@ export function monthDetailPage(month: string): Page {
       return h(
         "section",
         { class: "month-detail" },
-        pageHeader(ctx, capitalize(formatMonth(month)), ...headerActions(ctx, detail)),
+        pageHeader(ctx, capitalize(formatMonth(month))),
         h(
           "div",
           { class: "month-detail__body" },
           summaryCard(detail),
           sessionList(ctx, detail),
         ),
+        statementBar(ctx, detail),
       );
     },
   };
 }
 
-/** Actions in the page header: "Vyúčtování", hidden when the month has no Sessions. */
-function headerActions(ctx: ScreenContext, detail: MonthDetail): HTMLElement[] {
-  return detail.sessions.length > 0 ? [statementButton(ctx, detail.month)] : [];
+/** "Vyúčtování" full width, sticky at the bottom; hidden when the month has no Sessions. */
+function statementBar(ctx: ScreenContext, detail: MonthDetail): HTMLElement | null {
+  if (detail.sessions.length === 0) return null;
+  return h("div", { class: "month-detail__statement" }, statementButton(ctx, detail.month));
 }
 
-/** "Celkem" (Month total) and the month's kWh. */
+/** "Celkem" (Month total), the month's kWh, the Home / Public split bar and table. */
 function summaryCard(detail: MonthDetail): HTMLElement {
   return h(
     "div",
@@ -49,6 +52,8 @@ function summaryCard(detail: MonthDetail): HTMLElement {
     h("p", { class: "month-summary__label" }, "Celkem"),
     h("p", { class: "month-summary__total" }, formatCost(detail.total)),
     h("p", { class: "month-summary__kwh" }, formatKwh(detail.kwh)),
+    splitBar(detail),
+    detail.sessions.length > 0 ? kindTable(detail) : null,
   );
 }
 
