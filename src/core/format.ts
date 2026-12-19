@@ -47,6 +47,11 @@ export function formatUpTo2Decimals(value: number): string {
   return upTo2.format(roundHalfAwayFromZero(value, 2));
 }
 
+/** A Rated power, no trailing zeros: "150 kW", "7,4 kW". */
+export function formatPower(kw: number): string {
+  return `${formatUpTo2Decimals(kw)} kW`;
+}
+
 const dateTime = new Intl.DateTimeFormat("cs-CZ", { dateStyle: "medium", timeStyle: "short" });
 
 /** A local date and time: "30. 11. 2026 14:05". */
