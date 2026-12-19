@@ -56,7 +56,7 @@ export function sessionEditImpact(doc: Doc, input: EditSessionInput, ctx: Comman
   const months = [...new Set([sessionMonth(before), sessionMonth(after)])].map((month) => {
     const sumsBefore = monthSums(doc, month);
     const sumsAfter = monthSums(result.doc, month);
-    const kinds = SESSION_KINDS.filter(({ kind }) => sumsBefore[kind].cost !== sumsAfter[kind].cost).map(
+    const kinds = SESSION_KINDS.filter(({ kind }) => displayedChange(sumsBefore[kind].cost, sumsAfter[kind].cost)).map(
       ({ kind, label }) => `${label} ${change(sumsBefore[kind].cost, sumsAfter[kind].cost)}`,
     );
     return { month, kinds, total: `Celkem ${change(sumsBefore.total, sumsAfter.total)}` };
@@ -94,4 +94,9 @@ function monthTitle(month: string): string {
 /** "565,00 → 600,05 Kč" */
 function change(before: number, after: number): string {
   return `${formatDecimal(before, 2)} → ${formatCost(after)}`;
+}
+
+/** The costs differ as shown, at 2 dp, so a kind never shows "X → X". */
+function displayedChange(before: number, after: number): boolean {
+  return formatDecimal(before, 2) !== formatDecimal(after, 2);
 }

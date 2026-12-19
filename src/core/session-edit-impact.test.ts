@@ -156,6 +156,13 @@ describe("the month line", () => {
     });
   });
 
+  it("leaves out a kind whose sum changes only below 2 decimals", () => {
+    // 565,0008 Kč → 56,50 kWh × 10,00 Kč/kWh = 565,00 Kč
+    expect(impact(november(), { mode: "kwh", kwh: "56,5", price: "10" })).toMatchObject({
+      months: [{ text: "Celkem 565,00 → 565,00 Kč" }],
+    });
+  });
+
   it("shows only the unchanged Month total when only the note changes", () => {
     expect(impact(november(), { note: "jen poznámka" })).toMatchObject({
       months: [{ text: "Celkem 565,00 → 565,00 Kč" }],
