@@ -28,8 +28,8 @@
         let
           # Must match android/variables.gradle (compileSdkVersion) and the
           # build-tools version the Android Gradle Plugin expects.
-          platformVersion = "36";
-          buildToolsVersion = "35.0.0";
+          platformVersion = "37.0";
+          buildToolsVersion = "37.0.0";
 
           android = pkgs.androidenv.composeAndroidPackages {
             platformVersions = [ platformVersion ];
@@ -39,7 +39,7 @@
             includeNDK = false;
           };
           sdk = "${android.androidsdk}/libexec/android-sdk";
-          # Capacitor 8 compiles with Java 21 (sourceCompatibility VERSION_21).
+          # Capacitor 9 compiles with Java 21 (sourceCompatibility VERSION_21).
           jdk = pkgs.jdk21;
         in
         {
