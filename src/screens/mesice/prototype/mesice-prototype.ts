@@ -9,7 +9,7 @@ import { pageHeader } from "../../../app/page-header.ts";
 import { prototypeSwitcher, prototypeVariant } from "../../../app/prototype-switcher.ts";
 import type { Page, ScreenContext } from "../../../app/screen.ts";
 import { capitalize } from "../capitalize.ts";
-import { protoState, resetProto, type ProtoState } from "./state.ts";
+import { protoState, resetProto, setSimulateNextMonth, simulateNextMonth, type ProtoState } from "./state.ts";
 import { VARIANTS, type Variant } from "./variants.ts";
 
 const pick = (key: string | null): Variant => VARIANTS.find((v) => v.key === key) ?? VARIANTS[0]!;
@@ -52,6 +52,11 @@ function statePanel(s: ProtoState, rerender: () => void): HTMLElement {
     resetProto();
     rerender();
   });
+  const simulate = h("input", { type: "checkbox", checked: simulateNextMonth });
+  simulate.addEventListener("change", () => {
+    setSimulateNextMonth(simulate.checked);
+    rerender();
+  });
   const rows = [...s.sessions]
     .sort((a, b) => b.date.localeCompare(a.date))
     .map((x) =>
@@ -74,6 +79,12 @@ function statePanel(s: ProtoState, rerender: () => void): HTMLElement {
       { style: "margin:8px 0 4px" },
       `Skutečná nabíjení (${s.realCount}) jsou brána jako Doma. Vzorová: tento měsíc Doma + Veřejně (jedno zdarma), ` +
         "minulý smíšený, předminulý jen Doma, před třemi měsíci jen Veřejně.",
+    ),
+    h(
+      "label",
+      { style: "display:flex;gap:8px;align-items:center;min-height:32px" },
+      simulate,
+      "Simulovat 1. den dalšího měsíce (jen C2c)",
     ),
     h("table", { class: "proto-panel__table" }, h("tbody", {}, ...rows)),
     reset,

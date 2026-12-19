@@ -48,6 +48,18 @@ export function protoState(doc: Doc, now: Date): ProtoState {
 
 export function resetProto(): void {
   state = null;
+  simulateNextMonth = false;
+}
+
+/** Panel knob: pretend today is the 1st of next month. */
+export let simulateNextMonth = false;
+export function setSimulateNextMonth(value: boolean): void {
+  simulateNextMonth = value;
+}
+
+/** "Today" as the prototype sees it. */
+export function protoNow(now: Date): Date {
+  return simulateNextMonth ? new Date(now.getFullYear(), now.getMonth() + 1, 1) : now;
 }
 
 let seq = 0;

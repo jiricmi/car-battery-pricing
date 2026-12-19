@@ -315,6 +315,18 @@
   color: var(--muted);
 }
 
+.proto-hero-btn {
+  display: block;
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.proto-hero-btn .proto-mini {
+  margin-top: 10px;
+}
+
 .proto-unit {
   margin: 0 0 12px;
 }

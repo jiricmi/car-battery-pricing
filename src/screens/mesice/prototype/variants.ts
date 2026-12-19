@@ -6,6 +6,7 @@ import { showToast } from "../../../app/toast.ts";
 import { capitalize } from "../capitalize.ts";
 import {
   last12Sums,
+  protoNow,
   monthSums,
   months,
   sessionsIn,
@@ -230,6 +231,7 @@ const B: Variant = {
 // ───────────────────────────── C: bar ──────────────────────────────
 
 function splitBar(x: Sums, by: "cost" | "kwh" = "cost"): HTMLElement {
+  if (x.total.kwh === 0) return h("span", { class: "proto-bar" });
   const pct = x.total[by] > 0 ? (x.home[by] / x.total[by]) * 100 : x.home.kwh > 0 ? 100 : 0;
   return h(
     "span",
@@ -519,6 +521,52 @@ const C2b: Variant = {
   detail: (ctx, s, month) => C2.detail(ctx, s, month),
 };
 
+/** Current month as the big card, the other months as C2 rows. */
+const C2c: Variant = {
+  key: "C2c",
+  name: "C2, aktuální měsíc velký",
+  list(ctx, s, open) {
+    const m0 = currentMonth(protoNow(ctx.app.context().now));
+    const x0 = monthSums(s, m0);
+    const heroCard = h(
+      "button",
+      { class: "card proto-c-hero proto-hero-btn", type: "button" },
+      h("p", { class: "outstanding__label" }, `${title(m0)} · tento měsíc`),
+      h("p", { class: "outstanding__amount" }, formatCost(x0.total.cost)),
+      h("p", { class: "proto-c-hero__kwh" }, formatKwh(x0.total.kwh)),
+      splitBar(x0),
+      x0.total.kwh === 0 ? h("p", { class: "card__hint" }, "Zatím žádné nabíjení.") : miniTable(x0),
+    );
+    heroCard.addEventListener("click", () => open(m0));
+    const rest = months(s).filter((m) => m !== m0);
+    return [
+      heroCard,
+      h(
+        "ul",
+        { class: "month-list" },
+        ...rest.map((m) => {
+          const x = monthSums(s, m);
+          return monthButton(
+            "month-row proto-c-row",
+            m,
+            open,
+            h("span", { class: "month-row__name" }, title(m)),
+            h(
+              "span",
+              { class: "proto-c2-total" },
+              h("span", { class: "month-row__kwh" }, formatKwh(x.total.kwh)),
+              h("span", { class: "month-row__total" }, formatCost(x.total.cost)),
+            ),
+            splitBar(x),
+            miniTable(x),
+          );
+        }),
+      ),
+    ];
+  },
+  detail: (ctx, s, month) => C2.detail(ctx, s, month),
+};
+
 let unit: "cost" | "kwh" = "cost";
 
 const C3: Variant = {
@@ -580,4 +628,4 @@ const C3: Variant = {
 /** Round 1 (A, B, D rejected in favour of C); kept for reference. */
 export const ROUND1: readonly Variant[] = [A, B, C, D];
 
-export const VARIANTS: readonly Variant[] = [C2, C2b, C, C1, C3];
+export const VARIANTS: readonly Variant[] = [C2c, C2, C2b, C, C1, C3];
