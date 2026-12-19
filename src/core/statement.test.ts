@@ -82,6 +82,16 @@ describe("Statement CSV", () => {
     expect(statement(month("Humpolec, Shell u D1"), "2026-11")).toEqual(statement(month(""), "2026-11"));
   });
 
+  it("is the same with or without a Rated power on the Public Sessions (spec case 37)", () => {
+    const month = (power: string): Doc => {
+      let doc = log(docWithPrice("4,03"), "2026-11-05", { mode: "kwh", kwh: "10" });
+      doc = log(doc, "2026-11-10", { kind: "public", kwh: "51,74", amount: "494,95", details: { power } }, "Ionity");
+      return log(doc, "2026-11-11", { kind: "public", kwh: "20", amount: "0", details: { power } });
+    };
+
+    expect(statement(month("150"), "2026-11")).toEqual(statement(month(""), "2026-11"));
+  });
+
   it("writes large numbers without a thousands separator", () => {
     const doc = log(docWithPrice("4"), "2026-11-01", { mode: "meter", start: "10000", end: "11234,5" });
 

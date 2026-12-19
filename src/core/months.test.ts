@@ -157,6 +157,25 @@ describe("month detail", () => {
       detail: "38,40 kWh · 9,50 Kč/kWh",
     });
   });
+
+  function rowWithPower(amount: string, power: string): string {
+    const doc = log(docWithPrice("4,03"), new Date(2026, 11, 1), {
+      date: "2026-11-10",
+      note: "",
+      inputs: { kind: "public", kwh: "38,40", amount, details: { power } },
+    });
+    return monthDetail(doc, "2026-11").sessions[0]!.detail;
+  }
+
+  it("ends a Public detail line with the Rated power in kW, without trailing zeros", () => {
+    expect(rowWithPower("364,80", "150")).toBe("38,40 kWh · 9,50 Kč/kWh · 150 kW");
+    expect(rowWithPower("364,80", "7,4")).toBe("38,40 kWh · 9,50 Kč/kWh · 7,4 kW");
+    expect(rowWithPower("0", "22")).toBe("38,40 kWh · 22 kW");
+  });
+
+  it("leaves the Rated power out of the detail line when not filled in", () => {
+    expect(rowWithPower("364,80", "")).toBe("38,40 kWh · 9,50 Kč/kWh");
+  });
 });
 
 describe("Month total with Home and Public Sessions (spec case 12)", () => {

@@ -34,7 +34,7 @@ export { startEmpty } from "./commands/start-empty.ts";
 // Sessions
 export { calculateSession, PRICE_NOT_SET, sessionCost, type SessionInputs } from "./session-calc.ts";
 export { loggedToast, logPreview, logSessionInput, type LogDraft } from "./log-preview.ts";
-export { emptyPublicDetails, type PublicDetailsDraft } from "./public-details.ts";
+export { emptyPublicDetails, RATED_POWER_PICKS, type PublicDetailsDraft } from "./public-details.ts";
 
 // Session editor
 export { editSession, type EditSessionInput } from "./commands/edit-session.ts";
@@ -77,6 +77,7 @@ export {
   formatDateTime,
   formatDecimal,
   formatKwh,
+  formatPower,
   formatPricePerKwh,
   formatTyped,
   formatUpTo2Decimals,
