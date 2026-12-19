@@ -1,5 +1,6 @@
 import { h } from "../app/dom.ts";
 import type { TabScreen } from "../app/screen.ts";
+import { aboutFooter } from "./nastaveni/about-footer.ts";
 import { backupSection } from "./nastaveni/backup-section.ts";
 import { homeChargingSection } from "./nastaveni/home-charging-section.ts";
 
@@ -13,5 +14,6 @@ export const nastaveniScreen: TabScreen = {
       h("h1", { class: "screen__title" }, "Nastavení"),
       homeChargingSection(ctx),
       backupSection(ctx),
+      aboutFooter(),
     ),
 };

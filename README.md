@@ -116,7 +116,7 @@ npm run android:release
 
 This builds the web app, syncs it into `android/` and runs `./gradlew assembleRelease`. The APK is `android/app/build/outputs/apk/release/app-release.apk`.
 
-For an update, raise `versionCode` (and `versionName`) in `android/app/build.gradle` before building.
+For an update, raise `versionCode` (and `versionName`) in `android/app/build.gradle` before building. Nastavení shows both at the bottom, read from the installed APK; `package.json` mirrors `versionName` but nothing reads it.
 
 ## Install on the phone
 

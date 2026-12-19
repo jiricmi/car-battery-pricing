@@ -82,3 +82,6 @@ export {
 } from "./format.ts";
 export { round2 } from "./money.ts";
 export { parseDecimal } from "./parse.ts";
+
+// About the app
+export { aboutLine, APP_AUTHOR, APP_NAME, type AppVersion } from "./about.ts";
