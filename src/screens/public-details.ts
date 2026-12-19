@@ -2,7 +2,18 @@
 // shown after "Zaplaceno (Kč)" and shared by the Zápis form and the Session
 // editor, like the Doma / Veřejně switch. A new detail is one more input
 // here, reading from and writing to its field of `PublicDetailsDraft`.
-import { formatPower, formatTyped, RATED_POWER_PICKS, type PublicDetailsDraft } from "../core/index.ts";
+import "./public-details.css";
+import {
+  formatPower,
+  formatTyped,
+  isPickedOperator,
+  operatorGroups,
+  operatorPicker,
+  RATED_POWER_PICKS,
+  type Doc,
+  type OperatorOption,
+  type PublicDetailsDraft,
+} from "../core/index.ts";
 import { chip, chipRow } from "../app/chip.ts";
 import { h } from "../app/dom.ts";
 import { field } from "../app/field.ts";
@@ -10,14 +21,16 @@ import { field } from "../app/field.ts";
 export type PublicDetailsViewOptions = {
   /** Prefix of the inputs' IDs, e.g. "zapis" or "session". */
   idPrefix: string;
+  /** The document, for the Operators ordered by use (all Sessions). */
+  doc: Doc;
   /** The details as typed so far. */
   details: PublicDetailsDraft;
   /** Called with the whole changed details on every edit. */
   onChange: (details: PublicDetailsDraft) => void;
 };
 
-/** The Public Session details inputs (Místo, Výkon stanice), filled from `details`. */
-export function publicDetailsView({ idPrefix, details, onChange }: PublicDetailsViewOptions): HTMLElement {
+/** The Public Session details inputs (Místo, Provozovatel, Výkon stanice), filled from `details`. */
+export function publicDetailsView({ idPrefix, doc, details, onChange }: PublicDetailsViewOptions): HTMLElement {
   let current = details;
   const change = (next: Partial<PublicDetailsDraft>): void => {
     current = { ...current, ...next };
@@ -39,8 +52,96 @@ export function publicDetailsView({ idPrefix, details, onChange }: PublicDetails
     "div",
     { class: "public-details" },
     field(placeId, "Místo (nepovinné)", place),
+    operatorField(idPrefix, doc, () => current, change),
     ratedPowerInput(idPrefix, () => current, change),
   );
+}
+
+/**
+ * Provozovatel: chips in groups, collapsed to the first Česko ones and
+ * "Další… (N)". Once expanded (by the user, or because the picked Operator
+ * is hidden when collapsed) it stays expanded, so nothing jumps; a new view
+ * (e.g. after logging) starts collapsed.
+ */
+function operatorField(
+  idPrefix: string,
+  doc: Doc,
+  details: () => PublicDetailsDraft,
+  change: (next: Partial<PublicDetailsDraft>) => void,
+): HTMLElement {
+  const groups = operatorGroups(doc);
+  const labelId = `${idPrefix}-operator-label`;
+  const otherId = `${idPrefix}-operator-other`;
+  const box = h("div", { class: "field public-details__operator", role: "group", "aria-labelledby": labelId });
+  let expanded = false;
+
+  const pick = (option: OperatorOption): void => {
+    const picked = isPickedOperator(option, details());
+    change({ operator: picked ? "" : option.name, operatorOther: false });
+    render();
+  };
+  const toggleOther = (): void => {
+    change({ operator: "", operatorOther: !details().operatorOther });
+    render();
+    if (details().operatorOther) document.getElementById(otherId)?.focus();
+  };
+  const optionChip = (option: OperatorOption): HTMLElement =>
+    chip(option.label, isPickedOperator(option, details()), () => pick(option));
+
+  function render(): void {
+    const current = details();
+    const picker = operatorPicker(groups, current);
+    expanded ||= picker.expanded;
+    const czech = picker.collapsed.map(optionChip);
+    if (expanded) czech.push(...picker.rest.map(optionChip));
+    else
+      czech.push(moreChip(picker.hiddenCount, () => {
+        expanded = true;
+        render();
+      }));
+
+    const other = h("input", {
+      class: "field__input",
+      id: otherId,
+      type: "text",
+      autocomplete: "off",
+      placeholder: "název provozovatele",
+      "aria-label": "Jiný provozovatel",
+      value: current.operator,
+    });
+    other.addEventListener("input", () => change({ operator: other.value }));
+
+    // On screen Česko → Vlastní → Zahraničí → Jiný…, so expanding only adds below.
+    const parts: (HTMLElement | null)[] = [
+      h("div", { class: "field__label", id: labelId }, "Provozovatel"),
+      chipGroup("Česko", czech),
+      expanded && picker.custom.length > 0 ? chipGroup("Vlastní", picker.custom.map(optionChip)) : null,
+      expanded ? chipGroup("Zahraničí", picker.abroad.map(optionChip)) : null,
+      expanded ? chipGroup(null, [chip("＋ Jiný…", current.operatorOther, toggleOther)]) : null,
+      expanded && current.operatorOther ? other : null,
+    ];
+    box.replaceChildren(...parts.filter((part) => part !== null));
+  }
+
+  render();
+  return box;
+}
+
+/** A titled group of chips. */
+function chipGroup(title: string | null, chips: HTMLElement[]): HTMLElement {
+  return h(
+    "div",
+    { class: "chip-group" },
+    title === null ? null : h("p", { class: "chip-group__title" }, title),
+    chipRow(...chips),
+  );
+}
+
+/** "Další… (N)": an action, not a toggle. */
+function moreChip(hidden: number, onTap: () => void): HTMLElement {
+  const more = chip(`Další… (${hidden})`, false, onTap, "more");
+  more.removeAttribute("aria-pressed");
+  return more;
 }
 
 /**

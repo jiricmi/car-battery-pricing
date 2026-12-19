@@ -57,6 +57,7 @@ function logForm(ctx: ScreenContext): HTMLElement {
   // Kept in the draft while on Doma, cleared with the other inputs after logging.
   const publicDetails = publicDetailsView({
     idPrefix: "zapis",
+    doc,
     details: draft.details,
     onChange: (details) => {
       draft.details = details;

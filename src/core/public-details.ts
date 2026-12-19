@@ -5,12 +5,17 @@
 import { rejected } from "./command.ts";
 import type { PublicDetails, PublicSession } from "./doc.ts";
 import { formatTyped } from "./format.ts";
+import { canonicalOperator } from "./operators.ts";
 import { decimalPlaces, isBlank, parseDecimal } from "./parse.ts";
 
 /** The Public Session details as typed. */
 export type PublicDetailsDraft = {
   /** Místo, free text. */
   place: string;
+  /** Provozovatel: the picked name, or the "＋ Jiný…" text when `operatorOther`. */
+  operator: string;
+  /** "＋ Jiný…" is picked: `operator` is free text. */
+  operatorOther: boolean;
   /** Výkon stanice in kW, as typed or picked ("" = not filled in). */
   power: string;
   /** Výkon stanice: the `jiný` chip is selected, `power` is its typed field. */
@@ -19,12 +24,12 @@ export type PublicDetailsDraft = {
 
 /** Nothing filled in: a new Zápis form, or a Home Session switched to Public. */
 export function emptyPublicDetails(): PublicDetailsDraft {
-  return { place: "", power: "", powerOther: false };
+  return { place: "", operator: "", operatorOther: false, power: "", powerOther: false };
 }
 
 /** A stored Public Session's details as typed, for the Session editor. */
 export function publicDetailsDraft(session: PublicSession): PublicDetailsDraft {
-  return { place: session.place, ...ratedPowerDraft(session.power) };
+  return { place: session.place, operator: session.operator, operatorOther: false, ...ratedPowerDraft(session.power) };
 }
 
 /** The Výkon stanice quick picks in kW, in chip order. */
@@ -39,14 +44,22 @@ function ratedPowerDraft(power: number | null): Pick<PublicDetailsDraft, "power"
 export type PublicDetailsCheck = { ok: true; details: PublicDetails } | { ok: false; error: string };
 
 /**
- * The details as stored: texts trimmed ("" when empty), Rated power checked
+ * The details as stored: texts trimmed ("" when empty), a "Jiný…" Operator
+ * equal to a built-in one saved as its built-in name, Rated power checked
  * (`null` when empty). Details not given are not filled in.
  */
 export function checkPublicDetails(draft: Partial<PublicDetailsDraft> = {}): PublicDetailsCheck {
-  const { place, power } = { ...emptyPublicDetails(), ...draft };
+  const { place, operator, operatorOther, power } = { ...emptyPublicDetails(), ...draft };
   const ratedPower = checkRatedPower(power);
   if (!ratedPower.ok) return ratedPower;
-  return { ok: true, details: { place: place.trim(), operator: "", power: ratedPower.power } };
+  return {
+    ok: true,
+    details: {
+      place: place.trim(),
+      operator: operatorOther ? canonicalOperator(operator) : operator.trim(),
+      power: ratedPower.power,
+    },
+  };
 }
 
 /** Výkon stanice as typed: empty, or more than 0 and at most 1000 kW with at most 1 decimal. */

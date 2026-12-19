@@ -158,6 +158,17 @@ describe("month detail", () => {
     });
   });
 
+  it("shows the Operator in the detail line after the price, by its name without countries", () => {
+    let doc = docWithPrice("4,03");
+    doc = log(doc, new Date(2026, 11, 1), { date: "2026-11-10", note: "", inputs: { kind: "public", kwh: "38,40", amount: "364,80", details: { operator: "Shell" } } });
+    doc = log(doc, new Date(2026, 11, 1), { date: "2026-11-11", note: "", inputs: { kind: "public", kwh: "20", amount: "0", details: { operator: "GreenWay" } } });
+
+    expect(monthDetail(doc, "2026-11").sessions.map((row) => row.detail)).toEqual([
+      "38,40 kWh · 9,50 Kč/kWh · Shell",
+      "20,00 kWh · GreenWay",
+    ]);
+  });
+
   function rowWithPower(amount: string, power: string): string {
     const doc = log(docWithPrice("4,03"), new Date(2026, 11, 1), {
       date: "2026-11-10",
@@ -175,6 +186,13 @@ describe("month detail", () => {
 
   it("leaves the Rated power out of the detail line when not filled in", () => {
     expect(rowWithPower("364,80", "")).toBe("38,40 kWh · 9,50 Kč/kWh");
+  });
+
+  it("shows kWh · Kč/kWh · Operator · Rated power", () => {
+    const at = { kind: "public" as const, kwh: "38,40", amount: "364,80", details: { operator: "Shell", power: "150" } };
+    const doc = log(docWithPrice("4,03"), new Date(2026, 11, 1), { date: "2026-11-10", note: "", inputs: at });
+
+    expect(monthDetail(doc, "2026-11").sessions[0]!.detail).toBe("38,40 kWh · 9,50 Kč/kWh · Shell · 150 kW");
   });
 });
 
