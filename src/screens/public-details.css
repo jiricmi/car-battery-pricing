@@ -1,4 +1,4 @@
-/* The optional Public Session details (public-details.ts): chip pickers. */
+/* The optional Public Session details (public-details.ts): titled chip groups of Provozovatel. */
 
 .chip-group__title {
   margin: 4px 0 0;
@@ -6,32 +6,6 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--muted);
-}
-
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 4px 0 8px;
-}
-
-.chip {
-  min-height: 40px;
-  padding: 6px 14px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--bg);
-  color: var(--text);
-  font: inherit;
-  font-size: 0.9375rem;
-  cursor: pointer;
-}
-
-.chip[aria-pressed="true"] {
-  border-color: var(--public);
-  background: var(--public);
-  color: #fff;
-  font-weight: 600;
 }
 
 .chip--more {

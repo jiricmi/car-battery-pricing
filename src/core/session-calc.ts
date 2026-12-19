@@ -16,7 +16,7 @@ export type HomeInputs =
 
 /**
  * A Public Session's fields, as typed: the kWh charged and the amount paid,
- * and its optional details (a missing one = not filled in).
+ * and its optional details (any not given = not filled in).
  */
 export type PublicInputs = { kind: "public"; kwh: string; amount: string; details?: Partial<PublicDetailsDraft> };
 

@@ -1,7 +1,7 @@
 // The month detail of Měsíce (docs/spec.md §5.2): its Sessions as display
 // rows and its totals.
 import type { Doc, Session, SessionKind } from "./doc.ts";
-import { formatKwh, formatPricePerKwh } from "./format.ts";
+import { formatKwh, formatPower, formatPricePerKwh } from "./format.ts";
 import { formatDay, formatSessionCost, formatSessionInputs, SESSION_KIND_IN_TEXT } from "./month-format.ts";
 import { monthSums, type MonthSums } from "./month-sums.ts";
 import { sessionsInMonth } from "./months.ts";
@@ -21,8 +21,8 @@ export type MonthSessionRow = {
   /**
    * The detail line: Home "20 → 80 % · 51,74 kWh · 4,03 Kč/kWh" (meter
    * readings, or just kWh and price in kwh mode); Public "38,40 kWh ·
-   * 9,50 Kč/kWh · Shell", without the price when free and without the
-   * Operator when not filled in.
+   * 9,50 Kč/kWh · Shell · 150 kW", without the price when free and
+   * without the Operator or Rated power when not filled in.
    */
   detail: string;
   /** Session cost, unrounded. */
@@ -92,6 +92,7 @@ function detailLine(session: Session): string {
       formatKwh(session.kwh),
       effective === null ? "" : formatPricePerKwh(effective),
       session.operator,
+      session.power === null ? "" : formatPower(session.power),
     );
   }
   return joinDetail(formatSessionInputs(session), formatKwh(session.kwh), formatPricePerKwh(session.price));

@@ -202,6 +202,39 @@ describe("editing a Public Session", () => {
     expect(draftOfLast(publicDoc()).details).toEqual(emptyPublicDetails());
   });
 
+  function publicDocWithPower(power: string): Doc {
+    return log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: { power } } });
+  }
+
+  it.each([
+    ["150", { power: "150", powerOther: false }],
+    ["22", { power: "22", powerOther: false }],
+    ["7,4", { power: "7,4", powerOther: true }],
+    ["100", { power: "100", powerOther: true }],
+    ["", { power: "", powerOther: false }],
+  ])("opens a stored Rated power %j on its quick pick, or as jiný with the value", (power, expected) => {
+    expect(draftOfLast(publicDocWithPower(power)).details).toMatchObject(expected);
+  });
+
+  it("saves a change of only the Rated power and marks it updated", () => {
+    const doc = publicDocWithPower("150");
+    const draft = draftOfLast(doc);
+
+    const edited = save(doc, { ...draft, details: { ...draft.details, power: "7,4", powerOther: true } });
+
+    expect(edited.sessions[0]).toEqual({ ...doc.sessions[0], power: 7.4, updated: testContext().now.toISOString() });
+  });
+
+  it("rejects an invalid Rated power", () => {
+    const doc = publicDocWithPower("150");
+    const draft = draftOfLast(doc);
+
+    expect(editSession(doc, editSessionInput({ ...draft, details: { ...draft.details, power: "7,45", powerOther: true } }), testContext())).toEqual({
+      ok: false,
+      error: "Výkon může mít nejvýš 1 desetinné místo.",
+    });
+  });
+
   it("saves the changed kWh and amount, without price or mode", () => {
     const doc = publicDoc();
 
@@ -373,6 +406,17 @@ describe("switching a Session between Home and Public (spec case 11)", () => {
     expect(saved).not.toHaveProperty("place");
     expect(saved).not.toHaveProperty("operator");
     expect(saved).not.toHaveProperty("power");
+  });
+
+  it("Public → Home → Public restores the Rated power, saved as Home drops it (spec case 31)", () => {
+    const doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: { power: "7,4" } } });
+    const home = withDraftKind(doc, draftOfLast(doc), "home");
+
+    const draft = withDraftKind(doc, home, "public");
+
+    expect(draft.details).toEqual({ ...emptyPublicDetails(), power: "7,4", powerOther: true });
+    expect(save(doc, draft).sessions[0]).toMatchObject({ kind: "public", power: 7.4 });
+    expect(save(doc, home).sessions[0]).not.toHaveProperty("power");
   });
 
   it("Home → Public starts with empty details (spec case 31)", () => {

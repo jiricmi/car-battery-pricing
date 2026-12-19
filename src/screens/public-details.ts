@@ -4,13 +4,17 @@
 // here, reading from and writing to its field of `PublicDetailsDraft`.
 import "./public-details.css";
 import {
+  formatPower,
+  formatTyped,
   isPickedOperator,
   operatorGroups,
   operatorPicker,
+  RATED_POWER_PICKS,
   type Doc,
   type OperatorOption,
   type PublicDetailsDraft,
 } from "../core/index.ts";
+import { chip, chipRow } from "../app/chip.ts";
 import { h } from "../app/dom.ts";
 import { field } from "../app/field.ts";
 
@@ -25,7 +29,7 @@ export type PublicDetailsViewOptions = {
   onChange: (details: PublicDetailsDraft) => void;
 };
 
-/** The Public Session details inputs (Místo, Provozovatel), filled from `details`. */
+/** The Public Session details inputs (Místo, Provozovatel, Výkon stanice), filled from `details`. */
 export function publicDetailsView({ idPrefix, doc, details, onChange }: PublicDetailsViewOptions): HTMLElement {
   let current = details;
   const change = (next: Partial<PublicDetailsDraft>): void => {
@@ -44,9 +48,13 @@ export function publicDetailsView({ idPrefix, doc, details, onChange }: PublicDe
   });
   place.addEventListener("input", () => change({ place: place.value }));
 
-  const operator = operatorField(idPrefix, doc, () => current, change);
-
-  return h("div", { class: "public-details" }, field(placeId, "Místo (nepovinné)", place), operator);
+  return h(
+    "div",
+    { class: "public-details" },
+    field(placeId, "Místo (nepovinné)", place),
+    operatorField(idPrefix, doc, () => current, change),
+    ratedPowerInput(idPrefix, () => current, change),
+  );
 }
 
 /**
@@ -87,12 +95,10 @@ function operatorField(
     const czech = picker.collapsed.map(optionChip);
     if (expanded) czech.push(...picker.rest.map(optionChip));
     else
-      czech.push(
-        chip(`Další… (${picker.hiddenCount})`, null, () => {
-          expanded = true;
-          render();
-        }, "chip--more"),
-      );
+      czech.push(moreChip(picker.hiddenCount, () => {
+        expanded = true;
+        render();
+      }));
 
     const other = h("input", {
       class: "field__input",
@@ -107,7 +113,7 @@ function operatorField(
 
     // On screen Česko → Vlastní → Zahraničí → Jiný…, so expanding only adds below.
     const parts: (HTMLElement | null)[] = [
-      h("p", { class: "field__label", id: labelId }, "Provozovatel"),
+      h("div", { class: "field__label", id: labelId }, "Provozovatel"),
       chipGroup("Česko", czech),
       expanded && picker.custom.length > 0 ? chipGroup("Vlastní", picker.custom.map(optionChip)) : null,
       expanded ? chipGroup("Zahraničí", picker.abroad.map(optionChip)) : null,
@@ -127,21 +133,70 @@ function chipGroup(title: string | null, chips: HTMLElement[]): HTMLElement {
     "div",
     { class: "chip-group" },
     title === null ? null : h("p", { class: "chip-group__title" }, title),
-    h("div", { class: "chips" }, ...chips),
+    chipRow(...chips),
   );
 }
 
-/** A chip button; `pressed` null = an action, not a toggle. */
-function chip(label: string, pressed: boolean | null, onClick: () => void, modifier = ""): HTMLElement {
-  const button = h(
-    "button",
-    {
-      type: "button",
-      class: modifier === "" ? "chip" : `chip ${modifier}`,
-      "aria-pressed": pressed === null ? undefined : String(pressed),
-    },
-    label,
+/** "Další… (N)": an action, not a toggle. */
+function moreChip(hidden: number, onTap: () => void): HTMLElement {
+  const more = chip(`Další… (${hidden})`, false, onTap, "more");
+  more.removeAttribute("aria-pressed");
+  return more;
+}
+
+/**
+ * Výkon stanice: a chip per quick pick and `jiný` with its own kW field.
+ * Tapping the selected chip again clears it. Only the chips redraw, so the
+ * other inputs keep their focus.
+ */
+function ratedPowerInput(
+  idPrefix: string,
+  details: () => PublicDetailsDraft,
+  change: (next: Partial<PublicDetailsDraft>) => void,
+): HTMLElement {
+  const labelId = `${idPrefix}-power-label`;
+  const content = h("div");
+
+  const select = (next: Pick<PublicDetailsDraft, "power" | "powerOther">): void => {
+    change(next);
+    render();
+  };
+
+  function render(): void {
+    const { power, powerOther } = details();
+    const picks = RATED_POWER_PICKS.map((pick) => {
+      const selected = !powerOther && power === formatTyped(pick);
+      return chip(formatPower(pick), selected, () =>
+        select(selected ? { power: "", powerOther: false } : { power: formatTyped(pick), powerOther: false }),
+      );
+    });
+    const other = chip("jiný", powerOther, () => {
+      select(powerOther ? { power: "", powerOther: false } : { power: "", powerOther: true });
+      if (!powerOther) content.querySelector("input")?.focus();
+    });
+    content.replaceChildren(chipRow(...picks, other), powerOther ? otherField() : "");
+  }
+
+  function otherField(): HTMLElement {
+    const input = h("input", {
+      class: "field__input",
+      id: `${idPrefix}-power`,
+      type: "text",
+      inputmode: "decimal",
+      autocomplete: "off",
+      placeholder: "např. 150",
+      "aria-label": "Výkon stanice v kW",
+      value: details().power,
+    });
+    input.addEventListener("input", () => change({ power: input.value }));
+    return h("div", { class: "field__with-unit" }, input, h("span", { class: "field__unit" }, "kW"));
+  }
+
+  render();
+  return h(
+    "div",
+    { class: "field", role: "group", "aria-labelledby": labelId },
+    h("div", { class: "field__label", id: labelId }, "Výkon stanice"),
+    content,
   );
-  button.addEventListener("click", onClick);
-  return button;
 }
