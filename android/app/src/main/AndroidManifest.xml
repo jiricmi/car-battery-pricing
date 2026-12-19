@@ -40,7 +40,7 @@
          scripts/check-apk-permissions.mjs). Removed explicitly because
          Capacitor and libraries merge them back in. -->
 
-    <!-- Capacitor adds INTERNET; the app never reaches the network. -->
+    <!-- Capacitor 8 added INTERNET (9 no longer does); kept so no library can add it back. The app never reaches the network. -->
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
 
     <!-- androidx.core adds this for ContextCompat.registerReceiver with

@@ -32,7 +32,7 @@ After every change the after-persist hook in `src/app/auto-backup.ts` writes the
 
 ## Dev environment
 
-Everything comes from the Nix flake: Node 24, JDK 21, the Android SDK (platform 36, build-tools 35.0.0, `adb`) and the TypeScript language server.
+Everything comes from the Nix flake: Node 24, JDK 21, the Android SDK (platform 37, build-tools 37.0.0, `adb`) and the TypeScript language server.
 
 ```sh
 nix develop          # enter the devShell
@@ -41,13 +41,13 @@ npm install          # first time, or after package.json changes
 
 The first `nix develop` downloads the Android SDK (a few hundred MB).
 
-Capacitor 8 compiles with Java 21, so the devShell provides JDK 21 rather than JDK 17.
+Capacitor 9 compiles with Java 21, so the devShell provides JDK 21 rather than JDK 17.
 
 **Fallback without `androidenv`** (e.g. a newer SDK version nixpkgs doesn't have yet): download the Android [command-line tools](https://developer.android.com/studio#command-line-tools-only), unpack them to `~/Android/Sdk/cmdline-tools/latest/`, then:
 
 ```sh
 export ANDROID_HOME=~/Android/Sdk
-~/Android/Sdk/cmdline-tools/latest/bin/sdkmanager "platforms;android-36" "build-tools;35.0.0" "platform-tools"
+~/Android/Sdk/cmdline-tools/latest/bin/sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "platform-tools"
 export PATH="$ANDROID_HOME/platform-tools:$PATH"
 ```
 
