@@ -1,6 +1,6 @@
 # Contributing
 
-**Nabíjení** is a small app I build for my own phone. Contributions are welcome within these rules:
+**Nabito** is a small app I build for my own phone. Contributions are welcome within these rules:
 
 - **Issues are welcome.** Open a [GitHub issue](https://github.com/jiricmi/car-battery-pricing/issues) for a bug or an idea.
 - **Pull requests only after agreement in an issue.** Open an issue first and wait until we agree on the change. A pull request nobody agreed on will be closed, so you don't waste work on something that won't be merged.

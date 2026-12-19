@@ -347,6 +347,6 @@ Items marked _(superseded)_ no longer apply since v2:
 
 ## 11. Identity
 
-- App name (launcher): **Nabíjení**
+- App name (launcher): **Nabito**
 - `appId`: `io.github.jiricmi.carbatterypricing`
 - Backup folder: `Documents/Nabijeni/`

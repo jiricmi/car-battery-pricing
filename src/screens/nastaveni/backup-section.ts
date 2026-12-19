@@ -21,7 +21,7 @@ export function backupSection(ctx: ScreenContext): HTMLElement {
         name: sharedBackupFile(ctx.app.context().now),
         text: serializeDocument(ctx.app.doc),
         mime: "application/json",
-        title: "Záloha Nabíjení",
+        title: "Záloha Nabito",
       });
     } catch (error) {
       console.error("Sharing the Backup failed", error);

@@ -1,5 +1,5 @@
 {
-  description = "Nabíjení: dev shell with Node, JDK, Android SDK and adb";
+  description = "Nabito: dev shell with Node, JDK, Android SDK and adb";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
