@@ -35,6 +35,8 @@ export { startEmpty } from "./commands/start-empty.ts";
 export { calculateSession, PRICE_NOT_SET, sessionCost, type SessionInputs } from "./session-calc.ts";
 export { loggedToast, logPreview, logSessionInput, type LogDraft } from "./log-preview.ts";
 export { emptyPublicDetails, type PublicDetailsDraft } from "./public-details.ts";
+export { matchingKey, sameByMatching } from "./matching.ts";
+export { operatorGroups, type OperatorGroups, type OperatorOption } from "./operators.ts";
 
 // Session editor
 export { editSession, type EditSessionInput } from "./commands/edit-session.ts";
