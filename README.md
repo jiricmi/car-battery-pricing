@@ -119,6 +119,8 @@ The icon is a vector-only adaptive icon (minSdk 26, so no PNG launcher icons). H
 
 The vectors use a 108 dp canvas. Launchers mask it to various shapes, so only the centred 66 dp safe zone (circle of radius 33 around 54,54) is always visible: keep the motif inside it. The monochrome layer must stay the same shape as the foreground; change both together.
 
+Splash: the launch theme (`AppTheme.NoActionBarLaunch` in `values/styles.xml`) uses colour `splash_background`, defined in `android/app/src/main/res/values/splash_background.xml` (light, `#F6F7F9`) and `values-night/splash_background.xml` (dark, `#121417`), matching `--bg` in `src/style.css`. Android 12+ shows the launcher icon on it; Android 8–11 shows the plain colour.
+
 ## Build the signed APK
 
 ```sh

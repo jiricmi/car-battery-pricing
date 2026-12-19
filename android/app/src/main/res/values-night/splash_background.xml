@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launch screen background, matches the bg CSS variable in src/style.css (dark). -->
+    <color name="splash_background">#121417</color>
+</resources>
