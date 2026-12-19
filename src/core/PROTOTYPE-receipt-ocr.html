@@ -1,0 +1,571 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway. Not part of the app build.
+  Question: can the text OCR reads from a charging receipt / app screenshot be
+  parsed reliably into a Public Session's kWh, amount and date?
+  The parser (between BEGIN PARSER / END PARSER) is pure and liftable into
+  src/core/. Everything else is a throwaway shell.
+  OCR here is Tesseract.js loaded from a CDN, so THIS PAGE needs the internet.
+  The app itself would use on-device ML Kit (ADR 0003: no network).
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PROTOTYPE: Public Session from a receipt screenshot</title>
+<style>
+  :root { --accent: #0b7a5a; --muted: #667; --bad: #b3261e; --warn: #9a6700; --bg: #f7f7f5; --card: #fff; --line: #e3e3df; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: var(--bg); color: #1d1d1f; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  .lead { color: var(--muted); margin: 0 0 20px; max-width: 760px; }
+  .proto { display: inline-block; background: #fde68a; color: #713f12; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; margin-bottom: 8px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  textarea { width: 100%; min-height: 260px; font: 13px/1.45 ui-monospace, monospace; border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+  button { font: inherit; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+  .hint { color: var(--muted); font-size: 13px; }
+  #thumb { max-width: 100%; max-height: 260px; border-radius: 8px; border: 1px solid var(--line); display: none; margin-top: 8px; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 13px; color: var(--muted); }
+  .field .value { font-size: 20px; font-weight: 600; }
+  .field .value.empty { color: #aab; font-weight: 400; }
+  .badge { font-size: 11px; padding: 1px 7px; border-radius: 99px; margin-left: 6px; vertical-align: middle; font-weight: 600; }
+  .badge.high { background: #d1fae5; color: #065f46; }
+  .badge.low { background: #fef3c7; color: #92400e; }
+  .preview { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 6px; }
+  .warn { color: var(--warn); font-size: 13px; margin: 4px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; }
+  td.win { font-weight: 700; color: var(--accent); }
+  .tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tabs button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .ok { color: var(--accent); font-weight: 700; }
+  .ko { color: var(--bad); font-weight: 700; }
+  pre.sample { background: var(--bg); padding: 10px; border-radius: 8px; font-size: 12px; white-space: pre-wrap; margin: 8px 0; }
+</style>
+</head>
+<body>
+<main>
+  <span class="proto">PROTOTYPE · throwaway</span>
+  <h1>Public Session from a receipt or app screenshot</h1>
+  <p class="lead">
+    <strong>Question:</strong> if OCR reads the text of a charging receipt or a screenshot from a charging app,
+    can we reliably pick out <em>Nabito (kWh)</em>, <em>Zaplaceno (Kč)</em> and <em>Datum</em> and prefill the
+    Veřejně form? Drop a real screenshot (or paste text) and see what would be prefilled and why.
+    The sample receipts below are made up to cover the awkward cases. They aren't copies of any provider's real format.
+  </p>
+
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h2>1 · Image → text (OCR)</h2>
+        <div class="row">
+          <input type="file" id="file" accept="image/*" />
+          <button class="primary" id="ocr" disabled>Read text</button>
+        </div>
+        <p class="hint">Or paste an image with Ctrl+V. OCR runs in this browser (Tesseract.js, Czech + English); the first run downloads ~15 MB from a CDN.</p>
+        <p class="hint" id="ocrStatus"></p>
+        <img id="thumb" alt="" />
+      </div>
+      <div class="card">
+        <h2>2 · Text the parser sees</h2>
+        <p class="hint">Editable. Fix an OCR mistake and watch the result change.</p>
+        <textarea id="text" spellcheck="false"></textarea>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2>3 · What the Veřejně form would be prefilled with</h2>
+        <div id="form"></div>
+      </div>
+      <div class="card">
+        <h2>Why: every candidate the parser found</h2>
+        <div id="why"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Sample receipts (made up, covering the awkward cases)</h2>
+    <div class="tabs" id="tabs"></div>
+    <div id="sample"></div>
+  </div>
+
+  <div class="card">
+    <h2>All samples at once</h2>
+    <div id="all"></div>
+  </div>
+</main>
+
+<script>
+// BEGIN PARSER
+// Pure: no DOM. parseReceipt(text, today "YYYY-MM-DD") → what to prefill, with reasons.
+const ReceiptParser = (() => {
+  const strip = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+  // OCR confusions inside a decimal number: 27.6S → 27.65, 1O,5 → 10,5.
+  function fixOcrDigits(line) {
+    return line.replace(/(?<![A-Za-z\d])[\dOoSlI|B]+[.,][\dOoSlI|B]+(?![A-Za-z\d])/g, (tok) => {
+      if ((tok.match(/\d/g) || []).length < 2 || /^[\d.,]+$/.test(tok)) return tok;
+      return tok.replace(/[Oo]/g, "0").replace(/S/g, "5").replace(/[lI|]/g, "1").replace(/B/g, "8");
+    });
+  }
+
+  // Not glued to a letter or an ID character: "E158219+2 194,31" must not read as 2 194,31.
+  const NUMBER = /(?<![\p{L}\d.,*+\/\-])(\d{1,3}(?:[   ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)*)(?!\d)/gu;
+
+  // "1 500,00" "1.500,00" "38.40" "12,350"; dates like 02.11.2026 → NaN.
+  // A single separator followed by exactly 3 digits is a thousands separator for money, a decimal one for kWh.
+  function parseNumber(tok, kind) {
+    const t = tok.replace(/[   ]/g, "");
+    const seps = t.match(/[.,]/g) || [];
+    if (seps.length === 0) return Number(t);
+    const last = Math.max(t.lastIndexOf("."), t.lastIndexOf(","));
+    const head = t.slice(0, last), frac = t.slice(last + 1);
+    if (seps.length > 1) {
+      if (head.includes(t[last])) return NaN;
+      if (head.split(/[.,]/).slice(1).some((g) => g.length !== 3)) return NaN;
+      return Number(head.replace(/[.,]/g, "") + "." + frac);
+    }
+    if (kind === "amount" && frac.length === 3) return Number(head + frac);
+    return Number(head + "." + frac);
+  }
+
+  const has = (text, words) => words.find((w) => text.includes(w));
+  const KWH_GOOD = ["nabit", "energie", "energy", "odebran", "spotreb", "mnozstvi", "delivered", "consumed", "dodan"];
+  const KWH_BAD = ["za kwh", "per kwh", "kapacit", "baterie", "battery", "soc"];
+  const AMOUNT_GOOD = ["celkem", "k uhrade", "zaplaceno", "uhrazeno", "uctovano", "total", "paid", "charged", "castka", "s dph", "vc. dph", "vcetne dph"];
+  const AMOUNT_BAD = ["bez dph", "zaklad", "blokac", "rezervac", "autoriz", "uvolnen", "released", "hold", "sleva", "discount", "kredit", "zustatek", "balance"];
+  const DATE_GOOD = ["start", "zahaj", "zacat", "plneni", "datum nabij", "date", "nabijeni"];
+  const DATE_BAD = ["vystaven", "splatnost", "issued", "due", "tisk", "printed", "konec", "ukonc", "end"];
+
+  // OCR reads "Kč" as K¢, Kc, Kě…
+  const CURRENCY_AFTER = /^\s*(k[čcćě¢€]|czk|,-)(?![a-z])/i;
+  const PER_UNIT_AFTER = /^\s*(\/|za\s|per\s)\s*(kwh|min|h\b|hod)/i;
+  const CURRENCY_BEFORE = /(k[čcćě¢€]|czk)\s*:?\s*$/i;
+  const KWH_AFTER = /^\s*k\s?w\s?h(?![a-z])/i;
+  const WH_AFTER = /^\s*wh(?![a-z])/i;
+
+  const MONTHS_CS = ["ledna", "unora", "brezna", "dubna", "kvetna", "cervna", "cervence", "srpna", "zari", "rijna", "listopadu", "prosince"];
+  const MONTHS_EN = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+  const EN = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?";
+
+  function iso(y, m, d) {
+    y = Number(y); m = Number(m); d = Number(d);
+    if (y < 100) y += 2000;
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+    return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  }
+
+  function datesIn(plain) {
+    const out = [];
+    for (const m of plain.matchAll(/(?<![\d.])(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4}|\d{2})(?![\d])/g)) out.push(iso(m[3], m[2], m[1]));
+    for (const m of plain.matchAll(/(?<!\d)(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)/g)) out.push(iso(m[1], m[2], m[3]));
+    for (const m of plain.matchAll(/(?<!\d)(\d{1,2})\/(\d{1,2})\/(\d{4})(?!\d)/g)) out.push(iso(m[3], m[2], m[1]));
+    for (const m of plain.matchAll(new RegExp(`(?<!\\d)(\\d{1,2})\\.?\\s+(${MONTHS_CS.join("|")})\\s+(\\d{4})`, "g"))) out.push(iso(m[3], MONTHS_CS.indexOf(m[2]) + 1, m[1]));
+    for (const m of plain.matchAll(new RegExp(`(?<!\\d)(\\d{1,2})\\s+${EN},?\\s+(\\d{4})`, "g"))) out.push(iso(m[3], MONTHS_EN.indexOf(m[2]) + 1, m[1]));
+    for (const m of plain.matchAll(new RegExp(`(?<![a-z])${EN}\\s+(\\d{1,2}),?\\s+(\\d{4})`, "g"))) out.push(iso(m[3], MONTHS_EN.indexOf(m[1]) + 1, m[2]));
+    return out.filter(Boolean);
+  }
+
+  function score(context, good, bad, reasons) {
+    let s = 0;
+    const g = has(context, good), b = has(context, bad);
+    if (g) { s += 2; reasons.push(`keyword “${g}” +2`); }
+    if (b) { s -= 3; reasons.push(`keyword “${b}” −3`); }
+    return s;
+  }
+
+  function parseReceipt(text, today) {
+    const lines = text.split(/\r?\n/).map(fixOcrDigits);
+    const kwh = [], amount = [], dates = [], unitPrices = [], warnings = [];
+    const sessionRows = [];
+
+    lines.forEach((line, i) => {
+      const plain = strip(line);
+      const prevPlain = i > 0 ? strip(lines[i - 1]) : "";
+      // A line that is just a value ("38,40 kWh") borrows its label from the line above.
+      const bare = plain.replace(/kwh|kc|czk|wh/g, "").replace(/[^a-z]/g, "").length < 3;
+      const context = bare ? `${prevPlain} ${plain}` : plain;
+      const vatOnly = /\b(dph|vat)\b/.test(plain) && !/(s|vc\.?|vcetne|incl\.?)\s*(dph|vat)/.test(plain);
+      const lineHasCurrency = /(k[čcćě¢€]|czk)(?![a-z])/i.test(line);
+      let lineKwh = false;
+
+      for (const m of line.matchAll(NUMBER)) {
+        const tok = m[1], start = m.index, end = start + tok.length;
+        const after = line.slice(end), before = line.slice(0, start);
+
+        if (KWH_AFTER.test(after) || (WH_AFTER.test(after) && !/k\s*$/i.test(before))) {
+          let value = parseNumber(tok, "kwh");
+          const reasons = ["number followed by kWh +3"];
+          if (WH_AFTER.test(after) && !KWH_AFTER.test(after)) { value /= 1000; reasons[0] = "number followed by Wh (÷1000) +3"; }
+          if (!Number.isFinite(value) || value <= 0) continue;
+          lineKwh = true;
+          kwh.push({ value, text: tok, line: i + 1, score: 3 + score(context, KWH_GOOD, KWH_BAD, reasons), reasons });
+          continue;
+        }
+
+        const cur = CURRENCY_AFTER.exec(after);
+        if (cur || CURRENCY_BEFORE.test(before)) {
+          const rest = cur ? after.slice(cur[0].length) : after;
+          const value = parseNumber(tok, "amount");
+          if (!Number.isFinite(value)) continue;
+          if (PER_UNIT_AFTER.test(rest)) {
+            if (/kwh/i.test(rest.slice(0, 12))) unitPrices.push({ value, line: i + 1 });
+            continue;
+          }
+          const reasons = [cur ? "number followed by Kč/CZK +3" : "number after CZK/Kč +3"];
+          let s = 3 + score(context, AMOUNT_GOOD, AMOUNT_BAD, reasons);
+          if (vatOnly) { s -= 3; reasons.push("VAT line −3"); }
+          amount.push({ value, text: tok, line: i + 1, score: s, reasons });
+          continue;
+        }
+
+        // "Energie (kWh) 38,40" or a bare number under a "kWh" label.
+        const labelled = /(?<!\/\s?)kwh/.test(context) && !lineHasCurrency && !/\d\s*k\s?w\s?h/i.test(line);
+        if (labelled) {
+          const value = parseNumber(tok, "kwh");
+          if (!Number.isFinite(value) || value <= 0) continue;
+          const reasons = ["number next to a kWh label +2"];
+          kwh.push({ value, text: tok, line: i + 1, score: 2 + score(context, KWH_GOOD, KWH_BAD, reasons), reasons });
+        }
+      }
+
+      const lineDates = datesIn(plain);
+      for (const d of lineDates) {
+        const reasons = ["date +1"];
+        let s = 1;
+        const g = has(plain, DATE_GOOD), b = has(plain, DATE_BAD);
+        if (g) { s += 2; reasons.push(`keyword “${g}” +2`); }
+        if (b) { s -= 2; reasons.push(`keyword “${b}” −2`); }
+        if (today && d > today) { warnings.push(`Ignored ${d} (line ${i + 1}): in the future.`); continue; }
+        dates.push({ value: d, text: d, line: i + 1, score: s, reasons });
+      }
+      if (lineDates.length && lineKwh) sessionRows.push(i + 1);
+    });
+
+    const byScore = (bigFirst) => (a, b) => b.score - a.score || (bigFirst ? b.value - a.value : a.value < b.value ? -1 : 1);
+    kwh.sort(byScore(true));
+
+    // Invoices list base, VAT and total: the amount that is the sum of two others is the total.
+    for (const total of amount) {
+      const parts = amount.filter((a) => a !== total && a.value > 0);
+      const pair = parts.flatMap((a) => parts.filter((b) => b !== a).map((b) => [a, b])).find(([a, b]) => Math.abs(a.value + b.value - total.value) < 0.015);
+      if (!pair || total.vatTotal) continue;
+      total.vatTotal = true;
+      total.score += 2;
+      total.reasons.push(`= ${pair[0].text} + ${pair[1].text} (base + VAT) +2`);
+      for (const p of pair) { p.score -= 2; p.reasons.push(`part of ${total.text} −2`); }
+    }
+    // An amount that would mean an absurd price per kWh is probably something else.
+    if (kwh[0]) {
+      for (const a of amount) {
+        const eff = a.value / kwh[0].value;
+        if (a.value > 0 && (eff < 2 || eff > 30)) { a.score -= 2; a.reasons.push(`would be ${eff.toFixed(2)} Kč/kWh −2`); }
+      }
+    }
+    amount.sort(byScore(true));
+    dates.sort(byScore(false));
+
+    const result = { kwh: kwh[0] ?? null, amount: amount[0] ?? null, date: dates[0] ?? null, unitPrice: unitPrices[0]?.value ?? null, consistent: null, warnings, candidates: { kwh, amount, date: dates } };
+
+    if (sessionRows.length >= 2) {
+      warnings.push(`Looks like several Sessions (lines ${sessionRows.join(", ")} each have a date and kWh). Nothing prefilled.`);
+      result.kwh = result.amount = result.date = null;
+      result.multipleSessions = true;
+      return result;
+    }
+
+    // With a price per kWh on the receipt, prefer the kWh × amount pair that matches it.
+    if (result.unitPrice !== null && kwh.length && amount.length) {
+      const fits = (k, a) => Math.abs(k.value * result.unitPrice - a.value) <= Math.max(1, a.value * 0.01);
+      const pairs = [];
+      for (const k of kwh) for (const a of amount) if (fits(k, a)) pairs.push([k, a]);
+      pairs.sort((x, y) => y[0].score + y[1].score - (x[0].score + x[1].score));
+      if (pairs.length) { [result.kwh, result.amount] = pairs[0]; result.consistent = true; }
+      else { result.consistent = false; warnings.push(`kWh × ${result.unitPrice} Kč/kWh doesn't match the amount. Check both.`); }
+    }
+
+    if (result.kwh && result.amount && result.amount.value > 0) {
+      const eff = result.amount.value / result.kwh.value;
+      if (eff < 2 || eff > 30) warnings.push(`Effective price ${eff.toFixed(2)} Kč/kWh looks implausible.`);
+    }
+    if (result.kwh && result.kwh.value > 200) warnings.push("More than 200 kWh in one Session looks implausible.");
+
+    // Confidence: high only for a unit-adjacent value without competing equal-score candidates.
+    for (const [key, list] of [["kwh", kwh], ["amount", amount], ["date", dates]]) {
+      const pick = result[key];
+      if (!pick) continue;
+      const rival = list.find((c) => c !== pick && c.score === pick.score && c.value !== pick.value);
+      pick.confidence = pick.score >= 3 && !rival && !(key !== "date" && result.consistent === false) ? "high" : "low";
+      if (result.consistent && key !== "date") pick.confidence = "high";
+      if (key === "date" && new Set(list.map((c) => c.value)).size === 1) pick.confidence = "high";
+    }
+    return result;
+  }
+
+  return { parseReceipt, parseNumber, fixOcrDigits };
+})();
+// END PARSER
+</script>
+
+<script>
+// BEGIN SAMPLES
+const SAMPLES = [
+  {
+    name: "App summary (happy path)",
+    about: "Typical end-of-session screen of a charging app. Distractors: max power in kW, price per kWh, duration.",
+    text: `Nabíjení dokončeno
+16. 12. 2026 18:42 – 19:31
+Doba nabíjení 00:49:12
+Nabitá energie
+38,40 kWh
+Max. výkon 150 kW
+Cena za kWh 9,50 Kč/kWh
+Celkem
+364,80 Kč`,
+    expect: { kwh: 38.4, amount: 364.8, date: "2026-12-16" },
+  },
+  {
+    name: "English app, dot decimals",
+    about: "CZK before the number, decimal dots, card number. The unit price only roughly matches (rounding).",
+    text: `Charging session
+Dec 14, 2026 · 07:15
+Energy delivered 51.74 kWh
+Duration 1h 02m
+Price 9.57 CZK/kWh
+Total CZK 494.95
+Paid with Visa •••• 4242`,
+    expect: { kwh: 51.74, amount: 494.95, date: "2026-12-14" },
+  },
+  {
+    name: "Tax invoice with VAT",
+    about: "Three amounts (VAT base, VAT, total); only the total is right. Two dates: issued vs. the day of charging. kWh with 3 decimals.",
+    text: `DAŇOVÝ DOKLAD č. 2026120345
+Datum vystavení: 15.12.2026
+Datum uskutečnění plnění: 12.12.2026
+Nabíjení AC 22 kW, stanice Praha 4
+Množství 12,350 kWh
+Jednotková cena 7,90 Kč/kWh
+Základ DPH 21 % 80,63 Kč
+DPH 21 % 16,93 Kč
+Celkem k úhradě 97,56 Kč`,
+    expect: { kwh: 12.35, amount: 97.56, date: "2026-12-12" },
+  },
+  {
+    name: "Card hold and release",
+    about: "Ad-hoc card payment: a 1 500 Kč hold, part released, the rest charged. Charging runs past midnight: the start date counts.",
+    text: `Relace ukončena
+Start 03.12.2026 21:10
+Konec 04.12.2026 06:55
+Odebráno: 44,1 kWh
+Blokace na kartě 1 500,00 Kč
+Uvolněno 1 042,73 Kč
+Účtováno 457,27 Kč`,
+    expect: { kwh: 44.1, amount: 457.27, date: "2026-12-03" },
+  },
+  {
+    name: "Free charging",
+    about: "Amount 0 must be prefilled as 0 (zdarma), not left empty.",
+    text: `Nabíjení zdarma
+08.11.2026
+Energie 20,00 kWh
+Cena 0,00 Kč`,
+    expect: { kwh: 20, amount: 0, date: "2026-11-08" },
+  },
+  {
+    name: "Photo of the charger display",
+    about: "What OCR typically makes of a display photo: a misread digit (5 → S), label and value on separate lines, no price, no date. Only kWh can be prefilled.",
+    text: `CHARGING COMPLETE
+kWh
+27.6S
+00:38:12
+SOC 80%
+Please unplug`,
+    expect: { kwh: 27.65, amount: null, date: null },
+  },
+  {
+    name: "Monthly statement (several Sessions)",
+    about: "A statement listing several charges. Prefilling one Session from it would be wrong; the parser should refuse.",
+    text: `Výpis za listopad 2026
+02.11.2026 Praha 12,40 kWh 117,80 Kč
+15.11.2026 Brno 30,02 kWh 285,19 Kč
+27.11.2026 Jihlava 18,75 kWh 178,13 Kč
+Celkem 61,17 kWh 581,12 Kč`,
+    expect: { kwh: null, amount: null, date: null },
+  },
+  {
+    name: "Invoice with a table (real OCR output)",
+    about: "Real Tesseract output of a provider's tax invoice (customer data replaced). The table row merges a station ID ending in “+2” with the amounts, “Kč” comes out as “K¢”, and the start date differs from the issue date.",
+    text: `Daňový doklad
+
+ČEZ, a. s.
+
+IČ: 45274649
+
+Jan Novák
+
+Účet: 1234567
+Ukázková 1
+10000 Město
+
+Fakturační údaje
+
+Číslo faktury: 1365666
+Datum vystaveni: 17.12.2026
+Datum splatnosti: 17.12.2026
+Stav platby: Zaplaceno
+Datum stavu platby: 17.12.2026
+DUZP: 17.12.2026
+Transakce
+Datum: 17.12.2026 Tarif: Basic
+1 Transakce Informace o stanici Castka bez  DPH(21%) Celkem
+DPH
+
+Dobijeci relace CZ*PRE*E158219+2 194,31 K¢ 40,81 K¢ 235,12 k¢
+
+Začátek 16.12.2026 22:48 Type 2 (21%)
+
+Konec 17.12.2026 00:32 Mezi Vodami
+
+Trvání: 01:43:36 Praha
+
+Energie: 18,9610 kWh`,
+    expect: { kwh: 18.961, amount: 235.12, date: "2026-12-16" },
+  },
+];
+// END SAMPLES
+</script>
+
+<script>
+// Throwaway page shell.
+const $ = (id) => document.getElementById(id);
+const today = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
+const cz = (n, dp) => n.toLocaleString("cs-CZ", { minimumFractionDigits: dp, maximumFractionDigits: dp });
+const czDate = (iso) => { const [y, m, d] = iso.split("-"); return `${Number(d)}. ${Number(m)}. ${y}`; };
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+
+function renderField(label, pick, fmt) {
+  if (!pick) return `<div class="field"><label>${label}</label><div class="value empty">(empty, the user types it)</div></div>`;
+  const badge = pick.confidence === "high" ? `<span class="badge high">confident</span>` : `<span class="badge low">check this</span>`;
+  return `<div class="field"><label>${label}</label><div class="value">${fmt(pick.value)}${badge}</div><div class="hint">from line ${pick.line}: “${esc(pick.text)}”</div></div>`;
+}
+
+function render() {
+  const r = ReceiptParser.parseReceipt($("text").value, today);
+  let preview = "";
+  if (r.kwh && r.amount) {
+    preview = r.amount.value === 0
+      ? `${cz(r.kwh.value, 2)} kWh zdarma`
+      : `${cz(r.kwh.value, 2)} kWh za ${cz(r.amount.value, 2)} Kč (${cz(r.amount.value / r.kwh.value, 2)} Kč/kWh)`;
+  }
+  $("form").innerHTML =
+    renderField("Datum", r.date, czDate) +
+    renderField("Nabito (kWh)", r.kwh, (v) => cz(v, 2)) +
+    renderField("Zaplaceno (Kč)", r.amount, (v) => (v === 0 ? "0 (zdarma)" : cz(v, 2))) +
+    `<div class="preview">${preview ? `<strong>${preview}</strong>` : `<span class="hint">No preview: something is missing.</span>`}` +
+    (r.unitPrice !== null ? `<div class="hint">Price per kWh on the receipt: ${cz(r.unitPrice, 2)} Kč/kWh${r.consistent ? " · kWh × price = amount ✓" : ""}</div>` : "") +
+    r.warnings.map((w) => `<p class="warn">⚠ ${esc(w)}</p>`).join("") +
+    `<p class="hint">Prefilled values come with the hint “Převzato z obrázku, zkontrolujte podle dokladu.” The user still taps Zapsat.</p></div>`;
+
+  const table = (title, list, pick, fmt) => `<h3 style="font-size:14px;margin:12px 0 4px">${title}</h3>` + (list.length
+    ? `<table><tr><th>Value</th><th>Line</th><th>Score</th><th>Why</th></tr>${list.map((c) => `<tr><td class="${c === pick ? "win" : ""}">${fmt(c.value)}</td><td>${c.line}</td><td>${c.score}</td><td>${c.reasons.map(esc).join(" · ")}</td></tr>`).join("")}</table>`
+    : `<p class="hint">none found</p>`);
+  $("why").innerHTML =
+    table("kWh", r.candidates.kwh, r.kwh, (v) => cz(v, 3)) +
+    table("Kč", r.candidates.amount, r.amount, (v) => cz(v, 2)) +
+    table("Date", r.candidates.date, r.date, czDate);
+}
+
+// Samples
+const same = (got, want) => (want === null ? got === null : got !== null && (typeof want === "number" ? Math.abs(got.value - want) < 0.005 : got.value === want));
+function showSample(i) {
+  const s = SAMPLES[i];
+  [...$("tabs").children].forEach((b, j) => b.classList.toggle("active", i === j));
+  const show = (v, f) => (v === null ? "nothing" : f(v));
+  $("sample").innerHTML = `<p>${esc(s.about)}</p><pre class="sample">${esc(s.text)}</pre>
+    <p class="hint">Expected: Datum ${show(s.expect.date, czDate)} · Nabito ${show(s.expect.kwh, (v) => cz(v, 2))} kWh · Zaplaceno ${show(s.expect.amount, (v) => cz(v, 2))} Kč</p>`;
+  const load = document.createElement("button");
+  load.className = "primary";
+  load.textContent = "Load into the parser ↑";
+  load.onclick = () => { $("text").value = s.text; render(); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  $("sample").append(load);
+}
+SAMPLES.forEach((s, i) => { const b = document.createElement("button"); b.textContent = s.name; b.onclick = () => showSample(i); $("tabs").append(b); });
+showSample(0);
+
+function renderAll() {
+  const mark = (ok) => (ok ? `<span class="ok">✓</span>` : `<span class="ko">✗</span>`);
+  let pass = 0;
+  const rows = SAMPLES.map((s) => {
+    const r = ReceiptParser.parseReceipt(s.text, today);
+    const ok = [same(r.kwh, s.expect.kwh), same(r.amount, s.expect.amount), same(r.date, s.expect.date)];
+    if (ok.every(Boolean)) pass++;
+    const v = (p, f) => (p ? f(p.value) : "—");
+    return `<tr><td>${esc(s.name)}</td><td>${mark(ok[2])} ${v(r.date, czDate)}</td><td>${mark(ok[0])} ${v(r.kwh, (x) => cz(x, 2))}</td><td>${mark(ok[1])} ${v(r.amount, (x) => cz(x, 2))}</td><td>${r.warnings.map(esc).join("<br>")}</td></tr>`;
+  });
+  $("all").innerHTML = `<p><strong>${pass} / ${SAMPLES.length}</strong> samples parsed exactly as expected.</p>
+    <table><tr><th>Sample</th><th>Datum</th><th>Nabito</th><th>Zaplaceno</th><th>Warnings</th></tr>${rows.join("")}</table>`;
+}
+renderAll();
+
+// OCR (prototype only: Tesseract.js from a CDN)
+let image = null, worker = null;
+function setImage(file) {
+  image = file;
+  $("thumb").src = URL.createObjectURL(file);
+  $("thumb").style.display = "block";
+  $("ocr").disabled = false;
+  $("ocrStatus").textContent = "";
+}
+$("file").onchange = () => $("file").files[0] && setImage($("file").files[0]);
+document.addEventListener("paste", (e) => {
+  const item = [...(e.clipboardData?.items ?? [])].find((it) => it.type.startsWith("image/"));
+  if (item) { setImage(item.getAsFile()); e.preventDefault(); }
+});
+function loadTesseract() {
+  return new Promise((resolve, reject) => {
+    if (window.Tesseract) return resolve();
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+    s.onload = resolve;
+    s.onerror = () => reject(new Error("Couldn't load Tesseract.js (offline?)"));
+    document.head.append(s);
+  });
+}
+$("ocr").onclick = async () => {
+  $("ocr").disabled = true;
+  const started = performance.now();
+  try {
+    $("ocrStatus").textContent = "Loading OCR…";
+    await loadTesseract();
+    worker ??= await Tesseract.createWorker("ces+eng", 1, {
+      logger: (m) => { if (m.status) $("ocrStatus").textContent = `${m.status} ${m.progress ? Math.round(m.progress * 100) + " %" : ""}`; },
+    });
+    const { data } = await worker.recognize(image);
+    $("text").value = data.text;
+    $("ocrStatus").textContent = `Done in ${((performance.now() - started) / 1000).toFixed(1)} s, OCR confidence ${Math.round(data.confidence)} %.`;
+    render();
+  } catch (err) {
+    $("ocrStatus").textContent = `OCR failed: ${err.message ?? err}`;
+  } finally {
+    $("ocr").disabled = false;
+  }
+};
+
+$("text").addEventListener("input", render);
+$("text").value = SAMPLES[0].text;
+render();
+</script>
+</body>
+</html>
