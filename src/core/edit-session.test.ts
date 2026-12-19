@@ -188,11 +188,11 @@ describe("saving an edit", () => {
 
 describe("editing a Public Session", () => {
   function publicDoc(): Doc {
-    return log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8" } });
+    return log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: emptyPublicDetails() } });
   }
 
   function publicDocAt(place: string): Doc {
-    return log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: { place } } });
+    return log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: { ...emptyPublicDetails(), place } } });
   }
 
   it("opens with its own fields: kWh and amount as typed", () => {
@@ -205,7 +205,7 @@ describe("editing a Public Session", () => {
   });
 
   function publicDocWithPower(power: string): Doc {
-    return log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: { power } } });
+    return log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: { ...emptyPublicDetails(), power } } });
   }
 
   it.each([
@@ -299,7 +299,7 @@ describe("editing a Public Session", () => {
   });
 
   it("opens a custom Operator as picked, not as Jiný… text, and saves it unchanged", () => {
-    const doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: { operator: "hotel u lipy" } } });
+    const doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: { ...emptyPublicDetails(), operator: "hotel u lipy" } } });
     const draft = draftOfLast(doc);
 
     expect(draft.details).toMatchObject({ operator: "hotel u lipy", operatorOther: false });
@@ -316,7 +316,7 @@ describe("editing a Public Session", () => {
   it("saves while the Price per kWh isn't set", () => {
     const loaded = loadDocument(null, testContext());
     if (!loaded.ok) throw new Error("the default document always loads");
-    const doc = log(loaded.doc, { date: "2026-11-30", inputs: { kind: "public", kwh: "20", amount: "100" } });
+    const doc = log(loaded.doc, { date: "2026-11-30", inputs: { kind: "public", kwh: "20", amount: "100", details: emptyPublicDetails() } });
 
     expect(save(doc, { ...draftOfLast(doc), amount: "120" }).sessions[0]).toMatchObject({ amount: 120 });
   });
@@ -363,7 +363,7 @@ describe("switching a Session between Home and Public (spec case 11)", () => {
   });
 
   it("Public → Home gives Odečet with the Public kWh and the current price, with a note", () => {
-    let doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8" } });
+    let doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: emptyPublicDetails() } });
     doc = setHome(doc, "4,20");
 
     const draft = withDraftKind(doc, draftOfLast(doc), "home");
@@ -374,7 +374,7 @@ describe("switching a Session between Home and Public (spec case 11)", () => {
   });
 
   it("Public → Home → pct takes the price, capacity and losses from Nastavení", () => {
-    let doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8" } });
+    let doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: emptyPublicDetails() } });
     doc = setHome(doc, "4,20", "50", "5");
 
     const draft = withDraftMode(doc, withDraftKind(doc, draftOfLast(doc), "home"), "pct");
@@ -396,7 +396,7 @@ describe("switching a Session between Home and Public (spec case 11)", () => {
   });
 
   it("Public → Home → Public restores the Public values", () => {
-    const doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8" } });
+    const doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: emptyPublicDetails() } });
 
     const home = { ...withDraftKind(doc, draftOfLast(doc), "home"), kwh: "40" };
     const draft = withDraftKind(doc, home, "public");
@@ -407,7 +407,7 @@ describe("switching a Session between Home and Public (spec case 11)", () => {
 
   it("Public → Home → Public restores the Place and Operator (spec case 31)", () => {
     const details = { place: "Humpolec", operator: "Hotel U Lípy" };
-    const doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8", details } });
+    const doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: { ...emptyPublicDetails(), ...details } } });
 
     const draft = withDraftKind(doc, withDraftKind(doc, draftOfLast(doc), "home"), "public");
 
@@ -417,7 +417,7 @@ describe("switching a Session between Home and Public (spec case 11)", () => {
 
   it("drops the Place and Operator when saved as Home (spec case 31)", () => {
     const details = { place: "Humpolec", operator: "Shell" };
-    const doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8", details } });
+    const doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: { ...emptyPublicDetails(), ...details } } });
 
     const saved = save(doc, withDraftKind(doc, draftOfLast(doc), "home")).sessions[0];
 
@@ -428,7 +428,7 @@ describe("switching a Session between Home and Public (spec case 11)", () => {
   });
 
   it("Public → Home → Public restores the Rated power, saved as Home drops it (spec case 31)", () => {
-    const doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: { power: "7,4" } } });
+    const doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: { ...emptyPublicDetails(), power: "7,4" } } });
     const home = withDraftKind(doc, draftOfLast(doc), "home");
 
     const draft = withDraftKind(doc, home, "public");

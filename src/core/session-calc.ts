@@ -14,11 +14,8 @@ export type HomeInputs =
   | { mode: "kwh"; kwh: string }
   | { mode: "meter"; start: string; end: string };
 
-/**
- * A Public Session's fields, as typed: the kWh charged and the amount paid,
- * and its optional details (any not given = not filled in).
- */
-export type PublicInputs = { kind: "public"; kwh: string; amount: string; details?: Partial<PublicDetailsDraft> };
+/** A Public Session's fields, as typed: the kWh charged, the amount paid and its optional details. */
+export type PublicInputs = { kind: "public"; kwh: string; amount: string; details: PublicDetailsDraft };
 
 /** The fields of either kind of Session, as typed. */
 export type SessionInputs = HomeInputs | PublicInputs;

@@ -36,7 +36,7 @@ function withPublic(doc: Doc, ...sessions: [string, string][]): Doc {
       apply(
         logSession(
           current,
-          { date, note: "", inputs: { kind: "public", kwh: "20", amount: "100", details: { operator } } },
+          { date, note: "", inputs: { kind: "public", kwh: "20", amount: "100", details: { ...emptyPublicDetails(), operator } } },
           testContext(),
         ),
       ),

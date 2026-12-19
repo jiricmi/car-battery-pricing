@@ -56,7 +56,7 @@ function kwhInput(kwh: string, date = "2026-11-30"): LogSessionInput {
 }
 
 function publicInput(kwh: string, amount: string, date = "2026-11-30"): LogSessionInput {
-  return { date, note: "", inputs: { kind: "public", kwh, amount } };
+  return { date, note: "", inputs: { kind: "public", kwh, amount, details: emptyPublicDetails() } };
 }
 
 describe("logging a Public Session (spec case 5)", () => {
@@ -85,7 +85,7 @@ describe("logging a Public Session (spec case 5)", () => {
 
   it("stores the Place trimmed (spec case 25)", () => {
     const input = publicInput("38,4", "364,8");
-    const withPlace: LogSessionInput = { ...input, inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: { place: "  Humpolec, Shell u D1 " } } };
+    const withPlace: LogSessionInput = { ...input, inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: { ...emptyPublicDetails(), place: "  Humpolec, Shell u D1 " } } };
 
     const after = apply(logSession(docWithPrice(), withPlace, testContext()));
 
@@ -112,20 +112,20 @@ describe("logging a Public Session (spec case 5)", () => {
   ])("stores the Jiný… Operator %j as %j (spec case 27)", (typed, stored) => {
     const other: LogSessionInput = {
       ...publicInput("38,4", "364,8"),
-      inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: { operator: typed, operatorOther: true } },
+      inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: { ...emptyPublicDetails(), operator: typed, operatorOther: true } },
     };
 
     expect(apply(logSession(docWithPrice(), other, testContext())).sessions[0]).toMatchObject({ operator: stored });
   });
 
   it("stores a Place of only spaces as not filled in", () => {
-    const blank: LogSessionInput = { ...publicInput("20", "0"), inputs: { kind: "public", kwh: "20", amount: "0", details: { place: "   " } } };
+    const blank: LogSessionInput = { ...publicInput("20", "0"), inputs: { kind: "public", kwh: "20", amount: "0", details: { ...emptyPublicDetails(), place: "   " } } };
 
     expect(apply(logSession(docWithPrice(), blank, testContext())).sessions[0]).toMatchObject({ place: "" });
   });
 
   function publicWithPower(power: string): LogSessionInput {
-    return { ...publicInput("38,4", "364,8"), inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: { power } } };
+    return { ...publicInput("38,4", "364,8"), inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: { ...emptyPublicDetails(), power } } };
   }
 
   it.each([

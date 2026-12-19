@@ -51,10 +51,9 @@ export type PublicDetailsCheck = { ok: true; details: PublicDetails } | { ok: fa
 /**
  * The details as stored: texts trimmed ("" when empty), a "Jiný…" Operator
  * equal to a built-in one saved as its built-in name, Rated power checked
- * (`null` when empty). Details not given are not filled in.
+ * (`null` when empty).
  */
-export function checkPublicDetails(draft: Partial<PublicDetailsDraft> = {}): PublicDetailsCheck {
-  const { place, operator, operatorOther, power } = { ...emptyPublicDetails(), ...draft };
+export function checkPublicDetails({ place, operator, operatorOther, power }: PublicDetailsDraft): PublicDetailsCheck {
   const ratedPower = checkRatedPower(power);
   if (!ratedPower.ok) return ratedPower;
   return {

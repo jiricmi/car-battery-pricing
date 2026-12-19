@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  emptyPublicDetails,
   listMonths,
   loadDocument,
   logSession,
@@ -71,7 +72,7 @@ describe("month list (spec case 15)", () => {
 
   it("gives every month its Doma and Veřejně sums, 0 for a kind without Sessions", () => {
     let doc = logKwh(docWithPrice("4,03"), "2026-11-05", "51,74");
-    doc = apply(logSession(doc, { date: "2026-12-02", note: "", inputs: { kind: "public", kwh: "20", amount: "0" } }, testContext()));
+    doc = apply(logSession(doc, { date: "2026-12-02", note: "", inputs: { kind: "public", kwh: "20", amount: "0", details: emptyPublicDetails() } }, testContext()));
 
     const { current, others } = listMonths(doc, TODAY);
 
@@ -139,8 +140,8 @@ describe("month detail", () => {
 
   it("shows a Public Session with its effective price, and a free one as zdarma; veřejně in the date line without a Place", () => {
     let doc = docWithPrice("4,03");
-    doc = log(doc, new Date(2026, 11, 1), { date: "2026-11-10", note: "Ionity", inputs: { kind: "public", kwh: "38,40", amount: "364,80" } });
-    doc = log(doc, new Date(2026, 11, 1), { date: "2026-11-11", note: "", inputs: { kind: "public", kwh: "20", amount: "0" } });
+    doc = log(doc, new Date(2026, 11, 1), { date: "2026-11-10", note: "Ionity", inputs: { kind: "public", kwh: "38,40", amount: "364,80", details: emptyPublicDetails() } });
+    doc = log(doc, new Date(2026, 11, 1), { date: "2026-11-11", note: "", inputs: { kind: "public", kwh: "20", amount: "0", details: emptyPublicDetails() } });
 
     expect(monthDetail(doc, "2026-11").sessions.map(({ id: _id, session: _session, ...row }) => row)).toEqual([
       { date: "2026-11-10", dateLine: "10. 11. 2026 · veřejně", kind: "public", detail: "38,40 kWh · 9,50 Kč/kWh", cost: 364.8, costText: "364,80 Kč", note: "Ionity", edited: false },
@@ -149,7 +150,7 @@ describe("month detail", () => {
   });
 
   it("shows the Place of a Public Session in the date line", () => {
-    const at = { kind: "public" as const, kwh: "38,40", amount: "364,80", details: { place: "Humpolec, Shell u D1" } };
+    const at = { kind: "public" as const, kwh: "38,40", amount: "364,80", details: { ...emptyPublicDetails(), place: "Humpolec, Shell u D1" } };
     const doc = log(docWithPrice("4,03"), new Date(2026, 11, 1), { date: "2026-11-10", note: "", inputs: at });
 
     expect(monthDetail(doc, "2026-11").sessions[0]).toMatchObject({
@@ -160,8 +161,8 @@ describe("month detail", () => {
 
   it("shows the Operator in the detail line after the price, by its name without countries", () => {
     let doc = docWithPrice("4,03");
-    doc = log(doc, new Date(2026, 11, 1), { date: "2026-11-10", note: "", inputs: { kind: "public", kwh: "38,40", amount: "364,80", details: { operator: "Shell" } } });
-    doc = log(doc, new Date(2026, 11, 1), { date: "2026-11-11", note: "", inputs: { kind: "public", kwh: "20", amount: "0", details: { operator: "GreenWay" } } });
+    doc = log(doc, new Date(2026, 11, 1), { date: "2026-11-10", note: "", inputs: { kind: "public", kwh: "38,40", amount: "364,80", details: { ...emptyPublicDetails(), operator: "Shell" } } });
+    doc = log(doc, new Date(2026, 11, 1), { date: "2026-11-11", note: "", inputs: { kind: "public", kwh: "20", amount: "0", details: { ...emptyPublicDetails(), operator: "GreenWay" } } });
 
     expect(monthDetail(doc, "2026-11").sessions.map((row) => row.detail)).toEqual([
       "38,40 kWh · 9,50 Kč/kWh · Shell",
@@ -173,7 +174,7 @@ describe("month detail", () => {
     const doc = log(docWithPrice("4,03"), new Date(2026, 11, 1), {
       date: "2026-11-10",
       note: "",
-      inputs: { kind: "public", kwh: "38,40", amount, details: { power } },
+      inputs: { kind: "public", kwh: "38,40", amount, details: { ...emptyPublicDetails(), power } },
     });
     return monthDetail(doc, "2026-11").sessions[0]!.detail;
   }
@@ -189,7 +190,7 @@ describe("month detail", () => {
   });
 
   it("shows kWh · Kč/kWh · Operator · Rated power", () => {
-    const at = { kind: "public" as const, kwh: "38,40", amount: "364,80", details: { operator: "Shell", power: "150" } };
+    const at = { kind: "public" as const, kwh: "38,40", amount: "364,80", details: { ...emptyPublicDetails(), operator: "Shell", power: "150" } };
     const doc = log(docWithPrice("4,03"), new Date(2026, 11, 1), { date: "2026-11-10", note: "", inputs: at });
 
     expect(monthDetail(doc, "2026-11").sessions[0]!.detail).toBe("38,40 kWh · 9,50 Kč/kWh · Shell · 150 kW");
@@ -199,7 +200,7 @@ describe("month detail", () => {
 describe("Month total with Home and Public Sessions (spec case 12)", () => {
   it("is the exact sum of Home 51,74 kWh × 4,03 and Public 364,80: 573,31 Kč", () => {
     let doc = logKwh(docWithPrice("4,03"), "2026-11-05", "51,74");
-    doc = apply(logSession(doc, { date: "2026-11-20", note: "", inputs: { kind: "public", kwh: "38,4", amount: "364,80" } }, testContext()));
+    doc = apply(logSession(doc, { date: "2026-11-20", note: "", inputs: { kind: "public", kwh: "38,4", amount: "364,80", details: emptyPublicDetails() } }, testContext()));
 
     const [november] = listMonths(doc, TODAY).others;
 
@@ -210,7 +211,7 @@ describe("Month total with Home and Public Sessions (spec case 12)", () => {
 
   it("splits it into Doma 208,51 and Veřejně 364,80 Kč, each with its kWh", () => {
     let doc = logKwh(docWithPrice("4,03"), "2026-11-05", "51,74");
-    doc = apply(logSession(doc, { date: "2026-11-20", note: "", inputs: { kind: "public", kwh: "38,4", amount: "364,80" } }, testContext()));
+    doc = apply(logSession(doc, { date: "2026-11-20", note: "", inputs: { kind: "public", kwh: "38,4", amount: "364,80", details: emptyPublicDetails() } }, testContext()));
 
     const { home, public: publicSum } = monthDetail(doc, "2026-11");
 

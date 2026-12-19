@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   backupSummary,
+  emptyPublicDetails,
   isFirstRun,
   restoreBackup,
   startEmpty,
@@ -55,7 +56,7 @@ describe("import preview (spec case 21)", () => {
   it("splits the count into Home and Public", () => {
     const ctx = testContext();
     let backup = docWithSessions(["2026-11-15", "2026-11-16"], ctx);
-    backup = apply(logSession(backup, { date: "2026-11-20", note: "", inputs: { kind: "public", kwh: "20", amount: "0" } }, ctx));
+    backup = apply(logSession(backup, { date: "2026-11-20", note: "", inputs: { kind: "public", kwh: "20", amount: "0", details: emptyPublicDetails() } }, ctx));
 
     expect(backupSummary(backup)).toMatchObject({ sessions: 3, home: 2, public: 1 });
   });
