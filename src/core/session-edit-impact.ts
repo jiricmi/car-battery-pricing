@@ -1,31 +1,38 @@
 // The Session editor's sticky before → after panel (docs/spec.md §5.3):
 // what saving the form would do to the Session's cost and to its month's
-// total. It dry-runs `editSession`, so the panel always matches what
-// "Uložit" would store.
+// Home / Public sums and total. It dry-runs `editSession`, so the panel
+// always matches what "Uložit" would store.
 import type { CommandContext } from "./context.ts";
 import { editSession, type EditSessionInput } from "./commands/edit-session.ts";
-import type { Doc } from "./doc.ts";
+import type { Doc, Session } from "./doc.ts";
 import { formatCost, formatDecimal, formatKwh } from "./format.ts";
-import { formatMonth } from "./month-format.ts";
-import { monthTotal, sessionMonth } from "./months.ts";
+import { formatMonth, formatSessionCost, SESSION_KINDS, sessionKindLabel } from "./month-format.ts";
+import { monthSums } from "./month-sums.ts";
+import { sessionMonth } from "./months.ts";
 import { sessionCost } from "./session-calc.ts";
 
 /** One month touched by the edit. */
 export type MonthImpact = {
   /** "YYYY-MM". */
   month: string;
-  /** "Celkem 565,00 → 600,05 Kč" (without the month's name). */
+  /**
+   * Without the month's name: the kinds whose sum changes, then always the
+   * Month total, "Doma 600,00 → 391,49 Kč · Celkem 964,80 → 1 251,24 Kč".
+   */
   text: string;
 };
 
 export type SessionEditImpact =
   | {
       ok: true;
-      /** "Nabíjení: 208,51 → 243,29 Kč (60,37 kWh)", the new kWh in brackets. */
+      /**
+       * "Nabíjení: 208,51 → 243,29 Kč (60,37 kWh)", the new kWh in brackets;
+       * on a kind change "Nabíjení: Doma 208,51 Kč → Veřejně 494,95 Kč (51,74 kWh)".
+       */
       session: string;
       /** The Session's month; when the date moves it, that month and then the new one. */
       months: MonthImpact[];
-      /** Shown after saving: "Uloženo · Celkem 565,00 → 600,05 Kč". */
+      /** Shown after saving: "Uloženo · Prosinec 2026: Celkem 964,80 → 1 251,24 Kč". */
       toast: string;
     }
   /** The form can't be saved: the Session as it is now, and why. */
@@ -46,21 +53,35 @@ export function sessionEditImpact(doc: Doc, input: EditSessionInput, ctx: Comman
   }
 
   const after = result.doc.sessions.find((session) => session.id === input.id)!;
-  const months = [...new Set([sessionMonth(before), sessionMonth(after)])].map((month) => ({
-    month,
-    text: `Celkem ${change(monthTotal(doc, month), monthTotal(result.doc, month))}`,
-  }));
+  const months = [...new Set([sessionMonth(before), sessionMonth(after)])].map((month) => {
+    const sumsBefore = monthSums(doc, month);
+    const sumsAfter = monthSums(result.doc, month);
+    const kinds = SESSION_KINDS.filter(({ kind }) => sumsBefore[kind].cost !== sumsAfter[kind].cost).map(
+      ({ kind, label }) => `${label} ${change(sumsBefore[kind].cost, sumsAfter[kind].cost)}`,
+    );
+    return { month, kinds, total: `Celkem ${change(sumsBefore.total, sumsAfter.total)}` };
+  });
   return {
     ok: true,
-    session: `Nabíjení: ${change(sessionCost(before), sessionCost(after))} (${formatKwh(after.kwh)})`,
-    months,
-    toast: savedToast(months),
+    session: sessionLine(before, after),
+    months: months.map(({ month, kinds, total }) => ({ month, text: [...kinds, total].join(" · ") })),
+    toast: `Uloženo · ${months.map(({ month, total }) => `${monthTitle(month)}: ${total}`).join(", ")}`,
   };
 }
 
-function savedToast(months: MonthImpact[]): string {
-  if (months.length === 1) return `Uloženo · ${months[0]!.text}`;
-  return `Uloženo · ${months.map((m) => `${formatMonth(m.month)}: ${m.text}`).join(", ")}`;
+/** "Nabíjení: 208,51 → 243,29 Kč (60,37 kWh)"; with the kinds when it changes. */
+function sessionLine(before: Session, after: Session): string {
+  const costs =
+    before.kind === after.kind
+      ? change(sessionCost(before), sessionCost(after))
+      : `${sessionKindLabel(before.kind)} ${formatSessionCost(before)} → ${sessionKindLabel(after.kind)} ${formatSessionCost(after)}`;
+  return `Nabíjení: ${costs} (${formatKwh(after.kwh)})`;
+}
+
+/** "2026-12" → "Prosinec 2026". */
+function monthTitle(month: string): string {
+  const name = formatMonth(month);
+  return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
 /** "565,00 → 600,05 Kč" */

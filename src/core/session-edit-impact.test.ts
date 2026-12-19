@@ -7,6 +7,7 @@ import {
   sessionEditDraft,
   sessionEditImpact,
   saveHomeCharging,
+  withDraftKind,
   type CommandContext,
   type CommandResult,
   type Doc,
@@ -61,19 +62,76 @@ describe("the Session line", () => {
   });
 });
 
+describe("a Session switched between Home and Public", () => {
+  /** December 2026 at 4,03 Kč/kWh: Home 20 → 80 % = 51,74 kWh (208,5122 Kč), then Public 38,40 kWh for 364,80 Kč. */
+  function december(): Doc {
+    const loaded = loadDocument(null, testContext());
+    if (!loaded.ok) throw new Error("the default document always loads");
+    let doc = apply(saveHomeCharging(loaded.doc, { price: "4,03", cap: "77", loss: "12" }, testContext()));
+    doc = logPct(doc, "2026-12-01");
+    const input = { date: "2026-12-02", note: "", inputs: { kind: "public" as const, kwh: "38,4", amount: "364,8" } };
+    return apply(logSession(doc, input, testContext()));
+  }
+
+  it("names both kinds on the Session line", () => {
+    const doc = december();
+    const draft = withDraftKind(doc, sessionEditDraft(doc, doc.sessions[0]!.id)!, "public");
+
+    const result = sessionEditImpact(doc, editSessionInput({ ...draft, amount: "494,95" }), testContext());
+
+    expect(result).toMatchObject({ ok: true, session: "Nabíjení: Doma 208,51 Kč → Veřejně 494,95 Kč (51,74 kWh)" });
+  });
+
+  it("shows a free Public Session as zdarma", () => {
+    const doc = december();
+    const draft = withDraftKind(doc, sessionEditDraft(doc, doc.sessions[0]!.id)!, "public");
+
+    const result = sessionEditImpact(doc, editSessionInput({ ...draft, amount: "0" }), testContext());
+
+    expect(result).toMatchObject({ session: "Nabíjení: Doma 208,51 Kč → Veřejně zdarma (51,74 kWh)" });
+  });
+
+  it("shows both kinds' sums and the Month total on the month line", () => {
+    const doc = december();
+    const draft = withDraftKind(doc, sessionEditDraft(doc, doc.sessions[0]!.id)!, "public");
+
+    const result = sessionEditImpact(doc, editSessionInput({ ...draft, amount: "494,95" }), testContext());
+
+    expect(result).toMatchObject({
+      months: [{ month: "2026-12", text: "Doma 208,51 → 0,00 Kč · Veřejně 364,80 → 859,75 Kč · Celkem 573,31 → 859,75 Kč" }],
+      toast: "Uloženo · Prosinec 2026: Celkem 573,31 → 859,75 Kč",
+    });
+  });
+
+  it("shows in each month only the kind whose sum changes when it also moves to another month", () => {
+    const doc = december();
+    const draft = withDraftKind(doc, sessionEditDraft(doc, doc.sessions[0]!.id)!, "public");
+
+    const result = sessionEditImpact(doc, editSessionInput({ ...draft, amount: "494,95", date: "2026-11-30" }), testContext());
+
+    expect(result).toMatchObject({
+      months: [
+        { month: "2026-12", text: "Doma 208,51 → 0,00 Kč · Celkem 573,31 → 364,80 Kč" },
+        { month: "2026-11", text: "Veřejně 0,00 → 494,95 Kč · Celkem 0,00 → 494,95 Kč" },
+      ],
+      toast: "Uloženo · Prosinec 2026: Celkem 573,31 → 364,80 Kč, Listopad 2026: Celkem 0,00 → 494,95 Kč",
+    });
+  });
+});
+
 describe("the month line", () => {
-  it("shows only the Month total change, with 2 decimals", () => {
+  it("shows the changed Home sum, then the Month total, with 2 decimals", () => {
     const result = impact(november(), { mode: "kwh", kwh: "54,95" }); // 600,054 Kč
 
     expect(result).toEqual({
       ok: true,
       session: "Nabíjení: 565,00 → 600,05 Kč (54,95 kWh)",
-      months: [{ month: "2026-11", text: "Celkem 565,00 → 600,05 Kč" }],
-      toast: "Uloženo · Celkem 565,00 → 600,05 Kč",
+      months: [{ month: "2026-11", text: "Doma 565,00 → 600,05 Kč · Celkem 565,00 → 600,05 Kč" }],
+      toast: "Uloženo · Listopad 2026: Celkem 565,00 → 600,05 Kč",
     });
   });
 
-  it("shows an unchanged Month total when only the note changes", () => {
+  it("shows only the unchanged Month total when only the note changes", () => {
     expect(impact(november(), { note: "jen poznámka" })).toMatchObject({
       months: [{ text: "Celkem 565,00 → 565,00 Kč" }],
     });
@@ -90,18 +148,18 @@ describe("a Session moving to another month", () => {
       ok: true,
       session: "Nabíjení: 565,00 → 565,00 Kč (51,74 kWh)",
       months: [
-        { month: "2026-11", text: "Celkem 565,00 → 0,00 Kč" },
-        { month: "2026-12", text: "Celkem 94,13 → 659,13 Kč" },
+        { month: "2026-11", text: "Doma 565,00 → 0,00 Kč · Celkem 565,00 → 0,00 Kč" },
+        { month: "2026-12", text: "Doma 94,13 → 659,13 Kč · Celkem 94,13 → 659,13 Kč" },
       ],
-      toast: "Uloženo · listopad 2026: Celkem 565,00 → 0,00 Kč, prosinec 2026: Celkem 94,13 → 659,13 Kč",
+      toast: "Uloženo · Listopad 2026: Celkem 565,00 → 0,00 Kč, Prosinec 2026: Celkem 94,13 → 659,13 Kč",
     });
   });
 
   it("starts an empty month at 0,00", () => {
     expect(impact(november(), { date: "2026-10-31" })).toMatchObject({
       months: [
-        { month: "2026-11", text: "Celkem 565,00 → 0,00 Kč" },
-        { month: "2026-10", text: "Celkem 0,00 → 565,00 Kč" },
+        { month: "2026-11", text: "Doma 565,00 → 0,00 Kč · Celkem 565,00 → 0,00 Kč" },
+        { month: "2026-10", text: "Doma 0,00 → 565,00 Kč · Celkem 0,00 → 565,00 Kč" },
       ],
     });
   });
