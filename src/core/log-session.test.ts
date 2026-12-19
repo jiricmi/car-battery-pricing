@@ -92,6 +92,32 @@ describe("logging a Public Session (spec case 5)", () => {
     expect(after.sessions[0]).toMatchObject({ kind: "public", place: "Humpolec, Shell u D1", operator: "", power: null });
   });
 
+  it("stores the Operator picked from the list (spec case 25)", () => {
+    const withOperator: LogSessionInput = {
+      ...publicInput("38,4", "364,8"),
+      inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: { ...emptyPublicDetails(), operator: "Shell" } },
+    };
+
+    expect(apply(logSession(docWithPrice(), withOperator, testContext())).sessions[0]).toMatchObject({ operator: "Shell" });
+  });
+
+  it.each([
+    ["cez", "ČEZ"],
+    [" E.on ", "E.ON"],
+    ["eon", "E.ON"],
+    ["teplarny  brno", "Teplárny Brno"],
+    ["greenway", "GreenWay"],
+    ["Hotel U Lípy ", "Hotel U Lípy"],
+    ["   ", ""],
+  ])("stores the Jiný… Operator %j as %j (spec case 27)", (typed, stored) => {
+    const other: LogSessionInput = {
+      ...publicInput("38,4", "364,8"),
+      inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: { operator: typed, operatorOther: true } },
+    };
+
+    expect(apply(logSession(docWithPrice(), other, testContext())).sessions[0]).toMatchObject({ operator: stored });
+  });
+
   it("stores a Place of only spaces as not filled in", () => {
     const blank: LogSessionInput = { ...publicInput("20", "0"), inputs: { kind: "public", kwh: "20", amount: "0", details: { place: "   " } } };
 

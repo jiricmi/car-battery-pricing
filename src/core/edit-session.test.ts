@@ -3,6 +3,7 @@ import {
   deleteSession,
   editSession,
   editSessionInput,
+  emptyPublicDetails,
   loadDocument,
   logSession,
   monthSums,
@@ -197,8 +198,8 @@ describe("editing a Public Session", () => {
   });
 
   it("opens with its details as stored", () => {
-    expect(draftOfLast(publicDocAt("Humpolec, Shell u D1")).details).toEqual({ place: "Humpolec, Shell u D1" });
-    expect(draftOfLast(publicDoc()).details).toEqual({ place: "" });
+    expect(draftOfLast(publicDocAt("Humpolec, Shell u D1")).details).toMatchObject({ place: "Humpolec, Shell u D1" });
+    expect(draftOfLast(publicDoc()).details).toEqual(emptyPublicDetails());
   });
 
   it("saves the changed kWh and amount, without price or mode", () => {
@@ -334,17 +335,19 @@ describe("switching a Session between Home and Public (spec case 11)", () => {
     expect(draftNotes(draft).publicKwh).toBeNull();
   });
 
-  it("Public → Home → Public restores the Place (spec case 31)", () => {
-    const doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: { place: "Humpolec" } } });
+  it("Public → Home → Public restores the Place and Operator (spec case 31)", () => {
+    const details = { place: "Humpolec", operator: "Hotel U Lípy" };
+    const doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8", details } });
 
     const draft = withDraftKind(doc, withDraftKind(doc, draftOfLast(doc), "home"), "public");
 
-    expect(draft.details).toEqual({ place: "Humpolec" });
-    expect(save(doc, draft).sessions[0]).toMatchObject({ kind: "public", place: "Humpolec" });
+    expect(draft.details).toMatchObject(details);
+    expect(save(doc, draft).sessions[0]).toMatchObject({ kind: "public", ...details });
   });
 
-  it("drops the Place when saved as Home (spec case 31)", () => {
-    const doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: { place: "Humpolec" } } });
+  it("drops the Place and Operator when saved as Home (spec case 31)", () => {
+    const details = { place: "Humpolec", operator: "Shell" };
+    const doc = log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8", details } });
 
     const saved = save(doc, withDraftKind(doc, draftOfLast(doc), "home")).sessions[0];
 
@@ -359,7 +362,7 @@ describe("switching a Session between Home and Public (spec case 11)", () => {
 
     const draft = withDraftKind(doc, draftOfLast(doc), "public");
 
-    expect(draft.details).toEqual({ place: "" });
+    expect(draft.details).toEqual(emptyPublicDetails());
     expect(save(doc, { ...draft, amount: "100" }).sessions[0]).toMatchObject({ kind: "public", place: "", operator: "", power: null });
   });
 
