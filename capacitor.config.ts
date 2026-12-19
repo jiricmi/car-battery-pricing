@@ -2,7 +2,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
   appId: "io.github.jiricmi.carbatterypricing",
-  appName: "Nabíjení",
+  appName: "Nabito",
   webDir: "dist",
   plugins: {
     SystemBars: {

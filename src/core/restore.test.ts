@@ -87,11 +87,11 @@ describe("restoring from a Backup", () => {
 
   it.each([
     ["invalid JSON", "{", "Data nejsou platný JSON."],
-    ["a wrong format", JSON.stringify({ format: "other" }), "Nejde o data aplikace Nabíjení."],
+    ["a wrong format", JSON.stringify({ format: "other" }), "Nejde o data aplikace Nabito."],
     [
       "the original brief's settings/session/paid format",
       JSON.stringify({ settings: { price: 4.03, cap: 77, loss: 12 }, sessions: [], paid: { "2026-11": true } }),
-      "Nejde o data aplikace Nabíjení.",
+      "Nejde o data aplikace Nabito.",
     ],
     [
       "a newer schemaVersion",

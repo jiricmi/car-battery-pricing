@@ -124,7 +124,7 @@ describe("rejecting data the app can't read", () => {
     expect(loadDocument(raw, testContext())).toEqual({
       ok: false,
       reason: "wrong-format",
-      message: "Nejde o data aplikace Nabíjení.",
+      message: "Nejde o data aplikace Nabito.",
     });
   });
 

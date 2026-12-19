@@ -1,6 +1,6 @@
 # car-battery-pricing
 
-Offline Android app **Nabíjení** for logging electric car charging at home and at public chargers, and showing what it cost per month: Home Sessions priced at the night (low) tariff price, Public Sessions at the amount on the receipt.
+Offline Android app **Nabito** for logging electric car charging at home and at public chargers, and showing what it cost per month: Home Sessions priced at the night (low) tariff price, Public Sessions at the amount on the receipt.
 
 Planning happens in [GitHub Issues](https://github.com/jiricmi/car-battery-pricing/issues/1); the detailed spec is [`docs/spec.md`](docs/spec.md), terms are in [`GLOSSARY.md`](GLOSSARY.md), decisions in [`docs/adr/`](docs/adr/).
 
@@ -116,7 +116,7 @@ npm run android:release
 
 This builds the web app, syncs it into `android/` and runs `./gradlew assembleRelease`. The APK is `android/app/build/outputs/apk/release/app-release.apk`.
 
-For an update, raise `versionCode` (and `versionName`) in `android/app/build.gradle` before building.
+For an update, raise `versionCode` (and `versionName`) in `android/app/build.gradle` before building. Nastavení shows both at the bottom, read from the installed APK; `package.json` mirrors `versionName` but nothing reads it.
 
 ## Install on the phone
 

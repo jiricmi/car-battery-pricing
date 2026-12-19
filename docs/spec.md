@@ -175,6 +175,9 @@ Removed in v2 (tab, list, Car editor, delete rules). The Battery lives in Nastav
   - Time of the last successful automatic Backup, or a warning if the last one failed.
   - "Sdílet zálohu".
   - "Obnovit ze zálohy".
+- **Footer** below the cards (small, muted, centered), two lines:
+  - `Nabito · verze 1.1 (2)`: `versionName` and `versionCode` of the installed APK, read at runtime; `Nabito · vývojová verze` in the browser.
+  - `Vytvořil jiricmi`.
 
 ## 6. Backup and import
 
@@ -347,6 +350,6 @@ Items marked _(superseded)_ no longer apply since v2:
 
 ## 11. Identity
 
-- App name (launcher): **Nabíjení**
+- App name (launcher): **Nabito**
 - `appId`: `io.github.jiricmi.carbatterypricing`
 - Backup folder: `Documents/Nabijeni/`

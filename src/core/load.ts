@@ -59,7 +59,7 @@ export function loadDocument(raw: string | null, ctx: CommandContext): LoadResul
 
 const MESSAGES: Record<LoadRejection, string> = {
   "invalid-json": "Data nejsou platný JSON.",
-  "wrong-format": "Nejde o data aplikace Nabíjení.",
+  "wrong-format": "Nejde o data aplikace Nabito.",
   "newer-version": "Záloha je z novější verze aplikace",
   "invalid-data": "Data jsou poškozená.",
 };
