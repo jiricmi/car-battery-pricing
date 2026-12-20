@@ -49,5 +49,9 @@ A summary of one month's charging, Home and Public, shared with whoever settles 
 _Avoid_: Export, invoice, report
 
 **Backup** (UI: _Záloha_):
-A complete copy of all the app's data as a file on the phone, written automatically after every change or on demand, used to restore the data after a reinstall or on a new phone.
+A complete copy of all the app's data as a file, written automatically to the Backup folder after every change or shared on demand, used to restore the data after a reinstall or on a new phone.
 _Avoid_: Export, dump
+
+**Backup folder** (UI: _Složka pro zálohy_):
+The one folder the automatic Backup is written to: a folder the user picked once (on Google Drive, on the phone, anywhere the system picker offers), or a default folder on the phone until they do.
+_Avoid_: Off-phone Backup, backup destination, cloud backup

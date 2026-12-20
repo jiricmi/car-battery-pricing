@@ -5,7 +5,7 @@ The app promises that data never leaves the phone, but the APK used to request `
 ## Threat model
 
 - **In scope:**
-  - **Data**: Sessions, Payments and Cars never leave the phone, except as a file the user shares explicitly (a Backup or a Statement through the share sheet).
+  - **Data**: Sessions, Payments and Cars never leave the phone, except as a file the user shares explicitly (a Backup or a Statement through the share sheet), or as the Backup written to a Backup folder the user picked (opt-in, through the system folder picker). Any upload is done by the folder's provider app (e.g. Google Drive), never by ours. Amended 12/2026: map [#88](https://github.com/jiricmi/car-battery-pricing/issues/88), ticket [#90](https://github.com/jiricmi/car-battery-pricing/issues/90).
   - **Supply chain**: dependencies from npm, Gradle and GitHub Actions are verified and watched.
   - **Repository**: no secrets get into the repo, and nothing reaches `main` without green CI.
 - **Out of scope:** encrypting data on the device; an attacker who has the unlocked phone. The data isn't sensitive, and Android's app sandbox is enough.
@@ -17,6 +17,11 @@ The app promises that data never leaves the phone, but the APK used to request `
 - **Rely on the Content-Security-Policy alone**: the CSP only covers the WebView, not native code. Rejected as the only layer, kept as the second one.
 - **Live charger data** (considered 12/2026, for the Operator and place of a Public Session): querying open charger data from the phone, or finding the nearest charger by GPS. Rejected: no live source covers Czechia (the MPO list of charging stations is a monthly file, Open Charge Map is thin and stale, the Czech AFIR access point publishes no charging data yet), the app needs neither live prices nor occupancy since the amount comes from the receipt, and GPS would need the location permission. Any charger data the app uses is bundled at build time. Revisit when the AFIR access point publishes data and a need appears that bundled data can't meet. Details: [#71](https://github.com/jiricmi/car-battery-pricing/issues/71), research [#70](https://github.com/jiricmi/car-battery-pricing/issues/70).
 
+- **Android Auto Backup** (considered 12/2026, for a Backup that survives losing the phone): `allowBackup="true"` plus XML rules, so Android's backup service uploads the data to Google. Rejected: the data goes to Google without an opt-in in the app, the app can't tell whether system backup is on (`isBackupEnabled` is a system API), it runs about once a day, and it was off on the user's own phone. `allowBackup` stays `false`. Details: research [#89](https://github.com/jiricmi/car-battery-pricing/issues/89), on-device check [#91](https://github.com/jiricmi/car-battery-pricing/issues/91).
+- **Own server** (considered 12/2026): needs `INTERNET`, hosting and a public address. Rejected: a Backup folder on a provider like Google Drive gets the Backup off the phone without either.
+- **Storage Access Framework, single file** (considered 12/2026): the user picks one `zaloha.json` the app keeps overwriting. Superseded by a picked folder (a tree grant), which also holds the monthly Backups. The on-device check showed Drive grants subfolders, though not its root.
+- **Sync apps** (FolderSync, Syncthing and similar): need no app change, but a second app with broad storage access. Not the app's mechanism; users can still point one at the Backup folder.
+
 ## Consequences
 
 - Second layer: the built web app carries a strict Content-Security-Policy (`default-src 'self'`, no external origins), which CI also checks (`scripts/check-csp.mjs`, ticket [#30](https://github.com/jiricmi/car-battery-pricing/issues/30)). Even inside the WebView, no script or request can reach an external origin. It's set in the production build only (`vite.config.ts`): the dev server needs inline styles.
@@ -25,3 +30,5 @@ The app promises that data never leaves the phone, but the APK used to request `
 - A Capacitor update or a new plugin that adds a permission fails CI. Don't "fix" it by adding `INTERNET` back. Remove the permission in `AndroidManifest.xml`, or record here why the app needs it.
 - If a library ever calls `ContextCompat.registerReceiver` with `RECEIVER_NOT_EXPORTED`, it crashes below Android 13 without the removed permission. Check new plugins for this.
 - No feature may need the network. Sharing and restoring a Backup go through the share sheet and the system file picker, which run in other apps.
+- The Backup folder is reached through a persisted Storage Access Framework grant from the system folder picker. The plugin that writes there must add no permission; the CI check catches it if it does.
+- Device-to-device transfer (Android 12+, cable or Wi-Fi from the old phone) is deliberately left allowed: there are no `dataExtractionRules`, and with targetSdk ≥ 31 Android ignores `allowBackup="false"` for it. The user starts it themselves, between their own phones. Whether it really copies the data is checked on the device.
