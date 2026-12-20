@@ -34,6 +34,11 @@ export { startEmpty } from "./commands/start-empty.ts";
 // Sessions
 export { calculateSession, PRICE_NOT_SET, sessionCost, type SessionInputs } from "./session-calc.ts";
 export { loggedToast, logPreview, logSessionInput, type LogDraft } from "./log-preview.ts";
+export { emptyPublicDetails, isPickedRatedPower, RATED_POWER_PICKS, type PublicDetailsDraft } from "./public-details.ts";
+export { matchingKey, sameByMatching } from "./matching.ts";
+export { operatorGroups, type OperatorGroups, type OperatorOption } from "./operators.ts";
+export { isPickedOperator, operatorPicker, type OperatorPicker } from "./operator-picker.ts";
+export { placeSuggestions, prefillFromPlace } from "./places.ts";
 
 // Session editor
 export { editSession, type EditSessionInput } from "./commands/edit-session.ts";
@@ -76,6 +81,7 @@ export {
   formatDateTime,
   formatDecimal,
   formatKwh,
+  formatPower,
   formatPricePerKwh,
   formatTyped,
   formatUpTo2Decimals,

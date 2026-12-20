@@ -3,9 +3,10 @@
 // raw field strings plus what it is priced with (Price per kWh, and the
 // capacity and losses for pct mode); Public passes its kWh and amount.
 import { rejected } from "./command.ts";
-import type { Session, Settings } from "./doc.ts";
+import type { PublicDetails, PublicSession, Session, Settings } from "./doc.ts";
 import { round2 } from "./money.ts";
 import { decimalPlaces, isBlank, parseDecimal } from "./parse.ts";
+import { checkPublicDetails, type PublicDetailsDraft } from "./public-details.ts";
 
 /** A Home Session's active mode and its fields, as typed (decimal comma or dot). */
 export type HomeInputs =
@@ -13,8 +14,8 @@ export type HomeInputs =
   | { mode: "kwh"; kwh: string }
   | { mode: "meter"; start: string; end: string };
 
-/** A Public Session's fields, as typed: the kWh charged and the amount paid. */
-export type PublicInputs = { kind: "public"; kwh: string; amount: string };
+/** A Public Session's fields, as typed: the kWh charged, the amount paid and its optional details. */
+export type PublicInputs = { kind: "public"; kwh: string; amount: string; details: PublicDetailsDraft };
 
 /** The fields of either kind of Session, as typed. */
 export type SessionInputs = HomeInputs | PublicInputs;
@@ -118,10 +119,12 @@ export type PublicCalculation =
       kwh: number;
       /** CZK from the receipt, which is the Session cost; 0 = free. */
       amount: number;
+      /** Place, Operator, Rated power as stored; not part of the cost. */
+      details: PublicDetails;
     }
   | { ok: false; error: string };
 
-/** Validates a Public Session's kWh and amount. */
+/** Validates a Public Session's kWh, amount and details. */
 export function calculatePublic(inputs: PublicInputs): PublicCalculation {
   const kwh = checkKwh(inputs.kwh);
   if (!kwh.ok) return kwh;
@@ -130,7 +133,17 @@ export function calculatePublic(inputs: PublicInputs): PublicCalculation {
   if (amount === null) return rejected("Částka musí být číslo, např. 380.");
   if (amount < 0) return rejected("Částka nemůže být záporná.");
   if (decimalPlaces(inputs.amount) > 2) return rejected("Částka může mít nejvýš 2 desetinná místa.");
-  return { ok: true, kwh: kwh.kwh, amount };
+  const details = checkPublicDetails(inputs.details);
+  if (!details.ok) return details;
+  return { ok: true, kwh: kwh.kwh, amount, details: details.details };
+}
+
+/** The Public Session to store: what every Session has, and a valid calculation's kWh, amount and details. */
+export function publicSession(
+  common: Pick<PublicSession, "id" | "date" | "note" | "created" | "updated">,
+  calc: Extract<PublicCalculation, { ok: true }>,
+): PublicSession {
+  return { ...common, kind: "public", kwh: calc.kwh, amount: calc.amount, ...calc.details };
 }
 
 /**

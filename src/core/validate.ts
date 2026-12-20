@@ -48,7 +48,16 @@ function readSession(value: unknown): Session {
     created: string(session.created),
     ...(session.updated === undefined ? {} : { updated: string(session.updated) }),
   };
-  if (session.kind === "public") return { ...shared, kind: "public", amount: number(session.amount) };
+  if (session.kind === "public") {
+    return {
+      ...shared,
+      kind: "public",
+      amount: number(session.amount),
+      place: string(session.place),
+      operator: string(session.operator),
+      power: session.power === null ? null : number(session.power),
+    };
+  }
   if (session.kind !== "home") throw new Invalid();
   const common = { ...shared, kind: "home" as const, price: number(session.price) };
   switch (session.mode) {

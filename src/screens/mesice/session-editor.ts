@@ -24,6 +24,7 @@ import { pageHeader } from "../../app/page-header.ts";
 import type { Page, ScreenContext } from "../../app/screen.ts";
 import { showToast } from "../../app/toast.ts";
 import { twoStepButton } from "../../app/two-step-button.ts";
+import { publicDetailsView } from "../public-details.ts";
 import { MODE_FIELDS, PUBLIC_FIELDS, type ModeField, type PublicField } from "../session-modes.ts";
 import { sessionSwitches } from "../session-switches.ts";
 
@@ -58,6 +59,17 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
 
   const save = h("button", { class: "button button--primary", type: "button" }, "Uložit");
   const modeFields = h("div", { class: "session-editor__fields" });
+  // Kept in the draft while switched to Home; saved as Home they are dropped.
+  const publicDetails = publicDetailsView({
+    idPrefix: "session",
+    // Operators and Places ordered by use in all Sessions, the edited one included as stored.
+    doc: ctx.app.doc,
+    details: draft.details,
+    onChange: (details) => {
+      set({ ...draft, details });
+      update();
+    },
+  });
   const snapshotFields = h("div", { class: "session-editor__fields" });
   const snapshotNote = h("p", { class: "card__hint" });
   const publicKwhNote = h("p", { class: "field__hint" });
@@ -116,6 +128,7 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
     const home = draft.kind === "home";
     switches.show(draft.kind, draft.mode);
     snapshotCard.hidden = !home;
+    publicDetails.hidden = home;
     modeFields.replaceChildren(
       ...(home
         ? MODE_FIELDS[draft.mode].map(({ field: name, label, placeholder }) => textInput(name, label, placeholder))
@@ -209,6 +222,7 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
         field("session-date", "Datum", date),
         switches.modeSwitch,
         modeFields,
+        publicDetails,
         textInput("note", "Poznámka", "", false),
       ),
       snapshotCard,

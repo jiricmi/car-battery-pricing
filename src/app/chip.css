@@ -1,0 +1,32 @@
+/* Chips (chip.ts): toggle and action buttons in a wrapping row. */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 8px;
+}
+
+.chip {
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.chip[aria-pressed="true"] {
+  border-color: var(--public);
+  background: var(--public);
+  color: #fff;
+  font-weight: 600;
+}

@@ -65,11 +65,11 @@ function loaded(raw: unknown): Doc {
   return result.doc;
 }
 
-describe("migrating a v1 document to v2 (spec case 20)", () => {
-  it("turns every Session into a Home Session without carId, values unchanged; drops Cars and Payments", () => {
+describe("migrating a v1 document to v3 (spec cases 20, 34)", () => {
+  it("turns every Session into a Home Session without carId, values unchanged; drops Cars and Payments (whole chain)", () => {
     expect(loaded(v1)).toEqual({
       format: "car-battery-pricing",
-      schemaVersion: 2,
+      schemaVersion: 3,
       savedAt: "2026-12-01T07:00:00.000Z",
       settings: { price: 4.03, battery: { cap: 52, loss: 10.5 } },
       sessions: [
@@ -153,5 +153,94 @@ describe("migrating a v1 document to v2 (spec case 20)", () => {
     const result = restoreBackup(loaded({ ...v1, sessions: [] }), { text: JSON.stringify(v1) }, testContext());
 
     expect(result).toEqual({ ok: true, doc: loaded(v1) });
+  });
+});
+
+/** A v2 document as stored by the v2 app: Home Sessions and Public Sessions. */
+const v2 = {
+  format: "car-battery-pricing",
+  schemaVersion: 2,
+  savedAt: "2026-12-01T07:00:00.000Z",
+  settings: { price: 4.03, battery: { cap: 77, loss: 12 } },
+  sessions: [
+    {
+      id: "s-1",
+      date: "2026-11-20",
+      kind: "home",
+      kwh: 51.74,
+      price: 4.03,
+      note: "",
+      created: "2026-11-20T22:00:00.000Z",
+      mode: "pct",
+      p1: 20,
+      p2: 80,
+      cap: 77,
+      loss: 12,
+    },
+    {
+      id: "s-2",
+      date: "2026-11-21",
+      kind: "public",
+      kwh: 38.4,
+      amount: 364.8,
+      note: "Ionity",
+      created: "2026-11-21T12:00:00.000Z",
+      updated: "2026-11-22T08:00:00.000Z",
+    },
+    {
+      id: "s-3",
+      date: "2026-11-22",
+      kind: "home",
+      kwh: 12.5,
+      price: 4.5,
+      note: "",
+      created: "2026-11-22T20:00:00.000Z",
+      mode: "kwh",
+    },
+    {
+      id: "s-4",
+      date: "2026-11-23",
+      kind: "public",
+      kwh: 20,
+      amount: 0,
+      note: "",
+      created: "2026-11-23T12:00:00.000Z",
+    },
+  ],
+};
+
+describe("migrating a v2 document to v3 (spec case 34)", () => {
+  it("gives every Public Session an empty Place and Operator and no Rated power; Home Sessions untouched", () => {
+    const [pctHome, publicSession, kwhHome, freePublic] = v2.sessions;
+
+    expect(loaded(v2)).toEqual({
+      ...v2,
+      schemaVersion: 3,
+      sessions: [
+        pctHome,
+        { ...publicSession, place: "", operator: "", power: null },
+        kwhHome,
+        { ...freePublic, place: "", operator: "", power: null },
+      ],
+    });
+  });
+
+  it.each([
+    ["sessions that aren't a list", { ...v2, sessions: {} }],
+    ["a Session that isn't an object", { ...v2, sessions: ["s-1"] }],
+    ["a Public Session without its amount", { ...v2, sessions: [{ ...v2.sessions[1], amount: undefined }] }],
+    ["no settings", { ...v2, settings: undefined }],
+  ])("rejects a v2 document with %s as damaged", (_case, damaged) => {
+    expect(loadDocument(JSON.stringify(damaged), testContext())).toEqual({
+      ok: false,
+      reason: "invalid-data",
+      message: "Data jsou poškozená.",
+    });
+  });
+
+  it("restores a v2 Backup file, migrated", () => {
+    const result = restoreBackup(loaded({ ...v2, sessions: [] }), { text: JSON.stringify(v2) }, testContext());
+
+    expect(result).toEqual({ ok: true, doc: loaded(v2) });
   });
 });

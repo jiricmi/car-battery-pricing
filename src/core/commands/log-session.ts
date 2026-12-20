@@ -1,13 +1,20 @@
 import { rejected, type Command } from "../command.ts";
 import type { Doc, Session } from "../doc.ts";
 import { pastDateError } from "../dates.ts";
-import { calculatePublic, calculateSession, currentSnapshot, isPublicInputs, type SessionInputs } from "../session-calc.ts";
+import {
+  calculatePublic,
+  calculateSession,
+  currentSnapshot,
+  isPublicInputs,
+  publicSession,
+  type SessionInputs,
+} from "../session-calc.ts";
 
 export type LogSessionInput = {
   /** "YYYY-MM-DD" from the date field. */
   date: string;
   note: string;
-  /** Home: the active mode and its fields; Public: kWh and amount. As typed. */
+  /** Home: the active mode and its fields; Public: kWh, amount and details. As typed. */
   inputs: SessionInputs;
 };
 
@@ -29,7 +36,7 @@ export const logSession: Command<LogSessionInput> = (doc, input, ctx) => {
   if (isPublicInputs(input.inputs)) {
     const calc = calculatePublic(input.inputs);
     if (!calc.ok) return rejected(calc.error);
-    return withSession(doc, { ...common, kind: "public", kwh: calc.kwh, amount: calc.amount });
+    return withSession(doc, publicSession(common, calc));
   }
 
   const calc = calculateSession(input.inputs, currentSnapshot(doc.settings));

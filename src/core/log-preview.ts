@@ -7,7 +7,7 @@ import type { Doc, Session } from "./doc.ts";
 import { formatKwh, formatCost, formatPricePerKwh } from "./format.ts";
 import { formatSessionCost, SESSION_KIND_IN_TEXT } from "./month-format.ts";
 import { calculatePublic, calculateSession, currentSnapshot, effectivePrice, PRICE_NOT_SET } from "./session-calc.ts";
-import { draftInputs, homeDraftInputs, isUntouched, type SessionModeDraft } from "./session-draft.ts";
+import { draftInputs, homeDraftInputs, isUntouched, publicDraftInputs, type SessionModeDraft } from "./session-draft.ts";
 
 /** The Zápis form as typed. */
 export type LogDraft = SessionModeDraft & {
@@ -70,7 +70,7 @@ function homePreview(doc: Doc, draft: LogDraft, dryRun: CommandResult): LogPrevi
 }
 
 function publicPreview(draft: LogDraft, dryRun: CommandResult): LogPreview {
-  const calc = calculatePublic({ kind: "public", kwh: draft.publicKwh, amount: draft.amount });
+  const calc = calculatePublic(publicDraftInputs(draft));
   const error = dryRun.ok || (!calc.ok && isUntouched(draft)) ? "" : dryRun.error;
   if (!calc.ok) return { canLog: false, kwh: null, price: null, cost: null, text: "", error };
   const effective = effectivePrice(calc.kwh, calc.amount);

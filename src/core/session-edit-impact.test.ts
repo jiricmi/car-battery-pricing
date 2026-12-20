@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   editSessionInput,
+  emptyPublicDetails,
   loadDocument,
   logSession,
   sessionEditDraft,
@@ -67,7 +68,7 @@ describe("a free Public Session", () => {
   function publicNovember(amount: string): Doc {
     const loaded = loadDocument(null, testContext());
     if (!loaded.ok) throw new Error("the default document always loads");
-    const input = { date: "2026-11-30", note: "", inputs: { kind: "public" as const, kwh: "38,4", amount } };
+    const input = { date: "2026-11-30", note: "", inputs: { kind: "public" as const, kwh: "38,4", amount, details: emptyPublicDetails() } };
     return apply(logSession(loaded.doc, input, testContext()));
   }
 
@@ -94,7 +95,7 @@ describe("a Session switched between Home and Public", () => {
     if (!loaded.ok) throw new Error("the default document always loads");
     let doc = apply(saveHomeCharging(loaded.doc, { price: "4,03", cap: "77", loss: "12" }, testContext()));
     doc = logPct(doc, "2026-12-01");
-    const input = { date: "2026-12-02", note: "", inputs: { kind: "public" as const, kwh: "38,4", amount: "364,8" } };
+    const input = { date: "2026-12-02", note: "", inputs: { kind: "public" as const, kwh: "38,4", amount: "364,8", details: emptyPublicDetails() } };
     return apply(logSession(doc, input, testContext()));
   }
 

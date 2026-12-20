@@ -2,7 +2,7 @@
 
 Offline Android app for logging EV charging **Sessions**, at home (priced at the night-tariff **Price per kWh**) and at public chargers (amount from the receipt), and showing what charging cost per month. Single user, one phone, no backend; data never leaves the phone except as a file the user shares. Who pays whom happens outside the app; the app only shows what charging cost.
 
-Terms in **bold** are defined in [`GLOSSARY.md`](../GLOSSARY.md). Decisions behind this spec: [Map: charging cost tracker](https://github.com/jiricmi/car-battery-pricing/issues/1) (v1) and [Map: charging cost overview, Home vs Public](https://github.com/jiricmi/car-battery-pricing/issues/49) (v2, spec [#57](https://github.com/jiricmi/car-battery-pricing/issues/57)). v2 drops Payments and extra Cars: [ADR 0004](adr/0004-cost-overview-only-v2-drops-payments.md). This spec supersedes the original brief and v1 wherever they differ ([Superseded parts of the brief and v1](#superseded-parts-of-the-brief-and-v1)).
+Terms in **bold** are defined in [`GLOSSARY.md`](../GLOSSARY.md). Decisions behind this spec: [Map: charging cost tracker](https://github.com/jiricmi/car-battery-pricing/issues/1) (v1) and [Map: charging cost overview, Home vs Public](https://github.com/jiricmi/car-battery-pricing/issues/49) (v2, spec [#57](https://github.com/jiricmi/car-battery-pricing/issues/57)) and [Map: Operator and Rated power for Public Sessions](https://github.com/jiricmi/car-battery-pricing/issues/68) (v3, spec [#81](https://github.com/jiricmi/car-battery-pricing/issues/81)). v2 drops Payments and extra Cars: [ADR 0004](adr/0004-cost-overview-only-v2-drops-payments.md). This spec supersedes the original brief and v1 wherever they differ ([Superseded parts of the brief and v1](#superseded-parts-of-the-brief-and-v1)).
 
 ## 1. Platform and toolchain
 
@@ -25,15 +25,16 @@ Terms in **bold** are defined in [`GLOSSARY.md`](../GLOSSARY.md). Decisions behi
 - Money display: **everything with 2 decimals** (Session cost, **Month total**, Home / Public sums): `208,51 Kč`. No whole-CZK amounts.
   - kWh: 2 decimals. **Price per kWh** and effective price: 2 decimals (`4,03 Kč/kWh`).
   - A **Public Session** with amount 0 shows its cost as `zdarma`.
+- **Rated power** display: `cs-CZ` number without trailing zeros + ` kW`: `150 kW`, `7,4 kW`.
 
-## 3. Data model (schema v2)
+## 3. Data model (schema v3)
 
 One versioned JSON document, used both as primary storage and as the **Backup** format.
 
 ```ts
 type Doc = {
   format: "car-battery-pricing";
-  schemaVersion: 2;
+  schemaVersion: 3;
   savedAt: string;                          // ISO timestamp of the write
   settings: {
     price: number | null;                   // Price per kWh, CZK incl. VAT, ≤ 2 dp; null until set
@@ -55,14 +56,24 @@ type Session = {
       | { mode: "kwh" }                                                     // kwh entered directly
       | { mode: "meter"; start: number; end: number }
     ))
-  | { kind: "public"; amount: number }     // CZK from the receipt, ≥ 0, ≤ 2 dp
+  | {
+      kind: "public";
+      amount: number;        // CZK from the receipt, ≥ 0, ≤ 2 dp
+      place: string;         // Place in the user's words, trimmed; "" = not filled in
+      operator: string;      // Operator name as logged (snapshot), trimmed; "" = not filled in
+      power: number | null;  // Rated power in kW, 0 < power ≤ 1000, ≤ 1 dp; null = not filled in
+    }
 );
 ```
 
 Rules:
 
 - No `cars`, no `carId`, no `payments`. A Public Session has no `price` and no `mode`.
+- Only Public Sessions have `place` / `operator` / `power`; Home Sessions don't.
+- `place` and `operator` have no length limit (like `note`). Stored as typed (trimmed); never rewritten later.
 - **Snapshots**: a **Home Session** stores `price` (and `cap`/`loss` in pct mode) when logged. Changing the Price per kWh or the **Battery** never changes existing Sessions.
+- **Operator snapshot**: a Public Session keeps the **Operator** name as it was when logged, the same way for built-in and custom (`Jiný`) Operators. If a later app version renames or drops a built-in entry, older Sessions keep the old name. Group membership (Česko / Zahraničí / Vlastní) and usage counts are derived from the names, never stored.
+- Suggestions (Places, custom Operators) are derived from the Sessions only; nothing extra is stored.
 - Price per kWh is one per supply, at most 2 decimals.
 - Empty storage → `settings: { price: null, battery: { cap: 77, loss: 12 } }`, no Sessions.
 - No automatic pruning. Old data is only deleted by the user (a single Session).
@@ -81,6 +92,25 @@ Public:
 - kWh required, `> 0`, rounded to 2 dp (like Home kwh mode).
 - Amount required, `≥ 0`, more than 2 decimals rejected (like the price).
 - No upper bounds. Czech validation messages in the same style as the Home ones.
+- **Rated power** (optional): empty → `null`. When filled: a number (decimal comma or dot), `> 0`, `≤ 1000`, at most 1 decimal. Messages:
+  - `Výkon musí být číslo, např. 150.`
+  - `Výkon musí být větší než 0 a nejvýš 1000 kW.`
+  - `Výkon může mít nejvýš 1 desetinné místo.`
+  - An invalid Rated power blocks logging / saving like any other invalid field.
+- **Place** and **Operator** (optional): trimmed on save; empty after trimming = `""`.
+
+Public Session details (Place, Operator, Rated power):
+
+- **Matching** (one normalisation, used everywhere values from history are compared): two Places, or two custom Operators, are the same when equal ignoring case, diacritics and extra whitespace (leading, trailing, repeated). `"Humpolec, Shell u D1"`, `"humpolec, shell u d1"` and `"Humpolec,  Shell u D1 "` are one Place. No fuzzy / similarity matching (`"Humpolce"` is a separate Place).
+- **Custom Operator equal to a built-in one**: when the `Jiný` text equals a built-in Operator ignoring case, diacritics, whitespace **and punctuation** (`"cez"`, `"Eon"`, `"e.on"`), it is saved as the built-in name (`ČEZ`, `E.ON`).
+- **Built-in Operator list** (hand-curated in the code, short names, in this fixed order = CZ network size):
+  - **Česko**: ČEZ, PRE, E.ON, innogy, Tesla, Teplárny Brno, Lidl, Shell, Ionity, MOL, ORLEN, Chargee
+  - **Zahraničí** (shown with countries in the picker): GreenWay (SK, PL), OMV (AT), EnBW (DE)
+  - **Vlastní**: the user's own Operators = distinct (by Matching) `operator` values of Sessions that aren't a built-in name, each shown with the spelling of its most recent Session; empty group not shown. A Session whose Operator was dropped from a later built-in list lands here too.
+- **Operator order** within each group: Operators the user has used first, by number of Public Sessions with them (ties: most recent Session first, by date then `created`), then the unused ones in the fixed order (Vlastní has only used ones). Groups are never mixed.
+- **Place suggestions**: distinct Places (by Matching) from Public Sessions, most used first (ties: most recent first, by date then `created`). Each shows the spelling of its most recent Session. While typing: only Places whose normalised text contains the normalised typed text. At most 3 shown.
+- **Prefill from a Place**: tapping a Place chip fills the Place and prefills Operator and Rated power from the most recent Public Session (date, then `created`) with that Place (by Matching). Only empty fields are prefilled; anything already filled in stays. Typing a Place that matches a known one does **not** prefill by itself.
+- Place, Operator and Rated power never affect cost, sums or the **Statement**.
 
 Costs and sums:
 
@@ -103,16 +133,24 @@ Bottom tab bar: **`Zápis | Měsíce | Nastavení`**. App opens on **Zápis**. T
 - Form (one card), **Doma / Veřejně** segmented switch on top:
   - **Doma**: mode switch **Procenta baterie** (default) / **Odečet** / **Elektroměr od–do**, Datum (default today), the mode's inputs, Poznámka.
     - In pct mode a quiet line under the percentage inputs: `Baterie 77 kWh, ztráty 12 % · Změnit` ("Změnit" → Nastavení).
-  - **Veřejně**: Datum (default today), `Nabito (kWh)`, `Zaplaceno (Kč)` with the hint `0 = zdarma`, Poznámka.
+  - **Veřejně**: Datum (default today), `Nabito (kWh)`, `Zaplaceno (Kč)` with the hint `0 = zdarma`, then three optional inputs (prototype variant B), Poznámka:
+    - **`Místo (nepovinné)`**: a text field, placeholder `např. Humpolec, Shell u D1`. Under it up to 3 Place chips ([§4](#4-calculations-domain-rules) Place suggestions): with nothing typed the 3 most used, while typing the matching ones. Tapping a chip fills the Place and prefills ([§4](#4-calculations-domain-rules)).
+    - **`Provozovatel`**: chips, one tap selects, tapping the selected chip again clears it.
+      - Collapsed: the first 6 of **Česko** (in [§4](#4-calculations-domain-rules) order) and a chip **`Další… (N)`**, N = number of hidden options (rest of Česko + Vlastní + Zahraničí + Jiný…).
+      - Expanded: the rest of Česko, then **Vlastní** (only when non-empty), **Zahraničí** (labels with countries, e.g. `GreenWay (SK, PL)`), and **`＋ Jiný…`**, each group with a small title. Group order on screen is Česko → Vlastní → Zahraničí → Jiný…, so nothing jumps when expanding.
+      - `＋ Jiný…` shows a text field, placeholder `název provozovatele`; its text is the Operator.
+      - When the selected Operator isn't among the 6 visible when collapsed (e.g. prefilled EnBW, or a custom one), the list shows expanded.
+    - **`Výkon stanice`**: quick-pick chips `22 kW`, `50 kW`, `75 kW`, `150 kW`, `350 kW` and `jiný`; `jiný` shows a kW number field (placeholder `např. 150`, decimal keyboard). Tapping a selected chip again clears it. `jiný` with an empty field = not filled in.
   - "Zapsat nabíjení" button, disabled until the input is valid.
-- Switching kind keeps date and note; each kind's inputs survive switching back and forth; no kWh prefill between kinds.
+- Switching kind keeps date and note; each kind's inputs (Place, Operator and Rated power included) survive switching back and forth; no kWh prefill between kinds.
 - Live preview:
   - Home: `51,74 kWh × 4,03 Kč/kWh = 208,51 Kč`
   - Public: `51,74 kWh za 494,95 Kč (9,57 Kč/kWh)`; free: `20,00 kWh zdarma`
+  - Place, Operator and Rated power don't change the preview, the button or the toasts.
 - Price not set:
   - Doma: the button is disabled, with the hint `Nejdřív nastavte cenu za kWh` linking to Nastavení.
   - Veřejně: no hint, logging works.
-- After logging: stay on Zápis, inputs cleared, date back to today, **kind and Home mode kept** for the app run (a fresh app start opens on Doma + Procenta baterie). No undo; corrections go through Měsíce. Toasts:
+- After logging: stay on Zápis, inputs cleared (Place, Operator and Rated power too; `Další…` collapses), date back to today, **kind and Home mode kept** for the app run (a fresh app start opens on Doma + Procenta baterie). No undo; corrections go through Měsíce. Toasts:
   - `Zapsáno doma: 51,74 kWh · 208,51 Kč`
   - `Zapsáno veřejně: 51,74 kWh · 494,95 Kč`; free: `Zapsáno veřejně: 20,00 kWh · zdarma`
 - **First run**: a card `Máte zálohu?` offering "Obnovit ze zálohy" (file picker → import preview, [§6](#6-backup-and-import)).
@@ -130,12 +168,12 @@ Bottom tab bar: **`Zápis | Měsíce | Nastavení`**. App opens on **Zápis**. T
 - **Month detail** (full screen, back arrow):
   - Summary card: `Celkem` Kč large, kWh, split bar, the same Doma / Veřejně table.
   - One chronological list of the month's Sessions (date, then `created`), each row with a coloured left stripe by kind (Home = accent, Public = second colour).
-    - Cost on the right of the date line (`zdarma` for 0).
+    - Date line: date; Public rows add ` · ` and the Place, or `veřejně` when there's no Place. Cost on the right (`zdarma` for 0).
     - Detail line:
       - Home pct: `20 → 80 % · 51,74 kWh · 4,03 Kč/kWh`
       - Home meter: `1250,5 → 1268,9 · 18,40 kWh · 4,03 Kč/kWh`
       - Home kwh: `51,74 kWh · 4,03 Kč/kWh`
-      - Public: `38,40 kWh · 9,50 Kč/kWh · veřejně` (no Kč/kWh when free)
+      - Public: `38,40 kWh · 9,50 Kč/kWh · Shell · 150 kW`; empty parts are left out (no Kč/kWh when free, no Operator / Rated power when not filled in). The Operator shows as stored, without countries. No trailing `· veřejně` (the kind is in the stripe and, without a Place, in the date line).
     - Note, and the "upraveno" marker if `updated`.
     - Tap → Session editor.
   - `Vyúčtování`: full-width primary button sticky at the bottom; shares the **Statement** CSV ([§7](#7-statement-csv)). Hidden when the month has no Sessions.
@@ -145,13 +183,17 @@ Bottom tab bar: **`Zápis | Měsíce | Nastavení`**. App opens on **Zápis**. T
 - Header: back arrow (= Zrušit, discards changes) + "Uložit" (disabled while the input is invalid).
 - Card 1: **Doma / Veřejně** switch on top (as in Zápis), Datum, the kind's fields, Poznámka.
   - Home: mode switch + the mode's inputs.
-  - Public: `Nabito (kWh)` + `Zaplaceno (Kč)` with the hint `0 = zdarma`.
+  - Public: `Nabito (kWh)` + `Zaplaceno (Kč)` with the hint `0 = zdarma`, then the same `Místo (nepovinné)` / `Provozovatel` / `Výkon stanice` inputs as in Zápis (shared form), filled from the Session.
+    - A Session's Operator not in the built-in list shows as selected in Vlastní (list expanded). A stored Rated power equal to a quick pick shows that chip; any other shows `jiný` with the value.
+    - Suggestions and usage counts include all Sessions (the edited one included, with its stored values).
 - Card 2 `Platilo při zápisu`: price per kWh; in pct mode also capacity and losses. Home only, always visible and editable. Not filled from current Nastavení except by the prefill rules below.
 - Prefill rules:
   - **Home → Public**: kWh prefilled from the Home calculation with the hint `Převzato z výpočtu Doma, zkontrolujte podle dokladu.`; amount empty and required (0 allowed).
   - **Public → Home**: mode Odečet with the Public kWh; price from current Nastavení (and cap/loss from the Battery when switched to pct), with the note `Cena převzata z Nastavení` / `Cena, kapacita a ztráty převzaty z Nastavení`.
   - A Home Session switched to pct without a cap/loss snapshot takes them from the Battery: `Kapacita a ztráty převzaty z Nastavení`. The values stay editable.
   - Switching back within the same edit restores the earlier values.
+  - Place, Operator and Rated power, like the Public amount: **Public → Home** keeps them in the editor draft (switching back within the same edit restores them; saved as Home they are dropped); **Home → Public** starts them empty (no prefill from anywhere).
+- Changing only Place / Operator / Rated power is a change: Uložit enabled, `updated` set on save. The sticky panel and the save toast show cost only, so they behave as for any cost-neutral edit.
 - "Smazat nabíjení": two-step.
 - Sticky bottom panel, live while typing:
   - Line 1 (bold): `Nabíjení: 208,51 → 243,29 Kč (60,37 kWh)`; on a kind change `Nabíjení: Doma 208,51 Kč → Veřejně 494,95 Kč (51,74 kWh)`.
@@ -192,11 +234,16 @@ Removed in v2 (tab, list, Car editor, delete rules). The Battery lives in Nastav
   - Every Session gets `kind: "home"` and loses `carId`; nothing is recalculated.
   - `cars` and `payments` dropped. No warning anywhere (neither on the first v2 launch nor in the import preview).
   - A malformed v1 document is left to validation → `invalid-data`.
+- **Migration v2 → v3** (`MIGRATIONS[2]`, `CURRENT_SCHEMA_VERSION` = 3; no ADR, follows the migration convention above):
+  - Every Public Session gets `place: ""`, `operator: ""`, `power: null`; Home Sessions unchanged; nothing else changes.
+  - A malformed v2 document is left to validation → `invalid-data`.
+  - Validation checks only the types of the new fields (no range check on load, like `amount`); stray `place` / `operator` / `power` on a Home Session are dropped.
+  - Compatibility: the new app migrates v1 / v2 storage and Backups; an older app refuses a v3 Backup with `Záloha je z novější verze aplikace` (no silent loss of the new fields).
 - **Automatic Backup**: after every successful change, write the document to `Documents/<app folder>/zaloha.json` (Filesystem `Directory.Documents`). Also write `zaloha-YYYY-MM.json` for the current calendar month (last state of the month), never pruned. A failed write doesn't block the change: it shows a toast and a warning in Nastavení. The last Backup time lives in a separate Preferences key, not in the document.
 - **On-demand Backup**: "Sdílet zálohu" writes the JSON to the cache and opens the system share sheet (`@capacitor/share`).
 - **Import** ("Obnovit ze zálohy", `<input type=file>`):
   1. Parse + migrate.
-  2. Preview: `Nabíjení: 42 (doma 30, veřejně 12)` and `Období` (date range from–to).
+  2. Preview: `Nabíjení: 42 (doma 30, veřejně 12)` and `Období` (date range from–to). Nothing about Place, Operator or Rated power.
   3. Confirm.
   4. Write the current data to `zaloha-pred-importem-YYYY-MM-DD-HHmmss.json`.
   5. **Replace** everything (never merge).
@@ -220,6 +267,7 @@ Removed in v2 (tab, list, Car editor, delete rules). The Battery lives in Nastav
   - Public rows: Způsob and Detail empty; Cena za kWh = effective price (empty when free); Částka = amount.
   - kWh 2 dp, Cena za kWh 2 dp, Částka 2 dp.
 - After an empty row: `Doma`, `Veřejně`, `Celkem`, each with Σ kWh and Σ Částka (2 dp). Both kinds always listed; a kind without Sessions shows `0,00`.
+- Place, Operator and Rated power are not in the Statement (no columns, share text unchanged; v3 leaves the Statement as in v2). The note stays in Poznámka.
 
 ## 8. Done when: automated tests (Vitest)
 
@@ -255,7 +303,7 @@ Month totals:
 
 Backup:
 
-17. Empty storage → v2 default document (Battery 77 / 12, price `null`).
+17. Empty storage → default document (Battery 77 / 12, price `null`), current schema version.
 18. Serialize → parse returns the same document.
 19. Higher `schemaVersion`, wrong `format`, invalid JSON → rejected with a message.
 20. Migration v1 → v2: Sessions become Home without `carId`, values unchanged; Battery from the last-used Car, or the first Car without Sessions; Payments and other Cars dropped; result validates.
@@ -266,6 +314,36 @@ Statement CSV:
 22. BOM, `;`, CRLF, decimal comma, `30.11.2026`, header with Druh, Detail per Home mode, Public row (effective price, empty when free), quoting.
 23. Summary rows Doma / Veřejně / Celkem (0,00 for a missing kind).
 24. File name `vyuctovani-2026-11.csv`; share text.
+
+Public Session details (v3):
+
+25. Log a Public Session with Place `"  Humpolec, Shell u D1 "`, Operator `Shell`, Rated power `150` → stored `place: "Humpolec, Shell u D1"`, `operator: "Shell"`, `power: 150`; without them → `""`, `""`, `null`.
+26. Rated power: `7,4` / `7.4` → 7.4; `0`, `-5`, `1000,5`, `7,45`, `abc` → rejected with the messages in [§4](#4-calculations-domain-rules); `1000` accepted; empty → `null`.
+27. Custom Operator `"cez"`, `" E.on "`, `"eon"` → saved as `ČEZ`, `E.ON`, `E.ON`; `"Hotel U Lípy"` → saved as typed (trimmed).
+
+Suggestions:
+
+28. Operator order: used Česko Operators first by count (ties by most recent), then the fixed order; Zahraničí likewise; Vlastní = custom names only, matching names merged, shown with the latest spelling; groups never mixed; a dropped built-in name lands in Vlastní.
+29. Place suggestions: `"Humpolec, Shell u D1"` ×2 and `"humpolec,  shell u d1 "` ×1 → one Place with count 3, shown with the latest spelling; top 3 by count (ties by most recent); filter `"shell"` / `"SHELL"` / `"humpolec"` with diacritics-insensitive matching; `"Humpolce"` stays separate.
+30. Prefill from a Place: Operator and Rated power from the most recent Session at that Place (by date then `created`); already filled fields are not overwritten.
+
+Editor (v3):
+
+31. Public → Home → Public restores Place / Operator / Rated power; saved as Home drops them; Home → Public starts them empty.
+32. Changing only the Operator saves and sets `updated`; costs and month sums unchanged.
+
+Backup (v3):
+
+33. Empty storage → v3 default document. Serialize → parse round-trips the new fields.
+34. Migration v2 → v3: Public Sessions get `""` / `""` / `null`, Home Sessions untouched, result validates; v1 → v3 runs the whole chain.
+35. A v3 Public Session with a missing or non-string `place` / `operator`, or a `power` that is neither a number nor `null` → `invalid-data`; a Home Session carrying these fields loads without them.
+36. A document with `schemaVersion: 4` → rejected as newer.
+
+Statement CSV (v3):
+
+37. A month with Public Sessions with Place / Operator / Rated power produces the same CSV and share text as without them.
+
+Existing tests that build v2 documents or Public Sessions use v3 shapes.
 
 Removed with their code (v1): invoice price tests, Car tests (add / edit / delete / name uniqueness / usage / last used), Payment and Outstanding tests (mark paid, Vyrovnat, cancel, payment date, statuses).
 
@@ -285,6 +363,9 @@ Checked by hand on the phone (Android 11+), results noted in the implementation 
 - [ ] `adb install -r` with the release key keeps the data (Preferences).
 - [ ] An existing v1 install updates via `adb install -r`: Sessions show as Doma with unchanged costs, the Battery has the last-used Car's capacity/losses.
 - [ ] Restoring an old v1 `zaloha-YYYY-MM.json` works.
+- [ ] An existing v2 install updates via `adb install -r`: Public Sessions show as before (`veřejně` in the date line, no Operator / Rated power), costs unchanged.
+- [ ] Restoring a v2 `zaloha-YYYY-MM.json` works.
+- [ ] Place, Operator and Rated power chips wrap correctly at 360 px width; `Další…` expands without the form jumping.
 - [ ] Share sheet shares the `.json` Backup and the `.csv` Statement (FileProvider / cache path).
 - [ ] The CSV opens correctly in Czech Excel and Google Sheets (diacritics, columns, decimal comma).
 - [ ] `<input type=file>` opens the system picker in the Capacitor WebView.
@@ -315,10 +396,23 @@ Checked by hand on the phone (Android 11+), results noted in the implementation 
 | v1: Month total in whole CZK | Month total and Home / Public sums with 2 dp, exact sums | [Map v2](https://github.com/jiricmi/car-battery-pricing/issues/49), [Měsíce and month detail](https://github.com/jiricmi/car-battery-pricing/issues/51) |
 | v1: Invoice price calculator in Nastavení | Removed; price hint text instead | [Map v2](https://github.com/jiricmi/car-battery-pricing/issues/49), [Car in Nastavení](https://github.com/jiricmi/car-battery-pricing/issues/53) |
 | v1: Statement with Auto column and `K úhradě` / `Zaplaceno dne` / `Rozdíl` rows | Druh column, Doma / Veřejně / Celkem rows | [Map v2](https://github.com/jiricmi/car-battery-pricing/issues/49) |
+| v2: Public Session = kWh + amount only | Optional Place, Operator and Rated power; schema v3 | [Map v3](https://github.com/jiricmi/car-battery-pricing/issues/68), [Place](https://github.com/jiricmi/car-battery-pricing/issues/72), [built-in Operator list](https://github.com/jiricmi/car-battery-pricing/issues/73), [document shape and migration](https://github.com/jiricmi/car-battery-pricing/issues/76) |
+| v2: month detail Public row ending with `· veřejně` | Date line with the Place (or `veřejně`), detail line with Operator and Rated power | [UI prototype](https://github.com/jiricmi/car-battery-pricing/issues/74) |
 
 ## Open points resolved in this spec
 
 Gaps and contradictions found while assembling. Not decided on any ticket.
+
+### v3
+
+Settled while writing [#81](https://github.com/jiricmi/car-battery-pricing/issues/81) (decisions: [Map v3](https://github.com/jiricmi/car-battery-pricing/issues/68)):
+
+1. The month detail Public row keeps the effective price (`9,50 Kč/kWh`) between kWh and Operator. The prototype row left it out, but dropping it wasn't decided and the Statement still has it.
+2. The month detail row shows the Operator name as stored, without the countries (they are a picker aid only).
+3. Field labels and placeholders are taken from prototype variant B: `Místo (nepovinné)`, `Provozovatel`, `Výkon stanice`, `název provozovatele`, `např. 150`.
+4. `jiný` (Rated power) or `＋ Jiný…` (Operator) selected with an empty text field counts as not filled in, not an error.
+5. Document validation checks only the types of the new fields (like `amount` today, no range check on load); validation rebuilds Sessions from known fields, so stray `place` / `operator` / `power` on a Home Session are dropped.
+6. Usage ordering ties (most recent) and "most recent Session at a Place" use date, then `created`, matching the month detail order.
 
 ### v2
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  emptyPublicDetails,
   loadDocument,
   logSession,
   saveHomeCharging,
@@ -63,13 +64,43 @@ describe("Statement CSV", () => {
 
   it("writes a Public row without Způsob and Detail, with the effective price and the amount", () => {
     let doc = docWithPrice("4,03");
-    doc = log(doc, "2026-11-10", { kind: "public", kwh: "51,74", amount: "494,95" }, "Ionity");
-    doc = log(doc, "2026-11-11", { kind: "public", kwh: "20", amount: "0" });
+    doc = log(doc, "2026-11-10", { kind: "public", kwh: "51,74", amount: "494,95", details: emptyPublicDetails() }, "Ionity");
+    doc = log(doc, "2026-11-11", { kind: "public", kwh: "20", amount: "0", details: emptyPublicDetails() });
 
     expect(rows(statement(doc, "2026-11").csv).slice(1, 3)).toEqual([
       "10.11.2026;Veřejně;;;51,74;9,57;494,95;Ionity",
       "11.11.2026;Veřejně;;;20,00;;0,00;",
     ]);
+  });
+
+  it("is the same with or without a Place on the Public Sessions (spec case 37)", () => {
+    const month = (place: string): Doc => {
+      let doc = log(docWithPrice("4,03"), "2026-11-05", { mode: "kwh", kwh: "10" });
+      doc = log(doc, "2026-11-10", { kind: "public", kwh: "51,74", amount: "494,95", details: { ...emptyPublicDetails(), place } }, "Ionity");
+      return log(doc, "2026-11-11", { kind: "public", kwh: "20", amount: "0", details: { ...emptyPublicDetails(), place } });
+    };
+
+    expect(statement(month("Humpolec, Shell u D1"), "2026-11")).toEqual(statement(month(""), "2026-11"));
+  });
+
+  it("is the same with or without a Rated power on the Public Sessions (spec case 37)", () => {
+    const month = (power: string): Doc => {
+      let doc = log(docWithPrice("4,03"), "2026-11-05", { mode: "kwh", kwh: "10" });
+      doc = log(doc, "2026-11-10", { kind: "public", kwh: "51,74", amount: "494,95", details: { ...emptyPublicDetails(), power } }, "Ionity");
+      return log(doc, "2026-11-11", { kind: "public", kwh: "20", amount: "0", details: { ...emptyPublicDetails(), power } });
+    };
+
+    expect(statement(month("150"), "2026-11")).toEqual(statement(month(""), "2026-11"));
+  });
+
+  it("is the same with or without an Operator on the Public Sessions (spec case 37)", () => {
+    const month = (operator: string): Doc => {
+      let doc = log(docWithPrice("4,03"), "2026-11-05", { mode: "kwh", kwh: "10" });
+      doc = log(doc, "2026-11-10", { kind: "public", kwh: "51,74", amount: "494,95", details: { ...emptyPublicDetails(), operator } }, "Ionity");
+      return log(doc, "2026-11-11", { kind: "public", kwh: "20", amount: "0", details: { ...emptyPublicDetails(), operator } });
+    };
+
+    expect(statement(month("Ionity"), "2026-11")).toEqual(statement(month(""), "2026-11"));
   });
 
   it("writes large numbers without a thousands separator", () => {
@@ -126,7 +157,7 @@ describe("Statement summary", () => {
   it("sums Home and Public separately and both together (spec case 23)", () => {
     let doc = docWithPrice("4,03");
     doc = log(doc, "2026-11-05", { mode: "kwh", kwh: "51,74" });
-    doc = log(doc, "2026-11-20", { kind: "public", kwh: "38,4", amount: "364,80" });
+    doc = log(doc, "2026-11-20", { kind: "public", kwh: "38,4", amount: "364,80", details: emptyPublicDetails() });
 
     expect(rows(statement(doc, "2026-11").csv).slice(3)).toEqual([
       "",
@@ -138,7 +169,7 @@ describe("Statement summary", () => {
   });
 
   it("lists Doma at 0,00 in a Public-only month", () => {
-    const doc = log(docWithPrice("4,03"), "2026-11-20", { kind: "public", kwh: "20", amount: "0" });
+    const doc = log(docWithPrice("4,03"), "2026-11-20", { kind: "public", kwh: "20", amount: "0", details: emptyPublicDetails() });
 
     expect(rows(statement(doc, "2026-11").csv).slice(2)).toEqual([
       "",
@@ -155,7 +186,7 @@ describe("Sharing the Statement", () => {
     let doc = docWithPrice("4,03");
     doc = log(doc, "2026-11-30", { mode: "kwh", kwh: "50" });
     doc = log(doc, "2026-11-05", { mode: "kwh", kwh: "30" });
-    doc = log(doc, "2026-11-12", { kind: "public", kwh: "38,4", amount: "364,80" });
+    doc = log(doc, "2026-11-12", { kind: "public", kwh: "38,4", amount: "364,80", details: emptyPublicDetails() });
 
     const { fileName, shareText } = statement(doc, "2026-11");
 
