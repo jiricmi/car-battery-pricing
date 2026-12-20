@@ -60,6 +60,9 @@ android {
         }
     }
     buildTypes {
+        debug {
+            applicationIdSuffix ".probe"
+        }
         release {
             signingConfig signingConfigs.release
             minifyEnabled true
