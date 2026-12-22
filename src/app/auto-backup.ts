@@ -11,12 +11,13 @@ import {
   type BackupStatus,
 } from "../adapters/backup-status.ts";
 import { writeBackupFile, type FileWriteResult } from "../adapters/files.ts";
-import { automaticBackupFiles, type PickedBackupFolder } from "../core/index.ts";
+import { automaticBackupFiles, type CommandResult, type PickedBackupFolder } from "../core/index.ts";
 import type { PersistedChange } from "./controller.ts";
 import { showToast } from "./toast.ts";
 
 export type { BackupStatus } from "../adapters/backup-status.ts";
 
+export const FOLDER_NOT_SAVED = "Složku pro zálohy se nepodařilo uložit.";
 const BACKUP_FAILED = "Zálohu do telefonu se nepodařilo uložit. Data v aplikaci jsou uložená.";
 
 let status: BackupStatus = { lastSuccessAt: null, failedAt: null };
@@ -62,11 +63,42 @@ export async function useBackupFolder(picked: PickedBackupFolder, text: string, 
   if (!(await writeBackupFolder(picked)).ok) return false;
   const previous = folder;
   folder = picked;
-  if (previous && previous.uri !== picked.uri) await releaseFolder(previous);
+  await releasePrevious(previous, picked);
 
   status = { ...status, failedAt: null };
   await backUp(text, now);
   return true;
+}
+
+/**
+ * "Obnovit" in the pick flow: runs `restore` (an `app.replace`) with
+ * `picked` already the Backup folder, so the pre-import copy and the
+ * Backup of the restored data go there and nothing to the previous folder.
+ * When the folder can't be stored or `restore` fails, the previous folder
+ * stays and its grant is kept.
+ */
+export async function restoreIntoBackupFolder(
+  picked: PickedBackupFolder,
+  restore: () => Promise<CommandResult>,
+): Promise<CommandResult> {
+  const previous = folder;
+  if (!(await writeBackupFolder(picked)).ok) return { ok: false, error: FOLDER_NOT_SAVED };
+  folder = picked;
+
+  const result = await restore();
+  if (!result.ok) {
+    folder = previous;
+    await writeBackupFolder(previous);
+    return result;
+  }
+  // The after-persist hook has written the restored data and set the status.
+  await releasePrevious(previous, picked);
+  return result;
+}
+
+/** Releases the grant on a previously picked folder; its files stay. */
+async function releasePrevious(previous: PickedBackupFolder | null, picked: PickedBackupFolder): Promise<void> {
+  if (previous && previous.uri !== picked.uri) await releaseFolder(previous);
 }
 
 async function backUp(text: string, now: Date): Promise<void> {

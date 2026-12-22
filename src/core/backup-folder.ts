@@ -98,6 +98,24 @@ export function pickOutcome(file: FolderBackupFile, current: Doc, ctx: CommandCo
     : { kind: "choose", backup: loaded.doc };
 }
 
+/**
+ * Which side of the choice panel gets the `novější` tag: the one with the
+ * later `savedAt`. An unparseable `savedAt` counts as older; `null` when
+ * neither is later.
+ */
+export function newerSide(backup: Doc, current: Doc): "backup" | "current" | null {
+  const b = savedTime(backup);
+  const c = savedTime(current);
+  if (b > c) return "backup";
+  if (c > b) return "current";
+  return null;
+}
+
+function savedTime(doc: Doc): number {
+  const time = Date.parse(doc.savedAt);
+  return Number.isNaN(time) ? -Infinity : time;
+}
+
 /** Same data, whenever it was saved: compared without `savedAt` and regardless of key order. */
 function sameContent(a: Doc, b: Doc): boolean {
   return canonical({ ...a, savedAt: "" }) === canonical({ ...b, savedAt: "" });

@@ -22,8 +22,8 @@ import { h } from "./dom.ts";
 import { showToast } from "./toast.ts";
 import { twoStepButton } from "./two-step-button.ts";
 
-/** Writes the current data to `zaloha-pred-importem-….json` in the Backup folder. */
-const keepPreImportCopy: KeepCopy = (text, now) => writeToBackupFolder(preImportBackupFile(now), text);
+/** Writes the current data to `zaloha-pred-importem-….json` in the (then current) Backup folder. */
+export const keepPreImportCopy: KeepCopy = (text, now) => writeToBackupFolder(preImportBackupFile(now), text);
 
 /** A button and the panel it opens; the caller places both. */
 export type ActionWithPanel = { button: HTMLButtonElement; panel: HTMLElement };
@@ -130,7 +130,8 @@ function preview(app: AppController, fileName: string, text: string, backup: Doc
   );
 }
 
-function summaryList({ sessions, home, public: publicCount, from, to }: BackupSummary): HTMLElement {
+/** Today's preview list: Nabíjení (Home / Public split) and Období. */
+export function summaryList({ sessions, home, public: publicCount, from, to }: BackupSummary): HTMLElement {
   return h(
     "dl",
     { class: "restore__summary" },
@@ -142,11 +143,14 @@ function summaryList({ sessions, home, public: publicCount, from, to }: BackupSu
   );
 }
 
-function rejection(message: string): HTMLElement {
-  return h("p", { class: "restore__error", role: "alert" }, `Zálohu nejde obnovit: ${message}`);
+/** `Zálohu nejde obnovit: <message>` */
+export function rejection(message: string): HTMLElement {
+  const sentence = /[.!?]$/.test(message) ? message : `${message}.`;
+  return h("p", { class: "restore__error", role: "alert" }, `Zálohu nejde obnovit: ${sentence}`);
 }
 
-function savedAt(iso: string): string {
+/** `savedAt` for `Uloženo …`; the raw text when it doesn't parse. */
+export function savedAt(iso: string): string {
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? iso : formatDateTime(date);
 }
