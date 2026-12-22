@@ -2,7 +2,7 @@
 import { BACKUP_FOLDER } from "./backup-files.ts";
 import type { CommandContext } from "./context.ts";
 import type { Doc } from "./doc.ts";
-import { isFirstRun, loadDocument } from "./load.ts";
+import { defaultDocument, isFirstRun, loadDocument } from "./load.ts";
 
 /**
  * A Backup folder the user picked (kept in Preferences, never in the
@@ -114,6 +114,14 @@ export function newerSide(backup: Doc, current: Doc): "backup" | "current" | nul
 function savedTime(doc: Doc): number {
   const time = Date.parse(doc.savedAt);
   return Number.isNaN(time) ? -Infinity : time;
+}
+
+/**
+ * True when the document is still the default one (compared without
+ * `savedAt`): replacing it loses nothing, so no pre-import copy is kept.
+ */
+export function nothingToLose(doc: Doc): boolean {
+  return sameContent(doc, defaultDocument({ now: new Date(0), newId: () => "" }));
 }
 
 /** Same data, whenever it was saved: compared without `savedAt` and regardless of key order. */
