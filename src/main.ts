@@ -5,6 +5,7 @@ import { preferencesStorage } from "./adapters/storage.ts";
 import { backUpAfterChange, loadBackupStatus } from "./app/auto-backup.ts";
 import { createController } from "./app/controller.ts";
 import { startShell } from "./app/shell.ts";
+import { mountPrototypeBar } from "./screens/nastaveni/backup-cards.prototype.ts";
 import { mesiceScreen } from "./screens/mesice.ts";
 import { nastaveniScreen } from "./screens/nastaveni.ts";
 import { zapisScreen } from "./screens/zapis.ts";
@@ -27,6 +28,7 @@ async function main(): Promise<void> {
   });
 
   onBackButton(() => nav.back());
+  mountPrototypeBar();
 }
 
 void main();

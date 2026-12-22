@@ -1,0 +1,136 @@
+/* PROTOTYPE, throwaway (ticket #98) */
+
+.proto-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--tab-bar-height) + 12px);
+  transform: translateX(-50%);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 16px);
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: #111;
+  color: #fff;
+  font-size: 0.8rem;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
+}
+
+.proto-bar button {
+  border: 0;
+  background: #333;
+  color: #fff;
+  border-radius: 999px;
+  width: 28px;
+  height: 28px;
+  cursor: pointer;
+}
+
+.proto-bar select {
+  max-width: 40vw;
+}
+
+.proto-label {
+  margin: 8px 0 0;
+  color: #a020f0;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.proto-sub {
+  margin: 12px 0 6px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.proto-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.proto-row--bad {
+  border-color: var(--danger);
+}
+
+.proto-row__icon {
+  font-size: 1.4rem;
+}
+
+.proto-row__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.proto-callout,
+.backup__warning {
+  margin-top: 10px;
+}
+
+.proto-callout {
+  padding: 8px 12px;
+  border-left: 4px solid var(--accent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.proto-callout p,
+.backup__warning p {
+  margin: 0 0 8px;
+}
+
+.proto-choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.proto-tag {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 0.7rem;
+}
+
+.proto-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.proto-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.proto-bad {
+  color: var(--danger);
+}
+
+.proto-nudge {
+  border-left: 4px solid var(--accent);
+}
+
+.proto-nudge--bad {
+  border-left-color: var(--danger);
+}

@@ -19,7 +19,7 @@ import { showToast } from "../app/toast.ts";
 import { publicDetailsView } from "./public-details.ts";
 import { MODE_FIELDS, PUBLIC_FIELDS, type ModeField, type PublicField } from "./session-modes.ts";
 import { sessionSwitches } from "./session-switches.ts";
-import { firstRunCard } from "./zapis/first-run.ts";
+import { protoZapisCards } from "./nastaveni/backup-cards.prototype.ts";
 import { clearDraft, currentDraft, type ZapisDraft } from "./zapis/draft.ts";
 
 export const zapisScreen: TabScreen = {
@@ -31,7 +31,7 @@ export const zapisScreen: TabScreen = {
       { class: "screen" },
       h("h1", { class: "screen__title" }, "Zápis"),
       monthLine(ctx),
-      firstRunCard(ctx),
+      protoZapisCards(ctx),
       logForm(ctx),
     ),
 };
