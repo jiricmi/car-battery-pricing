@@ -1,20 +1,28 @@
 import { Capacitor } from "@capacitor/core";
 import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
-import { BACKUP_FOLDER } from "../core/index.ts";
+import { BACKUP_FOLDER, type PickedBackupFolder } from "../core/index.ts";
+import { writeFolderFile } from "./backup-folder.ts";
 
 export type FileWriteResult = { ok: true } | { ok: false; error: unknown };
 
 /**
- * Writes (or overwrites) `Documents/Nabijeni/<name>` on the phone, e.g. the
- * automatic Backup or the pre-import copy. File names come from the core
+ * Writes (or overwrites) `<name>` in the Backup folder, e.g. the automatic
+ * Backup or the pre-import copy. File names come from the core
  * (`automaticBackupFiles`, `preImportBackupFile`). Never throws.
  *
- * Android 11+ needs no storage permission for this, but a file created by
- * an earlier install of the app (before an uninstall) may not be writable.
- * In `npm run dev` the Filesystem plugin keeps the file in IndexedDB.
+ * A picked folder is written only through its tree grant (no fallback).
+ * `null` is the default `Documents/Nabijeni` on the phone: Android 11+
+ * needs no storage permission for it, but a file created by an earlier
+ * install of the app (before an uninstall) may not be writable. In
+ * `npm run dev` the Filesystem plugin keeps that file in IndexedDB.
  */
-export async function writeBackupFile(name: string, text: string): Promise<FileWriteResult> {
+export async function writeBackupFile(
+  folder: PickedBackupFolder | null,
+  name: string,
+  text: string,
+): Promise<FileWriteResult> {
+  if (folder) return writeFolderFile(folder, name, text);
   try {
     await Filesystem.writeFile({
       path: `${BACKUP_FOLDER}/${name}`,

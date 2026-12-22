@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   automaticBackupFiles,
   BACKUP_FOLDER,
+  LATEST_BACKUP_FILE,
   preImportBackupFile,
   sharedBackupFile,
 } from "./index.ts";
@@ -27,6 +28,16 @@ describe("automatic Backup file names", () => {
 
   it("keeps Backups in the Nabijeni folder", () => {
     expect(BACKUP_FOLDER).toBe("Nabijeni");
+  });
+});
+
+// Test 41: a picked Backup folder gets the same names as Documents/Nabijeni.
+describe("Backup file names in the Backup folder", () => {
+  it("keeps zaloha.json, the monthly file and the pre-import copy", () => {
+    const now = new Date(2026, 11, 22, 14, 30, 5);
+    expect(LATEST_BACKUP_FILE).toBe("zaloha.json");
+    expect(automaticBackupFiles(now)).toEqual(["zaloha.json", "zaloha-2026-12.json"]);
+    expect(preImportBackupFile(now)).toBe("zaloha-pred-importem-2026-12-22-143005.json");
   });
 });
 

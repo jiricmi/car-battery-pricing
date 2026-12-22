@@ -3,7 +3,7 @@
 // everything. Used by Nastavení, the first-run card on Zápis and the
 // unreadable-storage banner, which also offers starting empty.
 import "./restore.css";
-import { writeBackupFile } from "../adapters/files.ts";
+import { writeToBackupFolder } from "./auto-backup.ts";
 import {
   BACKUP_FOLDER,
   backupSummary,
@@ -22,8 +22,8 @@ import { h } from "./dom.ts";
 import { showToast } from "./toast.ts";
 import { twoStepButton } from "./two-step-button.ts";
 
-/** Writes the current data to `Documents/Nabijeni/zaloha-pred-importem-….json`. */
-const keepPreImportCopy: KeepCopy = (text, now) => writeBackupFile(preImportBackupFile(now), text);
+/** Writes the current data to `zaloha-pred-importem-….json` in the Backup folder. */
+const keepPreImportCopy: KeepCopy = (text, now) => writeToBackupFolder(preImportBackupFile(now), text);
 
 /** A button and the panel it opens; the caller places both. */
 export type ActionWithPanel = { button: HTMLButtonElement; panel: HTMLElement };
