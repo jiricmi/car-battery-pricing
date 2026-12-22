@@ -71,3 +71,23 @@
 .banner .button:not(.two-step, .button--primary) {
   color: var(--text);
 }
+
+/* Pick flow: the folder's Backup next to the app's data */
+.pick-choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.pick-choice__side {
+  min-width: 0;
+}
+
+.pick-choice__tag {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 0.7rem;
+}

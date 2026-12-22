@@ -3,15 +3,17 @@
 // everything. Used by Nastavení, the first-run card on Zápis and the
 // unreadable-storage banner, which also offers starting empty.
 import "./restore.css";
-import { writeBackupFile } from "../adapters/files.ts";
+import { backupFolder, backupFolderUnavailable, FOLDER_UNAVAILABLE, writeToBackupFolder } from "./auto-backup.ts";
 import {
-  BACKUP_FOLDER,
+  backupFolderView,
   backupSummary,
   formatDateTime,
   formatDay,
   loadDocument,
   preImportBackupFile,
+  preImportCopyNeeded,
   restoreBackup,
+  serializeDocument,
   SESSION_KIND_IN_TEXT,
   startEmpty,
   type BackupSummary,
@@ -22,21 +24,47 @@ import { h } from "./dom.ts";
 import { showToast } from "./toast.ts";
 import { twoStepButton } from "./two-step-button.ts";
 
-/** Writes the current data to `Documents/Nabijeni/zaloha-pred-importem-….json`. */
-const keepPreImportCopy: KeepCopy = (text, now) => writeBackupFile(preImportBackupFile(now), text);
+/**
+ * Writes the current data to `zaloha-pred-importem-….json` in the (then
+ * current) Backup folder, unless there's nothing to lose (the default
+ * document). Unreadable stored text is always kept.
+ */
+export const keepPreImportCopy: KeepCopy = async (text, now) => {
+  if (!preImportCopyNeeded(text)) return { ok: true };
+  return writeToBackupFolder(preImportBackupFile(now), text);
+};
+
+/**
+ * `<subject> do složky pro zálohy (<name>).` for the import preview and
+ * "start empty"; `null` when `replace` will write no copy: nothing to
+ * lose, or storage couldn't be read at all (no text to copy). While
+ * stored data is unreadable `app.doc` is only a placeholder.
+ */
+function preImportNote(app: AppController, subject = "Předtím se uloží"): string | null {
+  const text = app.status.kind === "ok" ? serializeDocument(app.doc) : app.status.text;
+  if (!preImportCopyNeeded(text)) return null;
+  return `${subject} do složky pro zálohy (${backupFolderView(backupFolder()).name}).`;
+}
 
 /** A button and the panel it opens; the caller places both. */
 export type ActionWithPanel = { button: HTMLButtonElement; panel: HTMLElement };
 
 /**
- * "Obnovit ze zálohy": the panel shows the picked file's preview (with
- * Obnovit / Zrušit) or why it was rejected.
+ * "Obnovit ze zálohy" ("Obnovit ze souboru" on the first-run card): the
+ * panel shows the picked file's preview (with Obnovit / Zrušit) or why it
+ * was rejected.
  */
-export function restoreFromBackup(app: AppController): ActionWithPanel {
-  const button = h("button", { class: "button", type: "button" }, "Obnovit ze zálohy");
+export function restoreFromBackup(app: AppController, label = "Obnovit ze zálohy"): ActionWithPanel {
+  const button = h("button", { class: "button", type: "button" }, label);
   const panel = h("div", { class: "restore__slot" });
 
   button.addEventListener("click", async () => {
+    // The pre-import copy couldn't be written; only a new pick helps.
+    if (await backupFolderUnavailable()) {
+      panel.replaceChildren();
+      showToast(FOLDER_UNAVAILABLE, "error");
+      return;
+    }
     const file = await pickFile();
     if (!file) return;
 
@@ -74,6 +102,7 @@ export function startEmptyAction(app: AppController): ActionWithPanel {
       panel.replaceChildren();
       return;
     }
+    const note = preImportNote(app, "Nečitelná data se předtím uloží");
     const confirm = twoStepButton({
       label: "Smazat a začít znovu",
       onConfirm: async () => {
@@ -88,8 +117,8 @@ export function startEmptyAction(app: AppController): ActionWithPanel {
         h(
           "p",
           {},
-          "Uložená data se přepíšou výchozími (žádná nabíjení, cena nenastavená). ",
-          `Nečitelná data se předtím uloží do složky Dokumenty/${BACKUP_FOLDER}.`,
+          "Uložená data se přepíšou výchozími (žádná nabíjení, cena nenastavená).",
+          note && ` ${note}`,
         ),
         confirm,
       ),
@@ -100,6 +129,7 @@ export function startEmptyAction(app: AppController): ActionWithPanel {
 }
 
 function preview(app: AppController, fileName: string, text: string, backup: Doc, close: () => void): HTMLElement {
+  const note = preImportNote(app);
   const confirm = h("button", { class: "button button--primary", type: "button" }, "Obnovit");
   const cancel = h("button", { class: "button", type: "button" }, "Zrušit");
   cancel.addEventListener("click", close);
@@ -123,14 +153,15 @@ function preview(app: AppController, fileName: string, text: string, backup: Doc
     h(
       "p",
       { class: "restore__warning" },
-      "Všechna současná data se nahradí obsahem zálohy, nic se neslučuje. ",
-      `Předtím se uloží do složky Dokumenty/${BACKUP_FOLDER} (zaloha-pred-importem-….json).`,
+      "Všechna současná data se nahradí obsahem zálohy, nic se neslučuje.",
+      note && ` ${note}`,
     ),
     h("div", { class: "restore__actions" }, confirm, cancel),
   );
 }
 
-function summaryList({ sessions, home, public: publicCount, from, to }: BackupSummary): HTMLElement {
+/** Today's preview list: Nabíjení (Home / Public split) and Období. */
+export function summaryList({ sessions, home, public: publicCount, from, to }: BackupSummary): HTMLElement {
   return h(
     "dl",
     { class: "restore__summary" },
@@ -142,11 +173,14 @@ function summaryList({ sessions, home, public: publicCount, from, to }: BackupSu
   );
 }
 
-function rejection(message: string): HTMLElement {
-  return h("p", { class: "restore__error", role: "alert" }, `Zálohu nejde obnovit: ${message}`);
+/** `Zálohu nejde obnovit: <message>` */
+export function rejection(message: string): HTMLElement {
+  const sentence = /[.!?]$/.test(message) ? message : `${message}.`;
+  return h("p", { class: "restore__error", role: "alert" }, `Zálohu nejde obnovit: ${sentence}`);
 }
 
-function savedAt(iso: string): string {
+/** `savedAt` for `Uloženo …`; the raw text when it doesn't parse. */
+export function savedAt(iso: string): string {
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? iso : formatDateTime(date);
 }

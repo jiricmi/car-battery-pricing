@@ -3,11 +3,14 @@
 // shared by the automatic Backup, sharing and the pre-import copy.
 import { currentMonth, localDate, localTime } from "./dates.ts";
 
-/** Folder inside the phone's public `Documents/` that holds every Backup file. */
-export const BACKUP_FOLDER = "Nabijeni";
+/**
+ * The default Backup folder inside the phone's public `Documents/`, used
+ * until the user picks one (the picked folder lives in Preferences).
+ */
+export const DEFAULT_BACKUP_FOLDER = "Nabijeni";
 
-/** The latest automatic Backup, overwritten after every change. */
-const LATEST_BACKUP = "zaloha.json";
+/** The latest automatic Backup, overwritten after every change; the pick flow reads it. */
+export const LATEST_BACKUP_FILE = "zaloha.json";
 
 /**
  * Files written after every change, in local time: the latest copy plus
@@ -15,7 +18,7 @@ const LATEST_BACKUP = "zaloha.json";
  * state of that month; never pruned).
  */
 export function automaticBackupFiles(now: Date): string[] {
-  return [LATEST_BACKUP, `zaloha-${currentMonth(now)}.json`];
+  return [LATEST_BACKUP_FILE, `zaloha-${currentMonth(now)}.json`];
 }
 
 /**

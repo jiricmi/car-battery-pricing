@@ -1,8 +1,8 @@
 # Spec: charging cost overview, Home vs Public
 
-Offline Android app for logging EV charging **Sessions**, at home (priced at the night-tariff **Price per kWh**) and at public chargers (amount from the receipt), and showing what charging cost per month. Single user, one phone, no backend; data never leaves the phone except as a file the user shares. Who pays whom happens outside the app; the app only shows what charging cost.
+Offline Android app for logging EV charging **Sessions**, at home (priced at the night-tariff **Price per kWh**) and at public chargers (amount from the receipt), and showing what charging cost per month. Single user, one phone, no backend; data never leaves the phone except as a file the user shares or the Backup written to a **Backup folder** the user picked. Who pays whom happens outside the app; the app only shows what charging cost.
 
-Terms in **bold** are defined in [`GLOSSARY.md`](../GLOSSARY.md). Decisions behind this spec: [Map: charging cost tracker](https://github.com/jiricmi/car-battery-pricing/issues/1) (v1) and [Map: charging cost overview, Home vs Public](https://github.com/jiricmi/car-battery-pricing/issues/49) (v2, spec [#57](https://github.com/jiricmi/car-battery-pricing/issues/57)) and [Map: Operator and Rated power for Public Sessions](https://github.com/jiricmi/car-battery-pricing/issues/68) (v3, spec [#81](https://github.com/jiricmi/car-battery-pricing/issues/81)). v2 drops Payments and extra Cars: [ADR 0004](adr/0004-cost-overview-only-v2-drops-payments.md). This spec supersedes the original brief and v1 wherever they differ ([Superseded parts of the brief and v1](#superseded-parts-of-the-brief-and-v1)).
+Terms in **bold** are defined in [`GLOSSARY.md`](../GLOSSARY.md). Decisions behind this spec: [Map: charging cost tracker](https://github.com/jiricmi/car-battery-pricing/issues/1) (v1) and [Map: charging cost overview, Home vs Public](https://github.com/jiricmi/car-battery-pricing/issues/49) (v2, spec [#57](https://github.com/jiricmi/car-battery-pricing/issues/57)), [Map: Operator and Rated power for Public Sessions](https://github.com/jiricmi/car-battery-pricing/issues/68) (v3, spec [#81](https://github.com/jiricmi/car-battery-pricing/issues/81)) and [Map: automatic Backup that survives losing the phone](https://github.com/jiricmi/car-battery-pricing/issues/88) (Backup folder, spec [#100](https://github.com/jiricmi/car-battery-pricing/issues/100)). v2 drops Payments and extra Cars: [ADR 0004](adr/0004-cost-overview-only-v2-drops-payments.md). This spec supersedes the original brief and v1 wherever they differ ([Superseded parts of the brief and v1](#superseded-parts-of-the-brief-and-v1)).
 
 ## 1. Platform and toolchain
 
@@ -13,6 +13,14 @@ Terms in **bold** are defined in [`GLOSSARY.md`](../GLOSSARY.md). Decisions behi
 - **Tests**: Vitest, pure domain logic only (no DOM, no Capacitor imports in tested modules). UI and Android build verified by hand ([§10](#10-verify-on-device)).
 - **CI**: GitHub Actions (`.github/workflows/ci.yml`, hardened per spec [#28](https://github.com/jiricmi/car-battery-pricing/issues/28)): job `web` builds, checks the CSP and runs Vitest; job `android` builds an unsigned debug APK and checks it requests no permissions ([ADR 0003](adr/0003-no-network-access-apk-requests-no-permissions.md)). The signed release APK is built only locally (signing key stays off CI).
 - Capacitor plugins: `@capacitor/preferences`, `@capacitor/filesystem`, `@capacitor/share`, `@capacitor/app` (back button).
+- A small **local Capacitor plugin** (Java, in `android/app/src/main/java/…`) for the Storage Access Framework, used for the **Backup folder** ([§6](#6-backup-and-import)):
+  - `pick()`: opens `ACTION_OPEN_DOCUMENT_TREE` and takes a persistable read + write grant. Returns the tree URI, the folder's display name and where it is (`phone` for `com.android.externalstorage.documents`, otherwise the provider app's label, e.g. `Disk Google`; omitted when unknown), or `cancelled`.
+  - `check(uri)`: `available` / `unavailable`. Available means the grant is still in `getPersistedUriPermissions()`, the folder exists and supports writes.
+  - `read(uri, name)`: the file's text, or `missing`, or an error.
+  - `write(uri, name, text)`: creates the file or overwrites it with `"wt"`.
+  - `release(uri)`: `releasePersistableUriPermission`.
+  - The plugin **adds no permission**; `npm run check:apk-permissions` must stay green ([ADR 0003](adr/0003-no-network-access-apk-requests-no-permissions.md)).
+  - `npm run dev` gets a web stand-in for the plugin (a simulated folder) so the flows can be clicked through in the browser. The shape is up to the implementation.
 - `AndroidManifest.xml`: `android:allowBackup="false"`; no permissions ([ADR 0003](adr/0003-no-network-access-apk-requests-no-permissions.md)).
 
 ## 2. General UI rules
@@ -153,7 +161,10 @@ Bottom tab bar: **`Zápis | Měsíce | Nastavení`**. App opens on **Zápis**. T
 - After logging: stay on Zápis, inputs cleared (Place, Operator and Rated power too; `Další…` collapses), date back to today, **kind and Home mode kept** for the app run (a fresh app start opens on Doma + Procenta baterie). No undo; corrections go through Měsíce. Toasts:
   - `Zapsáno doma: 51,74 kWh · 208,51 Kč`
   - `Zapsáno veřejně: 51,74 kWh · 494,95 Kč`; free: `Zapsáno veřejně: 20,00 kWh · zdarma`
-- **First run**: a card `Máte zálohu?` offering "Obnovit ze zálohy" (file picker → import preview, [§6](#6-backup-and-import)).
+- **First run**: a card shown while the stored data is readable and there are no Sessions; gone after the first Session or a restore.
+  - Title `Máte zálohu?`, text: `Pokud jste aplikaci už používali, vyberte složku se zálohami (např. na Disku Google nebo Dokumenty/Nabijeni). Data se z ní obnoví a zálohy se budou dál ukládat tam.`
+  - **`Vybrat složku pro zálohy`** (primary) runs the pick flow ([§6](#6-backup-and-import)); its panel opens inside the card.
+  - `Obnovit ze souboru`: file picker → import preview ([§6](#6-backup-and-import)).
 
 ### 5.2 Měsíce
 
@@ -213,10 +224,26 @@ Removed in v2 (tab, list, Car editor, delete rules). The Battery lives in Nastav
   - One shared **Uložit**, one note at the bottom: `Změna se týká jen nových nabíjení, zapsaná se nepřepočítají.`
 - Validation: price > 0 and ≤ 2 dp, capacity 1–200, losses 0–50, decimal comma accepted. Uložit disabled while invalid, error line above it. A valid price is required even when only the Battery changes.
 - Toast lists what changed: `Uloženo: cena 4,03 → 4,20 Kč/kWh, ztráty 12 → 10 %`; `Beze změny` when nothing changed.
-- **Záloha** card:
-  - Time of the last successful automatic Backup, or a warning if the last one failed.
-  - "Sdílet zálohu".
-  - "Obnovit ze zálohy".
+- **Záloha** card (prototype variant A), top to bottom:
+  1. **Status**: `Poslední záloha: 22. 12. 2026 14:05.` (`Zatím žádná automatická záloha.` before the first). When the last attempt failed, or the picked folder was found unavailable (also by the check at app start), a **warning box** shows in its place (below).
+  2. **Folder line**: `Složka pro zálohy: <name> (<where>)`.
+     - `Dokumenty/Nabijeni (v telefonu)` for the default folder.
+     - `<name> (v telefonu)` for a picked folder on the phone, `<name> (<provider label>)` otherwise, e.g. `Nabito zálohy (Disk Google)`. The name alone when the provider is unknown.
+  3. **Actions**:
+     - `Vybrat složku pro zálohy` (primary) on the default folder, `Změnit složku` on a picked one. Both run the pick flow ([§6](#6-backup-and-import)).
+     - Then "Sdílet zálohu" and "Obnovit ze zálohy", as before.
+     - In the two failing states that need a pick, the pick button sits in the warning box instead.
+  4. The **pick flow's panel** ([§6](#6-backup-and-import)) opens inside the card.
+  5. **Hint** (`card__hint`), the only nudge to opt in:
+     - Default folder, or a picked folder on the phone: `Po každé změně se data uloží jen do tohoto telefonu (<folder>). Při ztrátě nebo výměně telefonu by se ztratila; vyberte složku na Disku Google nebo jinde mimo telefon. Vytvořte pro zálohy vlastní podsložku.`
+     - Picked folder elsewhere: `Po každé změně se data uloží do této složky. Nahrání mimo telefon zajišťuje aplikace <provider label>.` (without the second sentence when the provider is unknown).
+- **Warning box** (in place of the status, `role="alert"`). `<when>` is the failed attempt's time, `<last>` the last success, or `Zatím žádná záloha se nepovedla.`:
+
+  | State | Text | Button |
+  |---|---|---|
+  | Default folder, write failed (incl. files from an earlier install) | **Zálohu se nedaří uložit (<when>).** Do složky Dokumenty/Nabijeni nejde zapisovat, nejspíš kvůli souborům z dřívější instalace. Vyberte složku pro zálohy (může to být i Dokumenty/Nabijeni). Data v aplikaci jsou uložená. | `Vybrat složku pro zálohy` |
+  | Picked folder, **unavailable** | **Složka pro zálohy není dostupná.** Aplikace už nemá přístup ke složce <name> (<where>). Poslední záloha: <last>. Data v aplikaci jsou uložená. | `Vybrat složku znovu` |
+  | Picked folder, **write failed** | **Poslední záloha se nepovedla (<when>).** Zkusí se znovu při další změně. Poslední záloha: <last>. Data v aplikaci jsou uložená. | none |
 - **Footer** below the cards (small, muted, centered), two lines:
   - `Nabito · verze 1.1 (2)`: `versionName` and `versionCode` of the installed APK, read at runtime; `Nabito · vývojová verze` in the browser.
   - `Vytvořil jiricmi`.
@@ -239,15 +266,52 @@ Removed in v2 (tab, list, Car editor, delete rules). The Battery lives in Nastav
   - A malformed v2 document is left to validation → `invalid-data`.
   - Validation checks only the types of the new fields (no range check on load, like `amount`); stray `place` / `operator` / `power` on a Home Session are dropped.
   - Compatibility: the new app migrates v1 / v2 storage and Backups; an older app refuses a v3 Backup with `Záloha je z novější verze aplikace` (no silent loss of the new fields).
-- **Automatic Backup**: after every successful change, write the document to `Documents/<app folder>/zaloha.json` (Filesystem `Directory.Documents`). Also write `zaloha-YYYY-MM.json` for the current calendar month (last state of the month), never pruned. A failed write doesn't block the change: it shows a toast and a warning in Nastavení. The last Backup time lives in a separate Preferences key, not in the document.
-- **On-demand Backup**: "Sdílet zálohu" writes the JSON to the cache and opens the system share sheet (`@capacitor/share`).
-- **Import** ("Obnovit ze zálohy", `<input type=file>`):
+- **Backup folder**: one folder the automatic Backup is written to.
+  - Until the user picks one, it is the default `Documents/Nabijeni` ([§11](#11-identity)), written through `Filesystem` (`Directory.Documents`).
+  - After a pick, **only** the picked folder is written (through the plugin's tree grant, [§1](#1-platform-and-toolchain)). Nothing goes to `Documents/Nabijeni` any more and there is no fallback to it.
+  - The picked folder (tree URI, display name, where) lives in Preferences next to the Backup status, never in the document. Reinstall wipes it with the grant (`allowBackup="false"`), so the app starts on the default folder. Device-to-device transfer copies Preferences but not the grant, so on the new phone the folder is **unavailable**.
+- **Files** (directly in the Backup folder, no app subfolder):
+  - `zaloha.json` (overwritten) and `zaloha-YYYY-MM.json` (current calendar month, last state of the month, never pruned), written after every change.
+  - `zaloha-pred-importem-YYYY-MM-DD-HHmmss.json` before a restore or "Začít s prázdnými daty".
+    - Written to the current Backup folder; during the pick flow, to the folder being picked.
+    - **Skipped when there's nothing to lose**: the current document equals the default document (compared without `savedAt`).
+- **Automatic Backup**: after every successful change, write both files to the Backup folder. A failed write doesn't block the change.
+  - Status in Preferences, not in the document: last success, failed-at, and for a picked folder the failure kind.
+  - After a failed write to a picked folder, `check(uri)` tells the two kinds apart:
+    - **unavailable**: grant missing or revoked, folder deleted, provider uninstalled or signed out, device-to-device transfer. Only a new pick fixes it.
+    - **write failed**: the folder looks fine, so the error is likely transient.
+  - On every failure: toast `Zálohu se nepodařilo uložit. Data v aplikaci jsou uložená.` and the warning box in the Záloha card ([§5.5](#55-nastavení)). No banner.
+  - **Retry** on every next change and **at app start** when the last attempt failed. No background job.
+  - **At app start** a picked folder is checked with `check(uri)` first. Unavailable (e.g. after device-to-device transfer) → flagged as **unavailable** (warning box, no failed-at time invented, no retry).
+  - A successful SAF write is a successful Backup. Uploading is the provider app's job and the app doesn't track it.
+- **On-demand Backup**: "Sdílet zálohu" writes the JSON to the cache and opens the system share sheet (`@capacitor/share`). Nothing goes to the Backup folder.
+- **Pick flow** (`Vybrat složku pro zálohy` / `Změnit složku` / `Vybrat složku znovu`):
+  1. `pick()`. Cancelled → nothing changes.
+  2. Read `zaloha.json` from the picked folder (monthly files and pre-import copies are never offered here):
+     - **Missing** (even if monthly files are there) → the folder becomes the Backup folder; write the current state now.
+     - **Same content** as the current document (compared without `savedAt`) → the same, no question.
+     - **Valid, different, the app has Sessions** → choice panel:
+       - Heading `Ve složce <name> už je záloha.`
+       - Two summaries side by side, `Záloha ve složce <name>` and `Data v aplikaci`. Each has `Uloženo <savedAt>` and the import preview list (Nabíjení with the Home / Public split, Období). The one with the later `savedAt` is tagged `novější`.
+       - Text `Obnovit: data v aplikaci se nahradí zálohou. Přepsat: záloha ve složce se nahradí daty z aplikace.`
+       - Buttons `Obnovit ze zálohy` (primary) / `Přepsat aktuálními daty` / `Zrušit`. No recommendation beyond the tag.
+     - **Valid, first run** (no Sessions) → the Backup's preview only, with the text `Obnovit: data se načtou ze zálohy a aplikace do této složky začne zálohovat.` and the buttons `Obnovit` / `Zrušit`. No overwrite.
+     - **From a newer app version** → `Zálohu nejde obnovit: Záloha je z novější verze aplikace.` and `Zrušit` only.
+     - **Unreadable or invalid** → `Zálohu nejde obnovit: <reason>` and `Přepsat aktuálními daty` / `Zrušit`, on a first run too.
+     - **While stored data is unreadable** the pick flow still runs (the way out when the picked folder is unavailable), but nothing is ever written over a Backup: missing → the folder becomes the Backup folder with nothing written; valid → `Obnovit` / `Zrušit` (pre-import copy of the unreadable data into the picked folder); newer, unreadable or invalid → `Zrušit` only.
+  3. Buttons:
+     - **Obnovit**: replace the data with the file as in Import below (pre-import copy into the picked folder unless there's nothing to lose). The folder becomes the Backup folder; write the current state.
+     - **Přepsat**: the folder becomes the Backup folder; write the current state. No extra copy of the overwritten file.
+     - **Zrušit**: release the new grant (unless it is the current Backup folder's URI). The previous folder (default or earlier pick) stays and nothing is written to the picked folder.
+  4. When the folder becomes the Backup folder: clear the failure status, release the grant on a previously picked folder, and leave the old folder's files where they are (no copy, no delete).
+- **Import** ("Obnovit ze zálohy" / "Obnovit ze souboru", any file through `<input type=file>`):
+  - **Blocked while the picked folder is unavailable**: toast `Složka pro zálohy není dostupná, proto se nic nezměnilo. Vyberte složku znovu.`
   1. Parse + migrate.
-  2. Preview: `Nabíjení: 42 (doma 30, veřejně 12)` and `Období` (date range from–to). Nothing about Place, Operator or Rated power.
+  2. Preview: `Nabíjení: 42 (doma 30, veřejně 12)` and `Období` (date range from–to). Nothing about Place, Operator or Rated power. The warning names the Backup folder: `Předtím se uloží do složky pro zálohy (<name>).`; left out when no copy is written (nothing to lose, or stored data that couldn't be read at all). The "Začít s prázdnými daty" panel likewise.
   3. Confirm.
-  4. Write the current data to `zaloha-pred-importem-YYYY-MM-DD-HHmmss.json`.
+  4. Write the current data to `zaloha-pred-importem-YYYY-MM-DD-HHmmss.json` in the Backup folder; skipped when there's nothing to lose.
   5. **Replace** everything (never merge).
-- After a reinstall the data comes back only through import from the file picker.
+- After a reinstall or on a new phone, the data comes back by picking the Backup folder (or by import from a file).
 
 ## 7. Statement CSV
 
@@ -343,6 +407,20 @@ Statement CSV (v3):
 
 37. A month with Public Sessions with Place / Operator / Rated power produces the same CSV and share text as without them.
 
+Backup folder (the pick-flow decision and the comparisons are pure core functions; the plugin and the screens are checked on the device, [§10](#10-verify-on-device)):
+
+38. Pick outcome for the folder's `zaloha.json`:
+    - missing → use the folder;
+    - same content (differs only in `savedAt`) → use the folder;
+    - valid and different with Sessions → choice;
+    - valid on a first run → restore or cancel only;
+    - `schemaVersion` higher than known → cancel only;
+    - invalid JSON or wrong `format` → overwrite or cancel, also on a first run;
+    - while stored data is unreadable: missing → use the folder, valid → restore or cancel only, anything else → cancel only.
+39. `novější` tag: the side with the later `savedAt`; an unparseable `savedAt` counts as older.
+40. Nothing to lose: the default document → true (also with a different `savedAt`); a set price, a changed Battery or any Session → false. Pre-import copy needed: unreadable stored text → true, no stored text → false.
+41. File names unchanged: `zaloha.json`, `zaloha-2026-12.json`, `zaloha-pred-importem-2026-12-22-143005.json`.
+
 Existing tests that build v2 documents or Public Sessions use v3 shapes.
 
 Removed with their code (v1): invoice price tests, Car tests (add / edit / delete / name uniqueness / usage / last used), Payment and Outstanding tests (mark paid, Vyrovnat, cancel, payment date, statuses).
@@ -358,7 +436,7 @@ Checked by hand on the phone (Android 11+), results noted in the implementation 
 - [ ] Writing to `Documents/<app folder>/` works without any storage permission.
 - [ ] `zaloha.json` survives uninstall.
 - [ ] After reinstall the new install can restore from it via the file picker.
-- [ ] After reinstall the new install can still write its automatic Backup there. A file owned by the old install may not be writable. If not, write under a new name or ask the user to pick/delete.
+- [ ] After reinstall, writing to the default folder fails on files from the old install; picking the Backup folder (tree grant on `Documents/Nabijeni`) makes it writable again.
 - [ ] `allowBackup="false"`: no Google Drive backup. Check what device-to-device transfer (Android 12+) does; restrict with `dataExtractionRules` if it copies data.
 - [ ] `adb install -r` with the release key keeps the data (Preferences).
 - [ ] An existing v1 install updates via `adb install -r`: Sessions show as Doma with unchanged costs, the Battery has the last-used Car's capacity/losses.
@@ -374,6 +452,18 @@ Checked by hand on the phone (Android 11+), results noted in the implementation 
 - [ ] Edge-to-edge: the tab bar and sticky panels aren't hidden under the system navigation bar / status bar.
 - [ ] Layout works at 360 px width.
 - [ ] Decimal keyboard on number fields and a comma is accepted.
+
+Backup folder:
+
+- [ ] An existing install (warning since 2026-12-14) updates via `adb install -r`: the Záloha card shows the default-folder warning. Picking `Documents/Nabijeni` shows the choice with the app's data tagged `novější`; `Přepsat aktuálními daty` makes Backups succeed again.
+- [ ] Picking a Drive subfolder: the Drive root and "My Drive" can't be picked, and the card hint asks for a subfolder. The folder line shows the provider label.
+- [ ] A change writes `zaloha.json` + the monthly file into the Drive folder, and they appear on drive.google.com. Overwrites keep one file (no `zaloha (1).json`).
+- [ ] A change made offline (airplane mode) counts as a successful Backup, and the file is uploaded once back online.
+- [ ] The grant survives `adb install -r`.
+- [ ] Reinstall: the first-run card → `Vybrat složku pro zálohy` → the Drive folder → preview → `Obnovit` restores the data and resumes the Backup into that folder. No `zaloha-pred-importem-…` appears there.
+- [ ] Revoking access (deleting the Drive folder or signing out of Drive) → `Složka pro zálohy není dostupná` warning; `Vybrat složku znovu` fixes it; `Obnovit ze zálohy` is blocked meanwhile.
+- [ ] Device-to-device transfer to another phone (if one is available): the folder shows as unavailable; re-picking it with unchanged data asks nothing.
+- [ ] The release APK requests no permissions (`npm run check:apk-permissions`).
 
 ## Superseded parts of the brief and v1
 
@@ -398,10 +488,23 @@ Checked by hand on the phone (Android 11+), results noted in the implementation 
 | v1: Statement with Auto column and `K úhradě` / `Zaplaceno dne` / `Rozdíl` rows | Druh column, Doma / Veřejně / Celkem rows | [Map v2](https://github.com/jiricmi/car-battery-pricing/issues/49) |
 | v2: Public Session = kWh + amount only | Optional Place, Operator and Rated power; schema v3 | [Map v3](https://github.com/jiricmi/car-battery-pricing/issues/68), [Place](https://github.com/jiricmi/car-battery-pricing/issues/72), [built-in Operator list](https://github.com/jiricmi/car-battery-pricing/issues/73), [document shape and migration](https://github.com/jiricmi/car-battery-pricing/issues/76) |
 | v2: month detail Public row ending with `· veřejně` | Date line with the Place (or `veřejně`), detail line with Operator and Rated power | [UI prototype](https://github.com/jiricmi/car-battery-pricing/issues/74) |
+| v3: automatic Backup only to `Documents/Nabijeni`, lost with the phone; after a reinstall only import from the file picker | Backup folder picked once (Google Drive, the phone, anything the system picker offers), default `Documents/Nabijeni` until then; picking it restores the data | [Map: automatic Backup that survives losing the phone](https://github.com/jiricmi/car-battery-pricing/issues/88), [where the Backup is written](https://github.com/jiricmi/car-battery-pricing/issues/90), [restore from the Backup folder](https://github.com/jiricmi/car-battery-pricing/issues/97), [ADR 0003](adr/0003-no-network-access-apk-requests-no-permissions.md) |
+| v3: failed Backup toast `Zálohu do telefonu se nepodařilo uložit` and a permanent warning from an earlier install's files | Toast without "do telefonu"; warning box with a pick button that fixes it | [Unavailable Backup folder](https://github.com/jiricmi/car-battery-pricing/issues/95), [orphaned-file state](https://github.com/jiricmi/car-battery-pricing/issues/96), [Záloha card](https://github.com/jiricmi/car-battery-pricing/issues/98) |
 
 ## Open points resolved in this spec
 
 Gaps and contradictions found while assembling. Not decided on any ticket.
+
+### Backup folder
+
+Settled while writing [#100](https://github.com/jiricmi/car-battery-pricing/issues/100) (decisions: [Map: automatic Backup that survives losing the phone](https://github.com/jiricmi/car-battery-pricing/issues/88)):
+
+1. The failure toast drops "do telefonu" (`Zálohu se nepodařilo uložit. Data v aplikaci jsou uložená.`), since the folder may be off the phone.
+2. A **picked folder on the phone** (incl. `Documents/Nabijeni` through the tree grant) gets the same "only in this phone" hint as the default folder, so the nudge stays until the Backup really leaves the phone.
+3. `Zrušit` in the pick flow keeps the grant when the user re-picked the current Backup folder, so the working folder isn't lost.
+4. "Where" in the folder line: `v telefonu` for local storage, the provider app's label otherwise, left out when the plugin can't get it.
+5. Card, warning and choice-panel texts are taken from prototype variant A. The import preview and "start empty" texts name the Backup folder instead of `Dokumenty/Nabijeni`.
+6. The web stand-in for the plugin (dev only) is an implementation detail.
 
 ### v3
 
@@ -446,4 +549,4 @@ Items marked _(superseded)_ no longer apply since v2:
 
 - App name (launcher): **Nabito**
 - `appId`: `io.github.jiricmi.carbatterypricing`
-- Backup folder: `Documents/Nabijeni/`
+- Default Backup folder: `Documents/Nabijeni/` (until the user picks one, [§6](#6-backup-and-import))

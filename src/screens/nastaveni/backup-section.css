@@ -1,10 +1,19 @@
 /* Nastavení → Záloha */
 
 .backup__warning {
+  margin-top: 10px;
   padding: 8px 12px;
   border-left: 4px solid var(--danger);
   border-radius: 4px;
   background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+.backup__warning p {
+  margin: 0 0 8px;
+}
+
+.backup__warning p:last-child {
+  margin-bottom: 0;
 }
 
 .backup__actions {

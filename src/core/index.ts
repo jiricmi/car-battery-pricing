@@ -12,10 +12,32 @@ export { markSaved, serializeDocument } from "./serialize.ts";
 // Backup files
 export {
   automaticBackupFiles,
-  BACKUP_FOLDER,
+  DEFAULT_BACKUP_FOLDER,
+  LATEST_BACKUP_FILE,
   preImportBackupFile,
   sharedBackupFile,
 } from "./backup-files.ts";
+export {
+  backupFolderView,
+  newerSide,
+  nothingToLose,
+  pickOutcome,
+  preImportCopyNeeded,
+  type BackupFolderView,
+  type FolderBackupFile,
+  type PickedBackupFolder,
+  type PickOutcome,
+} from "./backup-folder.ts";
+export {
+  BACKUP_FAILURE_KINDS,
+  backupStatusAfter,
+  backupStatusAfterCheck,
+  backupStatusView,
+  type BackupAttempt,
+  type BackupFailureKind,
+  type BackupStatus,
+  type BackupStatusView,
+} from "./backup-status.ts";
 
 // Restore from a Backup
 export { backupSummary, type BackupSummary } from "./backup-summary.ts";

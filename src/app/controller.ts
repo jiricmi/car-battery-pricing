@@ -22,8 +22,10 @@ export type DocumentStorage = {
  * `unreadable`: storage couldn't be read or held data the core rejected.
  * The app then shows an error banner and never writes to storage
  * automatically, so the stored data stays as it was for a later recovery.
+ * `text`: the stored text the core rejected, kept so `replace` can save a
+ * copy of it (`null` when storage couldn't be read at all).
  */
-export type StorageStatus = { kind: "ok" } | { kind: "unreadable"; message: string };
+export type StorageStatus = { kind: "ok" } | { kind: "unreadable"; message: string; text: string | null };
 
 /** What a hook gets right after the document was persisted. */
 export type PersistedChange = {
@@ -88,9 +90,7 @@ export async function createController({
   const hooks: AfterPersistHook[] = [];
   const listeners = new Set<() => void>();
 
-  // `unreadableText`: the stored text the core rejected, kept so `replace`
-  // can save a copy of it (null when storage couldn't be read at all).
-  let { doc, status, unreadableText } = await initialState(storage, context());
+  let { doc, status } = await initialState(storage, context());
   let queue: Promise<unknown> = Promise.resolve();
 
   async function runCommand<Input>(
@@ -105,7 +105,7 @@ export async function createController({
     if (!result.ok) return result;
 
     if (keepCopy) {
-      const current = status.kind === "ok" ? serializeDocument(doc) : unreadableText;
+      const current = status.kind === "ok" ? serializeDocument(doc) : status.text;
       if (current !== null && !(await keepCopy(current, ctx.now)).ok) return { ok: false, error: COPY_FAILED };
     }
 
@@ -115,7 +115,6 @@ export async function createController({
     if (!written.ok) return { ok: false, error: SAVE_FAILED };
     doc = saved;
     status = { kind: "ok" };
-    unreadableText = null;
 
     // Hook point: the automatic Backup (#23) registers here via
     // `onPersisted`. It runs only after the document is safely stored and
@@ -166,7 +165,7 @@ export async function createController({
 async function initialState(
   storage: DocumentStorage,
   ctx: CommandContext,
-): Promise<{ doc: Doc; status: StorageStatus; unreadableText: string | null }> {
+): Promise<{ doc: Doc; status: StorageStatus }> {
   // Something to render while storage is unreadable; it is never saved.
   const fallback = (): Doc => {
     const empty = loadDocument(null, ctx);
@@ -176,12 +175,12 @@ async function initialState(
 
   const read = await storage.read();
   if (!read.ok) {
-    return { doc: fallback(), status: { kind: "unreadable", message: UNREADABLE_STORAGE }, unreadableText: null };
+    return { doc: fallback(), status: { kind: "unreadable", message: UNREADABLE_STORAGE, text: null } };
   }
 
   const loaded = loadDocument(read.text, ctx);
   if (!loaded.ok) {
-    return { doc: fallback(), status: { kind: "unreadable", message: loaded.message }, unreadableText: read.text };
+    return { doc: fallback(), status: { kind: "unreadable", message: loaded.message, text: read.text } };
   }
-  return { doc: loaded.doc, status: { kind: "ok" }, unreadableText: null };
+  return { doc: loaded.doc, status: { kind: "ok" } };
 }
