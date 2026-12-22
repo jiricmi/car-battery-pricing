@@ -1,16 +1,24 @@
 import { h } from "../../app/dom.ts";
+import { pickBackupFolder } from "../../app/pick-backup-folder.ts";
 import { restoreFromBackup } from "../../app/restore.ts";
 import type { ScreenContext } from "../../app/screen.ts";
-import { BACKUP_FOLDER, isFirstRun } from "../../core/index.ts";
+import { isFirstRun } from "../../core/index.ts";
 
 /**
- * First run (no Sessions): offers restoring from a Backup,
- * e.g. after a reinstall. Gone once a Session is logged or data restored. Not
- * shown while stored data is unreadable; the error banner offers it then.
+ * First run (no Sessions): offers bringing the data back, e.g. after a
+ * reinstall or on a new phone, by picking the Backup folder (the pick
+ * flow's panel opens here) or from a file. Gone once a Session is logged
+ * or data restored. Not shown while stored data is unreadable; the error
+ * banner offers restoring then.
  */
 export function firstRunCard(ctx: ScreenContext): HTMLElement | null {
   if (ctx.app.status.kind !== "ok" || !isFirstRun(ctx.app.doc)) return null;
-  const restore = restoreFromBackup(ctx.app);
+  const pick = pickBackupFolder(ctx.app, {
+    label: "Vybrat složku pro zálohy",
+    primary: true,
+    onChange: () => ctx.nav.refresh(),
+  });
+  const restore = restoreFromBackup(ctx.app, "Obnovit ze souboru");
   return h(
     "section",
     { class: "card" },
@@ -18,9 +26,11 @@ export function firstRunCard(ctx: ScreenContext): HTMLElement | null {
     h(
       "p",
       {},
-      `Pokud jste aplikaci už používali, obnovte data ze zálohy, např. ze souboru zaloha.json ve složce Dokumenty/${BACKUP_FOLDER}.`,
+      "Pokud jste aplikaci už používali, vyberte složku se zálohami (např. na Disku Google nebo Dokumenty/Nabijeni). " +
+        "Data se z ní obnoví a zálohy se budou dál ukládat tam.",
     ),
-    h("div", { class: "restore__actions" }, restore.button),
+    h("div", { class: "restore__actions" }, pick.button, restore.button),
+    pick.panel,
     restore.panel,
   );
 }
