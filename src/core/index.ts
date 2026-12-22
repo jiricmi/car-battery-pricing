@@ -13,9 +13,18 @@ export { markSaved, serializeDocument } from "./serialize.ts";
 export {
   automaticBackupFiles,
   BACKUP_FOLDER,
+  LATEST_BACKUP_FILE,
   preImportBackupFile,
   sharedBackupFile,
 } from "./backup-files.ts";
+export {
+  backupFolderView,
+  pickOutcome,
+  type BackupFolderView,
+  type FolderBackupFile,
+  type PickedBackupFolder,
+  type PickOutcome,
+} from "./backup-folder.ts";
 
 // Restore from a Backup
 export { backupSummary, type BackupSummary } from "./backup-summary.ts";

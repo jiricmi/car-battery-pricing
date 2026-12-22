@@ -15,7 +15,7 @@ async function main(): Promise<void> {
 
   const app = await createController({ storage: preferencesStorage });
 
-  // Automatic Backup to Documents/Nabijeni/ after every change.
+  // Automatic Backup to the Backup folder after every change.
   await loadBackupStatus();
   app.onPersisted(backUpAfterChange);
 
