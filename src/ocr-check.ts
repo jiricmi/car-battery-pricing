@@ -31,6 +31,7 @@ type Result = {
 
 const ReceiptOcr = registerPlugin<{
   deviceInfo(): Promise<Record<string, unknown>>;
+  runBatch(): Promise<{ count: number; resultFile?: string }>;
   recognize(o: { data: string; dpi?: number; maxPages?: number; whiteFill?: boolean }): Promise<Result>;
 }>("ReceiptOcr");
 
@@ -62,6 +63,13 @@ app.innerHTML = `
 const $ = <T extends HTMLElement>(sel: string) => app.querySelector<T>(sel)!;
 let runs = 0;
 let lastJson = "";
+
+ReceiptOcr.runBatch().then(
+  (r) => {
+    if (r.count > 0) $("#status").textContent = `Dávka: ${r.count} běhů zapsáno do ${r.resultFile}`;
+  },
+  (e) => ($("#status").textContent = `Dávka selhala: ${e}`),
+);
 
 ReceiptOcr.deviceInfo().then(
   (info) => ($("#device").textContent = JSON.stringify(info)),

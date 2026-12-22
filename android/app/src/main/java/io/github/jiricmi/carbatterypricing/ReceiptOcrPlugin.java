@@ -112,6 +112,70 @@ public class ReceiptOcrPlugin extends Plugin {
         });
     }
 
+    // Batch mode: OCRs every file in the app's own external files dir "batch"
+    // (pushed with adb), at scale 1 and 2, and writes batch-results.json next to it.
+    @PluginMethod
+    public void runBatch(PluginCall call) {
+        executor.execute(() -> {
+            try {
+                File dir = getContext().getExternalFilesDir("batch");
+                File[] files = dir == null ? null : dir.listFiles();
+                JSObject out = new JSObject();
+                if (files == null || files.length == 0) {
+                    out.put("count", 0);
+                    call.resolve(out);
+                    return;
+                }
+                java.util.Arrays.sort(files);
+                JSArray results = new JSArray();
+                for (File f : files) {
+                    byte[] bytes = java.nio.file.Files.readAllBytes(f.toPath());
+                    boolean isPdf = bytes.length >= 5 && new String(bytes, 0, 5, "US-ASCII").equals("%PDF-");
+                    for (int scale : isPdf ? new int[] {1} : new int[] {1, 2}) {
+                        JSObject r = new JSObject();
+                        r.put("file", f.getName());
+                        r.put("scale", scale);
+                        try {
+                            long t0 = SystemClock.elapsedRealtime();
+                            boolean cold = !usedOnce;
+                            ensureRecognizer();
+                            usedOnce = true;
+                            r.put("coldStart", cold);
+                            r.put("initMs", cold ? initMs : 0);
+                            JSArray pages = new JSArray();
+                            if (isPdf) {
+                                readPdf(f, 200, 3, true, r, pages);
+                            } else {
+                                Bitmap b = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                                if (scale != 1) {
+                                    Bitmap s = Bitmap.createScaledBitmap(b, b.getWidth() * scale, b.getHeight() * scale, true);
+                                    b.recycle();
+                                    b = s;
+                                }
+                                pages.put(ocr(InputImage.fromBitmap(b, 0)));
+                                b.recycle();
+                            }
+                            r.put("pages", pages);
+                            r.put("totalMs", SystemClock.elapsedRealtime() - t0);
+                        } catch (Throwable e) {
+                            r.put("error", e.getClass().getName() + ": " + e.getMessage());
+                        }
+                        results.put(r);
+                    }
+                }
+                File resultFile = new File(dir.getParentFile(), "batch-results.json");
+                try (FileOutputStream os = new FileOutputStream(resultFile)) {
+                    os.write(results.toString(1).getBytes("UTF-8"));
+                }
+                out.put("count", results.length());
+                out.put("resultFile", resultFile.getAbsolutePath());
+                call.resolve(out);
+            } catch (Throwable e) {
+                call.reject(e.getClass().getName() + ": " + e.getMessage());
+            }
+        });
+    }
+
     private void ensureRecognizer() {
         if (recognizer != null) return;
         long s = SystemClock.elapsedRealtime();
