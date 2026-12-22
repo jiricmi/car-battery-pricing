@@ -27,6 +27,14 @@ export {
   type PickedBackupFolder,
   type PickOutcome,
 } from "./backup-folder.ts";
+export {
+  backupStatusAfter,
+  backupStatusView,
+  type BackupAttempt,
+  type BackupFailureKind,
+  type BackupStatus,
+  type BackupStatusView,
+} from "./backup-status.ts";
 
 // Restore from a Backup
 export { backupSummary, type BackupSummary } from "./backup-summary.ts";

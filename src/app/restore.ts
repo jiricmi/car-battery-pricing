@@ -3,7 +3,7 @@
 // everything. Used by Nastavení, the first-run card on Zápis and the
 // unreadable-storage banner, which also offers starting empty.
 import "./restore.css";
-import { backupFolder, writeToBackupFolder } from "./auto-backup.ts";
+import { backupFolder, backupFolderUnavailable, FOLDER_UNAVAILABLE, writeToBackupFolder } from "./auto-backup.ts";
 import {
   backupFolderView,
   backupSummary,
@@ -57,6 +57,12 @@ export function restoreFromBackup(app: AppController, label = "Obnovit ze záloh
   const panel = h("div", { class: "restore__slot" });
 
   button.addEventListener("click", async () => {
+    // The pre-import copy couldn't be written; only a new pick helps.
+    if (await backupFolderUnavailable()) {
+      panel.replaceChildren();
+      showToast(FOLDER_UNAVAILABLE, "error");
+      return;
+    }
     const file = await pickFile();
     if (!file) return;
 

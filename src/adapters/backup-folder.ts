@@ -39,6 +39,19 @@ export async function writeFolderFile(
   }
 }
 
+/**
+ * `check(uri)`: the grant is still held, the folder exists and supports
+ * writes. A failing check counts as unavailable. Never throws.
+ */
+export async function isFolderAvailable(folder: PickedBackupFolder): Promise<boolean> {
+  try {
+    return (await BackupFolder.check({ uri: folder.uri })).available;
+  } catch (error) {
+    console.error(`Checking ${folder.uri} failed`, error);
+    return false;
+  }
+}
+
 /** Gives up the folder's grant. Never throws. */
 export async function releaseFolder(folder: PickedBackupFolder): Promise<void> {
   try {

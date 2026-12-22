@@ -1,8 +1,9 @@
 // The automatic Backup: after every persisted change the whole document is
 // written to the Backup folder (docs/spec.md §6): the picked folder, or
 // `Documents/Nabijeni/` until the user picks one. A failure only warns
-// (toast + Nastavení); the change itself is already saved.
-import { releaseFolder } from "../adapters/backup-folder.ts";
+// (toast + Nastavení's warning box); the change itself is already saved.
+// It is retried on the next change and at app start.
+import { isFolderAvailable, releaseFolder } from "../adapters/backup-folder.ts";
 import {
   readBackupFolder,
   readBackupStatus,
@@ -11,16 +12,24 @@ import {
   type BackupStatus,
 } from "../adapters/backup-status.ts";
 import { writeBackupFile, type FileWriteResult } from "../adapters/files.ts";
-import { automaticBackupFiles, type CommandResult, type PickedBackupFolder } from "../core/index.ts";
-import type { PersistedChange } from "./controller.ts";
+import {
+  automaticBackupFiles,
+  backupStatusAfter,
+  serializeDocument,
+  type BackupAttempt,
+  type CommandResult,
+  type PickedBackupFolder,
+} from "../core/index.ts";
+import type { AppController, PersistedChange } from "./controller.ts";
 import { showToast } from "./toast.ts";
 
 export type { BackupStatus } from "../adapters/backup-status.ts";
 
 export const FOLDER_NOT_SAVED = "Složku pro zálohy se nepodařilo uložit.";
-const BACKUP_FAILED = "Zálohu do telefonu se nepodařilo uložit. Data v aplikaci jsou uložená.";
+const BACKUP_FAILED = "Zálohu se nepodařilo uložit. Data v aplikaci jsou uložená.";
+export const FOLDER_UNAVAILABLE = "Složka pro zálohy není dostupná, proto se nic nezměnilo. Vyberte složku znovu.";
 
-let status: BackupStatus = { lastSuccessAt: null, failedAt: null };
+let status: BackupStatus = { lastSuccessAt: null, failedAt: null, failureKind: null };
 let folder: PickedBackupFolder | null = null;
 
 /** The outcome of the latest automatic Backup, for Nastavení's "Záloha" section. */
@@ -37,6 +46,20 @@ export function backupFolder(): PickedBackupFolder | null {
 export async function loadBackupStatus(): Promise<void> {
   status = await readBackupStatus();
   folder = await readBackupFolder();
+}
+
+/**
+ * At app start: when the last attempt failed, backs up the current data
+ * again (no background job). Skipped while stored data is unreadable.
+ */
+export async function retryFailedBackup(app: AppController): Promise<void> {
+  if (!status.failedAt || app.status.kind !== "ok") return;
+  await backUp(serializeDocument(app.doc), app.context().now);
+}
+
+/** True while a picked Backup folder fails `check(uri)`; import is blocked then. */
+export async function backupFolderUnavailable(): Promise<boolean> {
+  return folder !== null && !(await isFolderAvailable(folder));
 }
 
 /** Writes one file (e.g. the pre-import copy) to the current Backup folder. Never throws. */
@@ -65,7 +88,7 @@ export async function useBackupFolder(picked: PickedBackupFolder, text: string, 
   folder = picked;
   await releasePrevious(previous, picked);
 
-  status = { ...status, failedAt: null };
+  status = { ...status, failedAt: null, failureKind: null };
   await backUp(text, now);
   return true;
 }
@@ -102,15 +125,22 @@ async function releasePrevious(previous: PickedBackupFolder | null, picked: Pick
 }
 
 async function backUp(text: string, now: Date): Promise<void> {
+  const target = folder;
   let failed = false;
   // Write every file even if one fails: the monthly copy is still worth
   // having when `zaloha.json` belongs to an earlier install of the app.
   for (const name of automaticBackupFiles(now)) {
-    const written = await writeBackupFile(folder, name, text);
+    const written = await writeBackupFile(target, name, text);
     if (!written.ok) failed = true;
   }
 
-  status = failed ? { ...status, failedAt: now } : { lastSuccessAt: now, failedAt: null };
+  status = backupStatusAfter(status, failed ? await failedAttempt(target) : { ok: true }, now);
   await writeBackupStatus(status);
   if (failed) showToast(BACKUP_FAILED, "error");
+}
+
+/** A failed write to a picked folder is classified by `check(uri)`: unavailable or write failed. */
+async function failedAttempt(target: PickedBackupFolder | null): Promise<BackupAttempt> {
+  if (target === null) return { ok: false, folder: "default" };
+  return { ok: false, folder: (await isFolderAvailable(target)) ? "available" : "unavailable" };
 }

@@ -1,25 +1,20 @@
 import { Preferences } from "@capacitor/preferences";
-import type { PickedBackupFolder } from "../core/index.ts";
+import type { BackupFailureKind, BackupStatus, PickedBackupFolder } from "../core/index.ts";
 
-/**
- * Outcome of the automatic Backup, kept in its own Preferences keys and
- * never in the document (a Backup must not change what it backs up).
- */
-export type BackupStatus = {
-  /** Last time every Backup file was written. */
-  lastSuccessAt: Date | null;
-  /** Set while the most recent attempt failed; cleared by the next success. */
-  failedAt: Date | null;
-};
+// The Backup status lives in its own Preferences keys, never in the
+// document (a Backup must not change what it backs up).
+export type { BackupStatus } from "../core/index.ts";
 
 const LAST_SUCCESS_KEY = "backup.lastSuccessAt";
 const FAILED_KEY = "backup.failedAt";
+const FAILURE_KIND_KEY = "backup.failureKind";
 
 /** Reads the stored status; unreadable or missing values count as "never". */
 export async function readBackupStatus(): Promise<BackupStatus> {
   return {
     lastSuccessAt: await readDate(LAST_SUCCESS_KEY),
     failedAt: await readDate(FAILED_KEY),
+    failureKind: await readFailureKind(),
   };
 }
 
@@ -28,6 +23,8 @@ export async function writeBackupStatus(status: BackupStatus): Promise<void> {
   try {
     await writeDate(LAST_SUCCESS_KEY, status.lastSuccessAt);
     await writeDate(FAILED_KEY, status.failedAt);
+    if (status.failureKind === null) await Preferences.remove({ key: FAILURE_KIND_KEY });
+    else await Preferences.set({ key: FAILURE_KIND_KEY, value: status.failureKind });
   } catch (error) {
     console.error("Writing the Backup status failed", error);
   }
@@ -81,4 +78,14 @@ async function readDate(key: string): Promise<Date | null> {
 async function writeDate(key: string, date: Date | null): Promise<void> {
   if (date === null) await Preferences.remove({ key });
   else await Preferences.set({ key, value: date.toISOString() });
+}
+
+async function readFailureKind(): Promise<BackupFailureKind | null> {
+  try {
+    const { value } = await Preferences.get({ key: FAILURE_KIND_KEY });
+    return value === "unavailable" || value === "write-failed" ? value : null;
+  } catch (error) {
+    console.error(`Reading ${FAILURE_KIND_KEY} failed`, error);
+    return null;
+  }
 }
