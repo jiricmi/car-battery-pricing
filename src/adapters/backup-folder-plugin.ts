@@ -6,7 +6,7 @@ import { registerPlugin } from "@capacitor/core";
  * `npm run dev` a simulated folder stands in (`backup-folder-web.ts`).
  * Every method except `pick` and `check` rejects on failure.
  */
-export type BackupFolderPlugin = {
+export type BackupFolderPluginApi = {
   /**
    * Opens the system folder picker and takes a persistable read + write
    * grant. `where` is `phone` for local storage, otherwise the provider
@@ -22,6 +22,7 @@ export type BackupFolderPlugin = {
   release(options: { uri: string }): Promise<void>;
 };
 
-export const BackupFolder = registerPlugin<BackupFolderPlugin>("BackupFolder", {
+/** The SAF plugin; the registration name matches `@CapacitorPlugin(name = "BackupFolder")`. */
+export const BackupFolderPlugin = registerPlugin<BackupFolderPluginApi>("BackupFolder", {
   web: () => import("./backup-folder-web.ts").then(({ BackupFolderWeb }) => new BackupFolderWeb()),
 });

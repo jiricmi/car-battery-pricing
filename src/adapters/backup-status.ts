@@ -1,5 +1,5 @@
 import { Preferences } from "@capacitor/preferences";
-import type { BackupFailureKind, BackupStatus, PickedBackupFolder } from "../core/index.ts";
+import { BACKUP_FAILURE_KINDS, type BackupFailureKind, type BackupStatus, type PickedBackupFolder } from "../core/index.ts";
 
 // The Backup status lives in its own Preferences keys, never in the
 // document (a Backup must not change what it backs up).
@@ -83,7 +83,7 @@ async function writeDate(key: string, date: Date | null): Promise<void> {
 async function readFailureKind(): Promise<BackupFailureKind | null> {
   try {
     const { value } = await Preferences.get({ key: FAILURE_KIND_KEY });
-    return value === "unavailable" || value === "write-failed" ? value : null;
+    return BACKUP_FAILURE_KINDS.find((kind) => kind === value) ?? null;
   } catch (error) {
     console.error(`Reading ${FAILURE_KIND_KEY} failed`, error);
     return null;

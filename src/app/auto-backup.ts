@@ -15,6 +15,7 @@ import { writeBackupFile, type FileWriteResult } from "../adapters/files.ts";
 import {
   automaticBackupFiles,
   backupStatusAfter,
+  backupStatusAfterCheck,
   serializeDocument,
   type BackupAttempt,
   type CommandResult,
@@ -49,10 +50,22 @@ export async function loadBackupStatus(): Promise<void> {
 }
 
 /**
- * At app start: when the last attempt failed, backs up the current data
- * again (no background job). Skipped while stored data is unreadable.
+ * At app start: checks a picked folder (after D2D it is unavailable: the
+ * grant isn't copied) and flags it unavailable so the Záloha card asks
+ * for a new pick. Otherwise, when the last attempt failed, backs up the
+ * current data again (no background job); skipped while stored data is
+ * unreadable.
  */
-export async function retryFailedBackup(app: AppController): Promise<void> {
+export async function checkBackupAtStart(app: AppController): Promise<void> {
+  if (folder) {
+    const checked = backupStatusAfterCheck(status, await isFolderAvailable(folder));
+    if (checked !== status) {
+      status = checked;
+      await writeBackupStatus(status);
+    }
+    // Writing would only fail again; a new pick fixes it.
+    if (status.failureKind === "unavailable") return;
+  }
   if (!status.failedAt || app.status.kind !== "ok") return;
   await backUp(serializeDocument(app.doc), app.context().now);
 }
@@ -79,17 +92,20 @@ export async function backUpAfterChange({ text, now }: PersistedChange): Promise
 /**
  * Makes `picked` the Backup folder (pick flow step 4): stores it, releases
  * the grant on a previously picked folder (its files stay), clears the
- * failure status and writes the current state there at once. Returns
- * false, with nothing changed, when the folder couldn't be stored.
+ * failure status and writes the current state (`text`) there at once.
+ * `text` is `null` while stored data is unreadable: nothing is written
+ * then. Returns false, with nothing changed, when the folder couldn't be
+ * stored.
  */
-export async function useBackupFolder(picked: PickedBackupFolder, text: string, now: Date): Promise<boolean> {
+export async function useBackupFolder(picked: PickedBackupFolder, text: string | null, now: Date): Promise<boolean> {
   if (!(await writeBackupFolder(picked)).ok) return false;
   const previous = folder;
   folder = picked;
   await releasePrevious(previous, picked);
 
   status = { ...status, failedAt: null, failureKind: null };
-  await backUp(text, now);
+  if (text === null) await writeBackupStatus(status);
+  else await backUp(text, now);
   return true;
 }
 

@@ -1,5 +1,5 @@
 // The Backup folder (docs/spec.md §6): what picking a folder leads to.
-import { BACKUP_FOLDER } from "./backup-files.ts";
+import { DEFAULT_BACKUP_FOLDER } from "./backup-files.ts";
 import type { CommandContext } from "./context.ts";
 import type { Doc } from "./doc.ts";
 import { defaultDocument, isFirstRun, loadDocument } from "./load.ts";
@@ -27,7 +27,8 @@ export type BackupFolderView = {
   hint: string;
 };
 
-const DEFAULT_FOLDER_NAME = `Dokumenty/${BACKUP_FOLDER}`;
+/** The default Backup folder as the app names it (`Documents/` is `Dokumenty` in Czech). */
+export const DEFAULT_FOLDER_NAME = `Dokumenty/${DEFAULT_BACKUP_FOLDER}`;
 const ON_PHONE = "v telefonu";
 
 /** How the Záloha card describes the Backup folder (docs/spec.md §5.5). */
@@ -68,9 +69,15 @@ export type PickOutcome =
   | { kind: "use-folder"; reason: "missing" | "same-content" }
   /** A different valid Backup and the app has Sessions: restore, overwrite or cancel. */
   | { kind: "choose"; backup: Doc }
-  /** A different valid Backup on a first run (no Sessions): restore or cancel, no overwrite. */
+  /**
+   * A different valid Backup on a first run (no Sessions), or any valid one
+   * while stored data is unreadable: restore or cancel, no overwrite.
+   */
   | { kind: "restore-or-cancel"; backup: Doc }
-  /** A Backup from a newer app version: it can't be restored and mustn't be overwritten. */
+  /**
+   * A Backup from a newer app version: it can't be restored and mustn't be
+   * overwritten. Also any unrestorable file while stored data is unreadable.
+   */
   | { kind: "cancel-only"; message: string }
   /** Unreadable or not a valid Backup: overwrite or cancel, also on a first run. */
   | { kind: "overwrite-or-cancel"; message: string };
@@ -81,17 +88,22 @@ const UNREADABLE_FILE = "Soubor nejde přečíst.";
  * Decides the pick flow's next step from the picked folder's `zaloha.json`
  * and the app's current document. `message` (Czech) is the reason a
  * Backup can't be restored, shown as `Zálohu nejde obnovit: <message>`.
+ *
+ * `current` is `null` while stored data is unreadable: there is nothing
+ * readable to write to the folder, so a Backup there is never overwritten
+ * (restore or cancel only) and a missing one is left missing.
  */
-export function pickOutcome(file: FolderBackupFile, current: Doc, ctx: CommandContext): PickOutcome {
+export function pickOutcome(file: FolderBackupFile, current: Doc | null, ctx: CommandContext): PickOutcome {
   if (file.kind === "missing") return { kind: "use-folder", reason: "missing" };
-  if (file.kind === "unreadable") return { kind: "overwrite-or-cancel", message: UNREADABLE_FILE };
+  const unrestorable = (message: string): PickOutcome =>
+    current === null ? { kind: "cancel-only", message } : { kind: "overwrite-or-cancel", message };
+  if (file.kind === "unreadable") return unrestorable(UNREADABLE_FILE);
 
   const loaded = loadDocument(file.text, ctx);
   if (!loaded.ok) {
-    return loaded.reason === "newer-version"
-      ? { kind: "cancel-only", message: loaded.message }
-      : { kind: "overwrite-or-cancel", message: loaded.message };
+    return loaded.reason === "newer-version" ? { kind: "cancel-only", message: loaded.message } : unrestorable(loaded.message);
   }
+  if (current === null) return { kind: "restore-or-cancel", backup: loaded.doc };
   if (sameContent(loaded.doc, current)) return { kind: "use-folder", reason: "same-content" };
   return isFirstRun(current)
     ? { kind: "restore-or-cancel", backup: loaded.doc }
@@ -122,6 +134,18 @@ function savedTime(doc: Doc): number {
  */
 export function nothingToLose(doc: Doc): boolean {
   return sameContent(doc, defaultDocument({ now: new Date(0), newId: () => "" }));
+}
+
+/**
+ * Whether replacing the data (restore, "start empty") first writes a
+ * pre-import copy of `text`: the current document's text, or the raw
+ * stored text while it is unreadable (`null` when storage couldn't be read
+ * at all). Unreadable text is always kept; the default document is not.
+ */
+export function preImportCopyNeeded(text: string | null): boolean {
+  if (text === null) return false;
+  const loaded = loadDocument(text, { now: new Date(0), newId: () => "" });
+  return !loaded.ok || !nothingToLose(loaded.doc);
 }
 
 /** Same data, whenever it was saved: compared without `savedAt` and regardless of key order. */

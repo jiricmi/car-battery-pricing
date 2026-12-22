@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   automaticBackupFiles,
-  BACKUP_FOLDER,
+  DEFAULT_BACKUP_FOLDER,
   LATEST_BACKUP_FILE,
   preImportBackupFile,
   sharedBackupFile,
@@ -27,7 +27,7 @@ describe("automatic Backup file names", () => {
   });
 
   it("keeps Backups in the Nabijeni folder", () => {
-    expect(BACKUP_FOLDER).toBe("Nabijeni");
+    expect(DEFAULT_BACKUP_FOLDER).toBe("Nabijeni");
   });
 });
 

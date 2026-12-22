@@ -2,7 +2,7 @@ import "./style.css";
 import "./app/forms.css";
 import { exitApp, onBackButton } from "./adapters/back-button.ts";
 import { preferencesStorage } from "./adapters/storage.ts";
-import { backUpAfterChange, loadBackupStatus, retryFailedBackup } from "./app/auto-backup.ts";
+import { backUpAfterChange, checkBackupAtStart, loadBackupStatus } from "./app/auto-backup.ts";
 import { createController } from "./app/controller.ts";
 import { startShell } from "./app/shell.ts";
 import { mesiceScreen } from "./screens/mesice.ts";
@@ -16,10 +16,10 @@ async function main(): Promise<void> {
   const app = await createController({ storage: preferencesStorage });
 
   // Automatic Backup to the Backup folder after every change.
-  // Retried at start when the last attempt failed.
+  // At start: a picked folder is checked, a failed attempt retried.
   await loadBackupStatus();
   app.onPersisted(backUpAfterChange);
-  await retryFailedBackup(app);
+  await checkBackupAtStart(app);
 
   const nav = startShell({
     root,

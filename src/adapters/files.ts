@@ -1,7 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
-import { BACKUP_FOLDER, type PickedBackupFolder } from "../core/index.ts";
+import { DEFAULT_BACKUP_FOLDER, type PickedBackupFolder } from "../core/index.ts";
 import { writeFolderFile } from "./backup-folder.ts";
 
 export type FileWriteResult = { ok: true } | { ok: false; error: unknown };
@@ -25,7 +25,7 @@ export async function writeBackupFile(
   if (folder) return writeFolderFile(folder, name, text);
   try {
     await Filesystem.writeFile({
-      path: `${BACKUP_FOLDER}/${name}`,
+      path: `${DEFAULT_BACKUP_FOLDER}/${name}`,
       data: text,
       directory: Directory.Documents,
       encoding: Encoding.UTF8,
@@ -33,7 +33,7 @@ export async function writeBackupFile(
     });
     return { ok: true };
   } catch (error) {
-    console.error(`Writing ${BACKUP_FOLDER}/${name} failed`, error);
+    console.error(`Writing ${DEFAULT_BACKUP_FOLDER}/${name} failed`, error);
     return { ok: false, error };
   }
 }
