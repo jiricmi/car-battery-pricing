@@ -3,6 +3,7 @@ import {
   backupFolderView,
   loadDocument,
   newerSide,
+  nothingToLose,
   pickOutcome,
   serializeDocument,
   type CommandContext,
@@ -119,6 +120,27 @@ describe("novější tag", () => {
 
   it("tags neither when no savedAt parses", () => {
     expect(newerSide(saved("yesterday"), saved(""))).toBeNull();
+  });
+});
+
+// Test 40: no pre-import copy when replacing the default document.
+describe("nothing to lose", () => {
+  it("is true for the default document, whenever it was saved", () => {
+    expect(nothingToLose(doc())).toBe(true);
+    expect(nothingToLose(doc({ savedAt: "2026-12-14T09:12:00.000Z" }))).toBe(true);
+  });
+
+  it("is false once a price is set", () => {
+    expect(nothingToLose(doc({ settings: { price: 5, battery: { cap: 77, loss: 12 } } }))).toBe(false);
+  });
+
+  it("is false once the Battery is changed", () => {
+    expect(nothingToLose(doc({ settings: { price: null, battery: { cap: 64, loss: 12 } } }))).toBe(false);
+    expect(nothingToLose(doc({ settings: { price: null, battery: { cap: 77, loss: 10 } } }))).toBe(false);
+  });
+
+  it("is false with any Session", () => {
+    expect(nothingToLose(doc({ sessions: [session] }))).toBe(false);
   });
 });
 

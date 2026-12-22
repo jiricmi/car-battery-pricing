@@ -20,6 +20,7 @@ export {
 export {
   backupFolderView,
   newerSide,
+  nothingToLose,
   pickOutcome,
   type BackupFolderView,
   type FolderBackupFile,
