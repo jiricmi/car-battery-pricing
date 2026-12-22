@@ -13,8 +13,12 @@ A Session on the home supply, recorded with the inputs entered and the Price per
 _Avoid_: Home charge, private Session
 
 **Public Session** (UI: _Veřejně_):
-A Session at a charger away from home, recorded with the kWh and the amount from the receipt, and optionally its Operator, Rated power and Place. Its cost is that amount, which can be zero for free charging.
+A Session at a charger away from home, recorded with the kWh and the amount from the Receipt, and optionally its Operator, Rated power and Place. Its cost is that amount, which can be zero for free charging.
 _Avoid_: Public charge, external Session
+
+**Receipt** (UI: _Doklad_):
+What the user gets for a Public Session and copies its details from: the session screen of a charging app, or an invoice. Usually shows the kWh and the date; the amount, the Operator, the Place and the Rated power only sometimes. Whoever issued it doesn't matter to the app.
+_Avoid_: Invoice, bill, screenshot
 
 **Operator** (UI: _Provozovatel_):
 The charging network that runs the charger of a Public Session, the brand on the charger (e.g. ČEZ, PRE, E.ON). Says where the car was charged, not who was paid. Optional.
@@ -25,7 +29,7 @@ The maximum charging power of the charger of a Public Session in kW, as the Oper
 _Avoid_: Speed, max speed, charging power
 
 **Place** (UI: _Místo_):
-A short description, in the user's own words, of where a Public Session happened (e.g. "Humpolec, Shell u D1"). Optional.
+A short description of where a Public Session happened, typed by the user or taken from a Receipt (e.g. "Humpolec, Shell u D1"). Optional.
 _Avoid_: Location, station, address (all of which suggest a specific charger or address from a registry)
 
 **Battery** (UI: _Baterie_):
