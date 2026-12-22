@@ -7,7 +7,7 @@
 //   backupFolderWeb.revoke(uri)          grant lost → check() says unavailable
 //   backupFolderWeb.failWrites = true    write() rejects (transient error)
 import { WebPlugin } from "@capacitor/core";
-import type { BackupFolderPlugin } from "./backup-folder-plugin.ts";
+import type { BackupFolderPluginApi } from "./backup-folder-plugin.ts";
 
 const FILES_KEY = "backupFolderWeb.files";
 const GRANTS_KEY = "backupFolderWeb.grants";
@@ -38,8 +38,8 @@ const devtools = {
 };
 Object.assign(globalThis, { backupFolderWeb: devtools });
 
-export class BackupFolderWeb extends WebPlugin implements BackupFolderPlugin {
-  async pick(): ReturnType<BackupFolderPlugin["pick"]> {
+export class BackupFolderWeb extends WebPlugin implements BackupFolderPluginApi {
+  async pick(): ReturnType<BackupFolderPluginApi["pick"]> {
     const answer = prompt(
       `Simulated folder picker (dev). Folder name, empty = cancel. Prefix "${PHONE_PREFIX}" = on the phone.`,
       "Nabito zálohy",
@@ -58,7 +58,7 @@ export class BackupFolderWeb extends WebPlugin implements BackupFolderPlugin {
     return { available: grants().includes(uri) };
   }
 
-  async read({ uri, name }: { uri: string; name: string }): ReturnType<BackupFolderPlugin["read"]> {
+  async read({ uri, name }: { uri: string; name: string }): ReturnType<BackupFolderPluginApi["read"]> {
     this.requireGrant(uri);
     const text = folders()[uri]?.[name];
     return text === undefined ? { missing: true } : { missing: false, text };

@@ -1,9 +1,10 @@
 // The pick flow (docs/spec.md §6): "Vybrat složku pro zálohy" /
-// "Změnit složku". Picks a folder, reads its `zaloha.json` and lets the
-// core decide (`pickOutcome`). Missing or same data → the folder becomes
-// the Backup folder at once. A different, newer or invalid Backup opens
-// the choice panel: restore from it, overwrite it, or cancel. Not tied to
-// Nastavení: any card can place the button and the panel.
+// "Změnit složku" / "Vybrat složku znovu". Picks a folder, reads its
+// `zaloha.json` and lets the core decide (`pickOutcome`). Missing or same
+// data → the folder becomes the Backup folder at once. A different, newer
+// or invalid Backup opens the choice panel: restore from it, overwrite it,
+// or cancel. Not tied to Nastavení: any card can place the button and the
+// panel.
 import { pickFolder, readFolderFile, releaseFolder } from "../adapters/backup-folder.ts";
 import {
   backupSummary,
@@ -32,22 +33,40 @@ export type PickFolderOptions = {
 /** The outcomes that need the user's choice. */
 type Choice = Exclude<PickOutcome, { kind: "use-folder" }>;
 
+/**
+ * The pick whose choice panel is open: its new grant is held until a
+ * button is pressed, another pick starts or the panel leaves the screen.
+ * Module-level, so a panel dropped by a re-render or navigation is found.
+ */
+let pending: { picked: PickedBackupFolder; panel: HTMLElement } | null = null;
+
+/** Closes the open choice panel, if any, and gives up its grant (see `cancelPick`). */
+async function releasePending(): Promise<void> {
+  const open = pending;
+  pending = null;
+  if (!open) return;
+  open.panel.replaceChildren();
+  await cancelPick(open.picked);
+}
+
+/**
+ * Call after every render: a choice panel no longer on screen (re-render,
+ * navigation) gives up its grant, unless it became the Backup folder's.
+ */
+export async function releaseAbandonedPick(): Promise<void> {
+  if (pending && !pending.panel.isConnected) await releasePending();
+}
+
 /** A button running the pick flow and the panel the flow opens; the caller places both. */
 export function pickBackupFolder(app: AppController, { label, primary = false, onChange }: PickFolderOptions): ActionWithPanel {
-  const button = h("button", { class: primary ? "button button--primary" : "button", type: "button" }, label);
+  // Enabled while stored data is unreadable too: a re-pick is the only fix
+  // for an unavailable folder, and the pre-import copy of the unreadable
+  // data needs a writable folder. The core never offers overwriting then.
+  const button = actionButton(label, primary);
   const panel = h("div", { class: "restore__slot" });
-  // While stored data is unreadable the app only shows a placeholder document.
-  button.disabled = app.status.kind !== "ok";
-  // The folder whose choice panel is open; its grant is held until a button is pressed.
-  let pending: PickedBackupFolder | null = null;
 
-  const close = async (): Promise<void> => {
-    panel.replaceChildren();
-    if (pending) await cancelPick(pending);
-    pending = null;
-  };
   const done = (): void => {
-    pending = null;
+    if (pending?.panel === panel) pending = null;
     panel.replaceChildren();
     onChange();
   };
@@ -55,23 +74,27 @@ export function pickBackupFolder(app: AppController, { label, primary = false, o
   button.addEventListener("click", async () => {
     button.disabled = true;
     try {
-      await close();
+      await releasePending();
       const picked = await pickFolder();
       if (!picked) return;
 
-      const outcome = pickOutcome(await readFolderFile(picked, LATEST_BACKUP_FILE), app.doc, app.context());
+      // While stored data is unreadable `app.doc` is only a placeholder.
+      const current = app.status.kind === "ok" ? app.doc : null;
+      const outcome = pickOutcome(await readFolderFile(picked, LATEST_BACKUP_FILE), current, app.context());
       if (outcome.kind === "use-folder") {
         if (await adopt(app, picked)) onChange();
         return;
       }
-      pending = picked;
+      pending = { picked, panel };
       panel.replaceChildren(
         choicePanel(app, picked, outcome, {
           restored: done,
           overwritten: done,
-          cancelled: () => void close(),
+          cancelled: () => void releasePending(),
         }),
       );
+      // Dropped while the folder was being read.
+      await releaseAbandonedPick();
     } finally {
       button.disabled = false;
     }
@@ -80,17 +103,22 @@ export function pickBackupFolder(app: AppController, { label, primary = false, o
   return { button, panel };
 }
 
+function actionButton(label: string, primary = false): HTMLButtonElement {
+  return h("button", { class: primary ? "button button--primary" : "button", type: "button" }, label);
+}
+
 type ChoiceHandlers = { restored: () => void; overwritten: () => void; cancelled: () => void };
 
 /**
  * The choice for a folder that already holds a different Backup (pick flow
  * step 2–3): `Obnovit ze zálohy` / `Přepsat aktuálními daty` / `Zrušit`,
- * fewer on a first run, for a newer version or an invalid file.
+ * fewer on a first run, for a newer version or an invalid file (those two
+ * show `Zálohu nejde obnovit: <reason>` instead of the heading).
  */
 function choicePanel(app: AppController, picked: PickedBackupFolder, choice: Choice, on: ChoiceHandlers): HTMLElement {
   const buttons: HTMLButtonElement[] = [];
   const action = (label: string, run: () => Promise<void>, primary = false): HTMLButtonElement => {
-    const button = h("button", { class: primary ? "button button--primary" : "button", type: "button" }, label);
+    const button = actionButton(label, primary);
     button.addEventListener("click", async () => {
       for (const each of buttons) each.disabled = true;
       try {
@@ -126,12 +154,14 @@ function choicePanel(app: AppController, picked: PickedBackupFolder, choice: Cho
   const cancel = action("Zrušit", async () => on.cancelled());
 
   const backupTitle = `Záloha ve složce ${picked.name}`;
+  const heading = h("p", {}, h("strong", {}, `Ve složce ${picked.name} už je záloha.`));
   let body: (HTMLElement | null)[];
   let actions: HTMLButtonElement[];
   switch (choice.kind) {
     case "choose": {
       const newer = newerSide(choice.backup, app.doc);
       body = [
+        heading,
         h(
           "div",
           { class: "pick-choice" },
@@ -149,6 +179,7 @@ function choicePanel(app: AppController, picked: PickedBackupFolder, choice: Cho
     }
     case "restore-or-cancel":
       body = [
+        heading,
         side(backupTitle, choice.backup, false),
         h("p", { class: "restore__warning" }, "Obnovit: data se načtou ze zálohy a aplikace do této složky začne zálohovat."),
       ];
@@ -167,7 +198,6 @@ function choicePanel(app: AppController, picked: PickedBackupFolder, choice: Cho
   return h(
     "div",
     { class: "restore__panel", role: "group", "aria-label": "Složka už obsahuje zálohu" },
-    h("p", {}, h("strong", {}, `Ve složce ${picked.name} už je záloha.`)),
     ...body,
     h("div", { class: "restore__actions" }, ...actions),
   );
@@ -184,9 +214,13 @@ function side(title: string, doc: Doc, newer: boolean): HTMLElement {
   );
 }
 
-/** The folder becomes the Backup folder and gets the current state at once. */
+/**
+ * The folder becomes the Backup folder and gets the current state at once;
+ * nothing is written while stored data is unreadable.
+ */
 async function adopt(app: AppController, picked: PickedBackupFolder): Promise<boolean> {
-  const ok = await useBackupFolder(picked, serializeDocument(app.doc), app.context().now);
+  const text = app.status.kind === "ok" ? serializeDocument(app.doc) : null;
+  const ok = await useBackupFolder(picked, text, app.context().now);
   if (!ok) {
     await cancelPick(picked);
     showToast(FOLDER_NOT_SAVED, "error");

@@ -5,6 +5,7 @@ import {
   newerSide,
   nothingToLose,
   pickOutcome,
+  preImportCopyNeeded,
   serializeDocument,
   type CommandContext,
   type Doc,
@@ -97,6 +98,31 @@ describe("pick outcome for the folder's zaloha.json", () => {
   });
 });
 
+// While stored data is unreadable (`current` null) a pick must never
+// overwrite a Backup: the app has nothing readable to write there.
+describe("pick outcome while stored data is unreadable", () => {
+  it("uses the folder when zaloha.json is missing", () => {
+    expect(pickOutcome({ kind: "missing" }, null, ctx)).toEqual({ kind: "use-folder", reason: "missing" });
+  });
+
+  it("offers only restore or cancel for a valid Backup, even the default document", () => {
+    for (const backup of [doc({ sessions: [session] }), doc()]) {
+      expect(pickOutcome({ kind: "found", text: serializeDocument(backup) }, null, ctx)).toEqual({
+        kind: "restore-or-cancel",
+        backup,
+      });
+    }
+  });
+
+  it.each([
+    ["invalid JSON", { kind: "found", text: "{ not json" }, "Data nejsou platný JSON."],
+    ["a newer version", { kind: "found", text: JSON.stringify({ ...doc(), schemaVersion: 99 }) }, "Záloha je z novější verze aplikace"],
+    ["an unreadable file", { kind: "unreadable" }, "Soubor nejde přečíst."],
+  ] as const)("offers only cancel for %s", (_case, file, message) => {
+    expect(pickOutcome(file, null, ctx)).toEqual({ kind: "cancel-only", message });
+  });
+});
+
 // Test 39: which side of the choice panel gets the `novější` tag.
 describe("novější tag", () => {
   const saved = (savedAt: string): Doc => doc({ savedAt });
@@ -141,6 +167,26 @@ describe("nothing to lose", () => {
 
   it("is false with any Session", () => {
     expect(nothingToLose(doc({ sessions: [session] }))).toBe(false);
+  });
+});
+
+// Whether a restore or "start empty" writes a pre-import copy, and so
+// whether the preview and the "start empty" panel mention it.
+describe("pre-import copy needed", () => {
+  it("is needed for data with something to lose", () => {
+    expect(preImportCopyNeeded(serializeDocument(doc({ sessions: [session] })))).toBe(true);
+  });
+
+  it("is not needed for the default document", () => {
+    expect(preImportCopyNeeded(serializeDocument(doc({ savedAt: "2026-12-14T09:12:00.000Z" })))).toBe(false);
+  });
+
+  it("is needed for unreadable stored text, so it is kept", () => {
+    expect(preImportCopyNeeded("{ not json")).toBe(true);
+  });
+
+  it("is not needed when storage couldn't be read at all, as there is no text to copy", () => {
+    expect(preImportCopyNeeded(null)).toBe(false);
   });
 });
 

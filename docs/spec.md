@@ -225,7 +225,7 @@ Removed in v2 (tab, list, Car editor, delete rules). The Battery lives in Nastav
 - Validation: price > 0 and ≤ 2 dp, capacity 1–200, losses 0–50, decimal comma accepted. Uložit disabled while invalid, error line above it. A valid price is required even when only the Battery changes.
 - Toast lists what changed: `Uloženo: cena 4,03 → 4,20 Kč/kWh, ztráty 12 → 10 %`; `Beze změny` when nothing changed.
 - **Záloha** card (prototype variant A), top to bottom:
-  1. **Status**: `Poslední záloha: 22. 12. 2026 14:05.` (`Zatím žádná automatická záloha.` before the first). When the last attempt failed, a **warning box** shows in its place (below).
+  1. **Status**: `Poslední záloha: 22. 12. 2026 14:05.` (`Zatím žádná automatická záloha.` before the first). When the last attempt failed, or the picked folder was found unavailable (also by the check at app start), a **warning box** shows in its place (below).
   2. **Folder line**: `Složka pro zálohy: <name> (<where>)`.
      - `Dokumenty/Nabijeni (v telefonu)` for the default folder.
      - `<name> (v telefonu)` for a picked folder on the phone, `<name> (<provider label>)` otherwise, e.g. `Nabito zálohy (Disk Google)`. The name alone when the provider is unknown.
@@ -282,6 +282,7 @@ Removed in v2 (tab, list, Car editor, delete rules). The Battery lives in Nastav
     - **write failed**: the folder looks fine, so the error is likely transient.
   - On every failure: toast `Zálohu se nepodařilo uložit. Data v aplikaci jsou uložená.` and the warning box in the Záloha card ([§5.5](#55-nastavení)). No banner.
   - **Retry** on every next change and **at app start** when the last attempt failed. No background job.
+  - **At app start** a picked folder is checked with `check(uri)` first. Unavailable (e.g. after device-to-device transfer) → flagged as **unavailable** (warning box, no failed-at time invented, no retry).
   - A successful SAF write is a successful Backup. Uploading is the provider app's job and the app doesn't track it.
 - **On-demand Backup**: "Sdílet zálohu" writes the JSON to the cache and opens the system share sheet (`@capacitor/share`). Nothing goes to the Backup folder.
 - **Pick flow** (`Vybrat složku pro zálohy` / `Změnit složku` / `Vybrat složku znovu`):
@@ -297,6 +298,7 @@ Removed in v2 (tab, list, Car editor, delete rules). The Battery lives in Nastav
      - **Valid, first run** (no Sessions) → the Backup's preview only, with the text `Obnovit: data se načtou ze zálohy a aplikace do této složky začne zálohovat.` and the buttons `Obnovit` / `Zrušit`. No overwrite.
      - **From a newer app version** → `Zálohu nejde obnovit: Záloha je z novější verze aplikace.` and `Zrušit` only.
      - **Unreadable or invalid** → `Zálohu nejde obnovit: <reason>` and `Přepsat aktuálními daty` / `Zrušit`, on a first run too.
+     - **While stored data is unreadable** the pick flow still runs (the way out when the picked folder is unavailable), but nothing is ever written over a Backup: missing → the folder becomes the Backup folder with nothing written; valid → `Obnovit` / `Zrušit` (pre-import copy of the unreadable data into the picked folder); newer, unreadable or invalid → `Zrušit` only.
   3. Buttons:
      - **Obnovit**: replace the data with the file as in Import below (pre-import copy into the picked folder unless there's nothing to lose). The folder becomes the Backup folder; write the current state.
      - **Přepsat**: the folder becomes the Backup folder; write the current state. No extra copy of the overwritten file.
@@ -305,7 +307,7 @@ Removed in v2 (tab, list, Car editor, delete rules). The Battery lives in Nastav
 - **Import** ("Obnovit ze zálohy" / "Obnovit ze souboru", any file through `<input type=file>`):
   - **Blocked while the picked folder is unavailable**: toast `Složka pro zálohy není dostupná, proto se nic nezměnilo. Vyberte složku znovu.`
   1. Parse + migrate.
-  2. Preview: `Nabíjení: 42 (doma 30, veřejně 12)` and `Období` (date range from–to). Nothing about Place, Operator or Rated power. The warning names the Backup folder: `Předtím se uloží do složky pro zálohy (<name>).`; left out when there's nothing to lose. The "Začít s prázdnými daty" panel likewise.
+  2. Preview: `Nabíjení: 42 (doma 30, veřejně 12)` and `Období` (date range from–to). Nothing about Place, Operator or Rated power. The warning names the Backup folder: `Předtím se uloží do složky pro zálohy (<name>).`; left out when no copy is written (nothing to lose, or stored data that couldn't be read at all). The "Začít s prázdnými daty" panel likewise.
   3. Confirm.
   4. Write the current data to `zaloha-pred-importem-YYYY-MM-DD-HHmmss.json` in the Backup folder; skipped when there's nothing to lose.
   5. **Replace** everything (never merge).
@@ -413,9 +415,10 @@ Backup folder (the pick-flow decision and the comparisons are pure core function
     - valid and different with Sessions → choice;
     - valid on a first run → restore or cancel only;
     - `schemaVersion` higher than known → cancel only;
-    - invalid JSON or wrong `format` → overwrite or cancel, also on a first run.
+    - invalid JSON or wrong `format` → overwrite or cancel, also on a first run;
+    - while stored data is unreadable: missing → use the folder, valid → restore or cancel only, anything else → cancel only.
 39. `novější` tag: the side with the later `savedAt`; an unparseable `savedAt` counts as older.
-40. Nothing to lose: the default document → true (also with a different `savedAt`); a set price, a changed Battery or any Session → false.
+40. Nothing to lose: the default document → true (also with a different `savedAt`); a set price, a changed Battery or any Session → false. Pre-import copy needed: unreadable stored text → true, no stored text → false.
 41. File names unchanged: `zaloha.json`, `zaloha-2026-12.json`, `zaloha-pred-importem-2026-12-22-143005.json`.
 
 Existing tests that build v2 documents or Public Sessions use v3 shapes.

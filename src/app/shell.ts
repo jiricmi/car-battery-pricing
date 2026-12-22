@@ -1,5 +1,6 @@
 import type { AppController } from "./controller.ts";
 import { h } from "./dom.ts";
+import { releaseAbandonedPick } from "./pick-backup-folder.ts";
 import {
   back,
   currentRoute,
@@ -72,6 +73,8 @@ export function startShell({ root, tabs, onExit, app }: ShellOptions): Navigator
     const screen = page ?? tabs.find((candidate) => candidate.tab === state.tab);
     banner.replaceChildren(storageBanner(app) ?? "");
     content.replaceChildren(screen ? screen.render(ctx) : "");
+    // A pick flow's choice panel dropped by this render gives up its grant.
+    void releaseAbandonedPick();
 
     tabBar.hidden = !isTabBarVisible(state);
     root.classList.toggle("has-tab-bar", isTabBarVisible(state));

@@ -10,9 +10,10 @@ import {
   formatDateTime,
   formatDay,
   loadDocument,
-  nothingToLose,
   preImportBackupFile,
+  preImportCopyNeeded,
   restoreBackup,
+  serializeDocument,
   SESSION_KIND_IN_TEXT,
   startEmpty,
   type BackupSummary,
@@ -29,18 +30,19 @@ import { twoStepButton } from "./two-step-button.ts";
  * document). Unreadable stored text is always kept.
  */
 export const keepPreImportCopy: KeepCopy = async (text, now) => {
-  const current = loadDocument(text, { now, newId: () => "" });
-  if (current.ok && nothingToLose(current.doc)) return { ok: true };
+  if (!preImportCopyNeeded(text)) return { ok: true };
   return writeToBackupFolder(preImportBackupFile(now), text);
 };
 
 /**
  * `<subject> do složky pro zálohy (<name>).` for the import preview and
- * "start empty"; `null` when there's nothing to lose, so no copy is kept.
- * While stored data is unreadable `app.doc` is only a placeholder.
+ * "start empty"; `null` when `replace` will write no copy: nothing to
+ * lose, or storage couldn't be read at all (no text to copy). While
+ * stored data is unreadable `app.doc` is only a placeholder.
  */
 function preImportNote(app: AppController, subject = "Předtím se uloží"): string | null {
-  if (app.status.kind === "ok" && nothingToLose(app.doc)) return null;
+  const text = app.status.kind === "ok" ? serializeDocument(app.doc) : app.status.text;
+  if (!preImportCopyNeeded(text)) return null;
   return `${subject} do složky pro zálohy (${backupFolderView(backupFolder()).name}).`;
 }
 

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { backupStatusAfter, backupStatusView, type BackupStatus, type PickedBackupFolder } from "./index.ts";
+import {
+  backupStatusAfter,
+  backupStatusAfterCheck,
+  backupStatusView,
+  type BackupStatus,
+  type PickedBackupFolder,
+} from "./index.ts";
 
 const success = new Date(2026, 11, 22, 14, 5);
 const failure = new Date(2026, 11, 22, 18, 30);
@@ -110,6 +116,39 @@ describe("Backup status after an attempt", () => {
   it("classifies a failed write to a picked folder that is no longer available as unavailable", () => {
     expect(backupStatusAfter(status(), { ok: false, folder: "unavailable" }, now)).toEqual(
       status({ failedAt: now, failureKind: "unavailable" }),
+    );
+  });
+});
+
+// At app start a picked folder is checked: D2D copies Preferences but not the grant.
+describe("Backup status after checking the picked folder at start", () => {
+  it("flags an unavailable folder without inventing a failed attempt", () => {
+    const checked = backupStatusAfterCheck(status({ lastSuccessAt: success }), false);
+    expect(checked).toEqual(status({ lastSuccessAt: success, failureKind: "unavailable" }));
+    expect(backupStatusView(checked, drive)).toEqual({
+      kind: "warning",
+      title: "Složka pro zálohy není dostupná.",
+      text:
+        "Aplikace už nemá přístup ke složce Nabito zálohy (Disk Google). " +
+        "Poslední záloha: 22. 12. 2026 14:05. Data v aplikaci jsou uložená.",
+      pickLabel: "Vybrat složku znovu",
+    });
+  });
+
+  it("keeps the failed-at time of an earlier failed attempt", () => {
+    expect(backupStatusAfterCheck(status({ failedAt: failure, failureKind: "write-failed" }), false)).toEqual(
+      status({ failedAt: failure, failureKind: "unavailable" }),
+    );
+  });
+
+  it("leaves the status as it was when the folder is available", () => {
+    const failed = status({ lastSuccessAt: success, failedAt: failure, failureKind: "write-failed" });
+    expect(backupStatusAfterCheck(failed, true)).toEqual(failed);
+  });
+
+  it("drops an earlier unavailable flag with no failed attempt once the folder is available again", () => {
+    expect(backupStatusAfterCheck(status({ lastSuccessAt: success, failureKind: "unavailable" }), true)).toEqual(
+      status({ lastSuccessAt: success }),
     );
   });
 });
