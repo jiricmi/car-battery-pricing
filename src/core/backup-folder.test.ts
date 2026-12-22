@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   backupFolderView,
   loadDocument,
+  newerSide,
   pickOutcome,
   serializeDocument,
   type CommandContext,
@@ -92,6 +93,32 @@ describe("pick outcome for the folder's zaloha.json", () => {
       kind: "overwrite-or-cancel",
       message: "Soubor nejde přečíst.",
     });
+  });
+});
+
+// Test 39: which side of the choice panel gets the `novější` tag.
+describe("novější tag", () => {
+  const saved = (savedAt: string): Doc => doc({ savedAt });
+
+  it("tags the Backup when it was saved later", () => {
+    expect(newerSide(saved("2026-12-22T18:31:00.000Z"), saved("2026-12-14T09:12:00.000Z"))).toBe("backup");
+  });
+
+  it("tags the app's data when it was saved later", () => {
+    expect(newerSide(saved("2026-12-14T09:12:00.000Z"), saved("2026-12-22T18:31:00.000Z"))).toBe("current");
+  });
+
+  it("tags neither when both were saved at the same time", () => {
+    expect(newerSide(saved("2026-12-22T18:31:00.000Z"), saved("2026-12-22T18:31:00.000Z"))).toBeNull();
+  });
+
+  it("counts an unparseable savedAt as older", () => {
+    expect(newerSide(saved("yesterday"), saved("2026-12-14T09:12:00.000Z"))).toBe("current");
+    expect(newerSide(saved("2026-12-14T09:12:00.000Z"), saved(""))).toBe("backup");
+  });
+
+  it("tags neither when no savedAt parses", () => {
+    expect(newerSide(saved("yesterday"), saved(""))).toBeNull();
   });
 });
 

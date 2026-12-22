@@ -19,6 +19,7 @@ export {
 } from "./backup-files.ts";
 export {
   backupFolderView,
+  newerSide,
   pickOutcome,
   type BackupFolderView,
   type FolderBackupFile,
