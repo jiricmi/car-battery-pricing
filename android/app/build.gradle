@@ -43,6 +43,8 @@ android {
         versionCode 3
         versionName "1.2"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        // THROWAWAY (#111): ML Kit ships native libs per ABI; the Pixel 9a is arm64.
+        ndk { abiFilters 'arm64-v8a' }
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
@@ -60,6 +62,11 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // THROWAWAY (#111): installs next to the real app, never over it.
+            applicationIdSuffix ".ocrcheck"
+            versionNameSuffix "-ocrcheck"
+        }
         release {
             signingConfig signingConfigs.release
             minifyEnabled true
@@ -74,6 +81,8 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    // THROWAWAY (#111): candidate from #108, bundled Latin model.
+    implementation 'com.google.mlkit:text-recognition:16.0.1'
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

@@ -25,6 +25,12 @@
 
         </activity>
 
+        <!-- THROWAWAY (#111): ML Kit initialised lazily by ReceiptOcrPlugin. -->
+        <provider
+            android:name="com.google.mlkit.common.internal.MlKitInitProvider"
+            android:authorities="${applicationId}.mlkitinitprovider"
+            tools:node="remove" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -42,6 +48,9 @@
 
     <!-- Capacitor 8 added INTERNET (9 no longer does); kept so no library can add it back. The app never reaches the network. -->
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+
+    <!-- THROWAWAY (#111): merged by ML Kit (Firebase datatransport telemetry). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <!-- androidx.core adds this for ContextCompat.registerReceiver with
          RECEIVER_NOT_EXPORTED below Android 13. Nothing in the app calls it
