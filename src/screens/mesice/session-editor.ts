@@ -60,7 +60,7 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
   const save = h("button", { class: "button button--primary", type: "button" }, "Uložit");
   const modeFields = h("div", { class: "session-editor__fields" });
   // Kept in the draft while switched to Home; saved as Home they are dropped.
-  const publicDetails = publicDetailsView({
+  const { element: publicDetails } = publicDetailsView({
     idPrefix: "session",
     // Operators and Places ordered by use in all Sessions, the edited one included as stored.
     doc: ctx.app.doc,

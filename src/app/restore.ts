@@ -21,6 +21,7 @@ import {
 } from "../core/index.ts";
 import type { AppController, KeepCopy } from "./controller.ts";
 import { h } from "./dom.ts";
+import { pickFile } from "./pick-file.ts";
 import { showToast } from "./toast.ts";
 import { twoStepButton } from "./two-step-button.ts";
 
@@ -65,6 +66,9 @@ export function restoreFromBackup(app: AppController, label = "Obnovit ze záloh
       showToast(FOLDER_UNAVAILABLE, "error");
       return;
     }
+    // No `accept` filter: Android greys out Backups that chat or mail apps
+    // saved as `application/octet-stream`, and the core rejects anything
+    // that isn't a Backup anyway.
     const file = await pickFile();
     if (!file) return;
 
@@ -183,24 +187,4 @@ export function rejection(message: string): HTMLElement {
 export function savedAt(iso: string): string {
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? iso : formatDateTime(date);
-}
-
-/**
- * Opens the system file picker. No `accept` filter: Android greys out
- * Backups that chat or mail apps saved as `application/octet-stream`, and
- * the core rejects anything that isn't a Backup anyway. Resolves `null`
- * when the picker is closed without a file (where the WebView reports it).
- */
-function pickFile(): Promise<File | null> {
-  return new Promise((resolve) => {
-    const input = h("input", { type: "file", hidden: true });
-    const done = (file: File | null): void => {
-      input.remove();
-      resolve(file);
-    };
-    input.addEventListener("change", () => done(input.files?.[0] ?? null), { once: true });
-    input.addEventListener("cancel", () => done(null), { once: true });
-    document.body.append(input);
-    input.click();
-  });
 }
