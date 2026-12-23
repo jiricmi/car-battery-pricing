@@ -37,7 +37,8 @@ export function pastDateError(date: string, now: Date): string | null {
   return null;
 }
 
-function isCalendarDate(date: string): boolean {
+/** A real day written as "YYYY-MM-DD". */
+export function isCalendarDate(date: string): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
   if (!match) return false;
   const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];

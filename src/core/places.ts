@@ -46,6 +46,11 @@ export function prefillFromPlace(doc: Doc, place: string, details: PublicDetails
   return prefilled;
 }
 
+/** The spelling of an earlier Place equal by Matching, or `null`. */
+export function earlierPlace(doc: Doc, place: string): string | null {
+  return knownPlaces(doc).get(matchingKey(place))?.latest.place ?? null;
+}
+
 /** The distinct Places of the Public Sessions, by Matching key; `latest` gives the spelling, Operator and Rated power. */
 function knownPlaces(doc: Doc): Map<string, Usage> {
   return usageByMatching(doc, (session) => session.place);
