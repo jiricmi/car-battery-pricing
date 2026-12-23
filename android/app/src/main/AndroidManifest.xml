@@ -34,6 +34,13 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+
+        <!-- Removed so ML Kit does nothing at app start; ReceiptOcrPlugin
+             initialises it on the first Receipt (ADR 0003). -->
+        <provider
+            android:name="com.google.mlkit.common.internal.MlKitInitProvider"
+            android:authorities="${applicationId}.mlkitinitprovider"
+            tools:node="remove" />
     </application>
 
     <!-- No permissions at all (ADR 0003, checked on the built APK by
@@ -42,6 +49,9 @@
 
     <!-- Capacitor 8 added INTERNET (9 no longer does); kept so no library can add it back. The app never reaches the network. -->
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+
+    <!-- Merged in by ML Kit for its telemetry; OCR works without it. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <!-- androidx.core adds this for ContextCompat.registerReceiver with
          RECEIVER_NOT_EXPORTED below Android 13. Nothing in the app calls it
