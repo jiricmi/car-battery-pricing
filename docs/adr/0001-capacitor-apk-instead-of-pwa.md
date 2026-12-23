@@ -1,5 +1,7 @@
 # Capacitor APK installed via ADB instead of a PWA
 
+> Partly superseded by [ADR 0005](0005-apk-on-github-releases.md): the APK is also published on GitHub Releases, so ADB is no longer the only way to install it. Still no web hosting.
+
 The brief asks for a PWA. But the user doesn't want the app hosted anywhere, not even as a static site (e.g. Pages), and a PWA can't be installed or updated without hosting. The source code is public on GitHub; that doesn't count as hosting. So we wrap the app in an APK with Capacitor and install and update it via ADB (`adb install -r`, over USB or Wi-Fi) from a laptop. Details: research on [#2](https://github.com/jiricmi/car-battery-pricing/issues/2).
 
 ## Considered Options

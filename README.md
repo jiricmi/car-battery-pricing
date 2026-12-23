@@ -4,9 +4,27 @@ Offline Android app **Nabito** for logging electric car charging at home and at 
 
 Planning happens in [GitHub Issues](https://github.com/jiricmi/car-battery-pricing/issues/1); the detailed spec is [`docs/spec.md`](docs/spec.md), terms are in [`GLOSSARY.md`](GLOSSARY.md), decisions in [`docs/adr/`](docs/adr/).
 
-The app is a TypeScript + Vite web app wrapped in a Capacitor APK. It is built on the laptop and installed over ADB; it is not hosted or published anywhere ([ADR 0001](docs/adr/0001-capacitor-apk-instead-of-pwa.md)).
+The app is a TypeScript + Vite web app wrapped in a Capacitor APK. It is built and signed on the laptop, installed over ADB, and published only on [GitHub Releases](https://github.com/jiricmi/car-battery-pricing/releases) ([ADR 0001](docs/adr/0001-capacitor-apk-instead-of-pwa.md), [ADR 0005](docs/adr/0005-apk-on-github-releases.md)).
 
 Issues are welcome; pull requests only after agreeing on them in an issue. See [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+## Install
+
+Download the APK from the [latest release](https://github.com/jiricmi/car-battery-pricing/releases/latest) and open it on the phone. I make the app for myself: it comes as is, with no promise of support or updates.
+
+- Needs Android 8 or newer on a 64-bit ARM phone (`arm64-v8a`). The UI is in Czech.
+- Android asks you to allow installing from the browser or file manager you opened the APK with.
+- The app is not registered for [Android developer verification](https://developer.android.com/developer-verification). Where Google enforces it (globally from 2027), the APK can only be installed over [ADB](#install-on-the-phone) or after turning on Android's one-time "advanced flow" for unverified apps.
+- The app has no network access, so it can't tell you about a new version. On GitHub use *Watch → Custom → Releases*, or an app such as [Obtainium](https://github.com/ImranR98/Obtainium).
+- Install a new version over the old one. **Uninstalling wipes the data**, so check you have a Backup first.
+
+To check that an APK is mine, run `apksigner verify --print-certs <apk>`; the certificate SHA-256 must be:
+
+```text
+40c2af2f55e5c47be6e8b5d63c85e487db5fa0bce9dfe3ec6d6b3b55d97625e0
+```
+
+Licenses of the bundled libraries are in [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt).
 
 ## Disclaimer
 
@@ -127,6 +145,24 @@ npm run android:release
 This builds the web app, syncs it into `android/` and runs `./gradlew assembleRelease`. The APK is `android/app/build/outputs/apk/release/app-release.apk`.
 
 For an update, raise `versionCode` (and `versionName`) in `android/app/build.gradle` before building. Nastavení shows both at the bottom, read from the installed APK; `package.json` mirrors `versionName` but nothing reads it.
+
+## Publish a release
+
+Releases are built and signed on the laptop, never in CI ([ADR 0005](docs/adr/0005-apk-on-github-releases.md)).
+
+1. Raise `versionCode` and `versionName`, merge to `main` and wait for CI.
+2. Write the release notes in English, a few points about what changed for the user, e.g. in `.scratch/notes.md` (ignored by git).
+3. On an up-to-date `main`, in the devShell, with `gh` logged in:
+
+   ```sh
+   npm run release -- .scratch/notes.md
+   ```
+
+   It checks that `main` is clean, pushed and green in CI and that the version is new, then runs the tests, builds the APK, checks it (CSP, permissions, certificate, version, license notices) and uploads it as a **draft**.
+4. Install the APK with the `adb` command it prints and try it on the phone.
+5. Publish the draft on GitHub. That creates the tag `v<versionName>`. Releases are immutable: a published APK can't be replaced, a fix needs a new version.
+
+If the license notices are out of date (after a dependency update), run `npm run notices` and commit `THIRD_PARTY_NOTICES.txt`.
 
 ## Install on the phone
 

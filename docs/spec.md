@@ -6,12 +6,12 @@ Terms in **bold** are defined in [`GLOSSARY.md`](../GLOSSARY.md). Decisions behi
 
 ## 1. Platform and toolchain
 
-- **Capacitor APK** (Capacitor 9), installed and updated from the laptop via ADB (`adb install -r`, USB or Wi-Fi). No hosting of any kind. [ADR 0001](adr/0001-capacitor-apk-instead-of-pwa.md)
+- **Capacitor APK** (Capacitor 9), installed and updated from the laptop via ADB (`adb install -r`, USB or Wi-Fi), or from the APK on GitHub Releases, as is. No web hosting. [ADR 0001](adr/0001-capacitor-apk-instead-of-pwa.md), [ADR 0005](adr/0005-apk-on-github-releases.md)
 - Signed with our own **release keystore**, kept outside the repo and backed up. Never the debug keystore.
 - **TypeScript** (`strict: true`) + **Vite** (`vanilla-ts`, no UI framework, no PWA plugin). `dist/` = Capacitor `webDir`. `npm run build` = `tsc --noEmit && vite build`. [ADR 0002](adr/0002-typescript-vite-instead-of-no-build.md)
 - **Dev environment**: `flake.nix` devShell with Node 24, JDK 21 (Capacitor 9 compiles with Java 21), Android SDK (nixpkgs `androidenv`; fallback: manual `cmdline-tools`), `adb`, TS language server. No ESLint; Prettier optional.
 - **Tests**: Vitest, pure domain logic only (no DOM, no Capacitor imports in tested modules). UI and Android build verified by hand ([§10](#10-verify-on-device)).
-- **CI**: GitHub Actions (`.github/workflows/ci.yml`, hardened per spec [#28](https://github.com/jiricmi/car-battery-pricing/issues/28)): job `web` builds, checks the CSP and runs Vitest; job `android` builds an unsigned debug APK and checks it requests no permissions ([ADR 0003](adr/0003-no-network-access-apk-requests-no-permissions.md)). The signed release APK is built only locally (signing key stays off CI).
+- **CI**: GitHub Actions (`.github/workflows/ci.yml`, hardened per spec [#28](https://github.com/jiricmi/car-battery-pricing/issues/28)): job `web` builds, checks the CSP and runs Vitest; job `android` builds an unsigned debug APK and checks it requests no permissions ([ADR 0003](adr/0003-no-network-access-apk-requests-no-permissions.md)). The signed release APK is built only locally (signing key stays off CI); `npm run release` uploads it as a draft GitHub Release ([ADR 0005](adr/0005-apk-on-github-releases.md)).
 - Capacitor plugins: `@capacitor/preferences`, `@capacitor/filesystem`, `@capacitor/share`, `@capacitor/app` (back button).
 - A small **local Capacitor plugin** (Java, in `android/app/src/main/java/…`) for the Storage Access Framework, used for the **Backup folder** ([§6](#6-backup-and-import)):
   - `pick()`: opens `ACTION_OPEN_DOCUMENT_TREE` and takes a persistable read + write grant. Returns the tree URI, the folder's display name and where it is (`phone` for `com.android.externalstorage.documents`, otherwise the provider app's label, e.g. `Disk Google`; omitted when unknown), or `cancelled`.
@@ -560,7 +560,7 @@ Removed with their code (v1): invoice price tests, Car tests (add / edit / delet
 
 ## 9. Done when: README
 
-How to enter the devShell, run the dev server (`npm run dev` in a desktop browser), run tests, build the APK with the release keystore, install/update via `adb install -r` (USB and Wi-Fi pairing), and back up the keystore. No publishing/hosting instructions.
+How to enter the devShell, run the dev server (`npm run dev` in a desktop browser), run tests, build the APK with the release keystore, install/update via `adb install -r` (USB and Wi-Fi pairing), back up the keystore, install from GitHub Releases, and publish a release. No web hosting instructions.
 
 Once Receipts ship, also: the `ReceiptOcr` plugin, that the APK is `arm64-v8a` only, and next to the no-network-access claim that reading a Receipt uses Google ML Kit on the phone and Google Play services then send anonymous usage metrics about it to Google, never the Receipt or the data in the app. The app itself still has no network access. Link to [ADR 0003](adr/0003-no-network-access-apk-requests-no-permissions.md).
 
@@ -624,7 +624,7 @@ Receipt (the parser rules were already checked by the user on real Receipts with
 | Single page | Tabs `Zápis / Měsíce / Nastavení` (v1 also had Auta) | [Screen structure and navigation](https://github.com/jiricmi/car-battery-pricing/issues/12), [Car in Nastavení](https://github.com/jiricmi/car-battery-pricing/issues/53) |
 | Delete button in the month list | Delete in the Session editor | [Session editing UI](https://github.com/jiricmi/car-battery-pricing/issues/10) |
 | "Data survives a page reload" | Survives app restart and `adb install -r` (device check) | Platform change |
-| "How to publish on GitHub Pages" | README: build + ADB install | [ADR 0001](adr/0001-capacitor-apk-instead-of-pwa.md) |
+| "How to publish on GitHub Pages" | README: build + ADB install, GitHub Releases | [ADR 0001](adr/0001-capacitor-apk-instead-of-pwa.md), [ADR 0005](adr/0005-apk-on-github-releases.md) |
 | v1: home charging only, paying the supply owner | Home and Public Sessions, cost overview only; settlements outside the app | [Map v2](https://github.com/jiricmi/car-battery-pricing/issues/49), [Zápis layout](https://github.com/jiricmi/car-battery-pricing/issues/50) |
 | v1: Payments, Outstanding (Zbývá zaplatit), month statuses, Vyrovnat | Removed; migration drops Payments | [Map v2](https://github.com/jiricmi/car-battery-pricing/issues/49), [v2 shape and migration](https://github.com/jiricmi/car-battery-pricing/issues/54), [ADR 0004](adr/0004-cost-overview-only-v2-drops-payments.md) |
 | v1: Cars (Auta tab, Car editor, Car select, `carId`) | One Battery (cap, loss, no name) in Nastavení; migration keeps the last-used Car's values | [Car in Nastavení](https://github.com/jiricmi/car-battery-pricing/issues/53), [v2 shape and migration](https://github.com/jiricmi/car-battery-pricing/issues/54), [ADR 0004](adr/0004-cost-overview-only-v2-drops-payments.md) |

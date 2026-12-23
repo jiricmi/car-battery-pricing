@@ -52,6 +52,7 @@
               jdk
               android.androidsdk # includes platform-tools, i.e. adb
               pkgs.typescript-language-server
+              pkgs.unzip # scripts/third-party-notices.mjs
             ];
 
             ANDROID_HOME = sdk;
