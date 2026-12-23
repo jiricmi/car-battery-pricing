@@ -8,8 +8,9 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        // Local plugin, registered before the bridge starts.
+        // Local plugins, registered before the bridge starts.
         registerPlugin(BackupFolderPlugin.class);
+        registerPlugin(ReceiptOcrPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }
