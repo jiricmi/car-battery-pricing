@@ -122,4 +122,4 @@ run(
 
 console.log(`
 Draft ${tag} is ready. Before publishing it on GitHub, try this APK on the phone:
-  adb install -r ${apk}`);
+  adb install -r ${APK}`);
