@@ -29,6 +29,7 @@ function emptyDraft(kind: SessionKind, mode: SessionMode, now: Date): ZapisDraft
     kind,
     mode,
     date: localDate(now),
+    startedOn: localDate(now),
     note: "",
     p1: "",
     p2: "",

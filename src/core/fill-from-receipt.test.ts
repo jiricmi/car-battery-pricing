@@ -49,6 +49,7 @@ function emptyDraft(typed: Partial<ReceiptDraft> = {}): ReceiptDraft {
     publicKwh: "",
     amount: "",
     details: emptyPublicDetails(),
+    startedOn: TODAY,
     receiptNotes: {},
     ...typed,
   };
@@ -116,6 +117,11 @@ describe("Filling the draft from a Receipt (spec case 50)", () => {
     });
   });
 
+  it("says when the digits can't be trusted", () => {
+    const receipt = plain("Start 20.12.2026\nCelková částka 40947 CZK\nEnergie 40,95 kWh");
+    expect(notes(fill(emptyDraft(), receipt)).amount).toBe("○ Částku se nepodařilo spolehlivě přečíst.");
+  });
+
   it("leaves the kind, the Home inputs and the note alone", () => {
     const draft = fill(emptyDraft({ kind: "home", mode: "kwh", kwh: "12", note: "dovolená" }), sample.PRE_APP);
     expect(draft).toMatchObject({ kind: "home", mode: "kwh", kwh: "12", note: "dovolená", publicKwh: "19,24" });
@@ -153,6 +159,13 @@ describe("Filling the draft from a Receipt (spec case 50)", () => {
     const draft = fill(emptyDraft({ date: "", details: details({ operatorOther: true, powerOther: true }) }), sample.PRE_APP);
     expect(draft.date).toBe("2026-12-21");
     expect(draft.details).toMatchObject({ operator: "PRE", operatorOther: false, power: "22", powerOther: false });
+  });
+
+  it("fills in a date left on the day the form was started", () => {
+    const yesterday = emptyDraft({ date: "2026-12-22", startedOn: "2026-12-22" });
+    expect(fill(yesterday, sample.PRE_APP).date).toBe("2026-12-21");
+    expect(fill(yesterday, plain("Energie 12,00 kWh")).date).toBe("2026-12-22");
+    expect(fill({ ...yesterday, date: "2026-12-20" }, sample.PRE_APP).date).toBe("2026-12-20");
   });
 
   it("takes the offered value", () => {
@@ -222,6 +235,33 @@ describe("From history (spec case 49)", () => {
     expect(draft.details).toMatchObject({ place: "zelený park", operator: "Shell" });
   });
 
+  describe("when the user edits the Place", () => {
+    const filled = fill(emptyDraft(), plain("Energie 30,00 kWh\nZelený park"), doc);
+    const edit = (draft: ReceiptDraft, change: Partial<PublicDetailsDraft>) =>
+      withReceiptDraftEdit(draft, { details: { ...draft.details, ...change } });
+
+    it("clears the values and notes from history", () => {
+      const edited = edit(filled, { place: "Zelený park 2" });
+      expect(edited.details).toEqual(details({ place: "Zelený park 2" }));
+      expect(notes(edited)).toMatchObject({ operator: "○ Provozovatel na dokladu není.", power: "○ Výkon stanice na dokladu není." });
+      expect(edit(filled, { place: "" }).details).toEqual(emptyPublicDetails());
+      // Typing it back doesn't prefill.
+      expect(edit(edited, { place: PLACE }).details).toEqual(details({ place: PLACE }));
+    });
+
+    it("keeps them while the Place is still the same by Matching", () => {
+      const edited = edit(filled, { place: "zeleny  park " });
+      expect(edited.details).toMatchObject({ operator: "Shell", power: "11" });
+      expect(notes(edited)).toMatchObject({ operator: FROM_HISTORY, power: FROM_HISTORY });
+    });
+
+    it("keeps edited and typed ones and the Receipt's", () => {
+      expect(edit(edit(filled, { operator: "PRE" }), { place: "Lhota" }).details).toEqual(details({ place: "Lhota", operator: "PRE" }));
+      const typed = fill(emptyDraft({ details: details({ power: "50" }) }), plain("Energie 30,00 kWh\nZelený park\nCZ*PRE*E1234"), doc);
+      expect(edit(typed, { place: "Lhota" }).details).toMatchObject({ operator: "PRE", power: "50" });
+    });
+  });
+
   it("follows the Place when the Receipt's is taken", () => {
     const known = docWith({ place: "Lhota", operator: "ČEZ", power: "50" }, { place: PLACE, operator: "Shell" });
     const kept = fill(emptyDraft({ details: details({ place: "Lhota" }) }), plain("Energie 30,00 kWh\nStanice: Zelený park"), known);
@@ -235,7 +275,7 @@ describe("From history (spec case 49)", () => {
 
 describe("Receipts that fill in nothing (spec case 51)", () => {
   it("says why and gives no draft to replace the form with", () => {
-    expect(fillFromReceipt(docWith(), emptyDraft(), sample.MONTHLY_STATEMENT, NOW)).toEqual({
+    expect(fillFromReceipt(docWith(), emptyDraft(), sample.SEVERAL_SESSIONS, NOW)).toEqual({
       ok: false,
       error: "Na dokladu je víc nabíjení. Zapište je po jednom, třeba ze snímku detailu v aplikaci.",
     });

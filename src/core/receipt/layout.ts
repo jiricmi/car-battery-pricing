@@ -58,13 +58,17 @@ function groupIntoRows(lines: ReceiptLine[]): ReceiptLine[][] {
   return rows.map((row) => row.lines.sort((a, b) => a.box.left - b.box.left));
 }
 
-/** "41" and "kWh", or "30" and "96 kWh", read as two lines right next to each other are one. */
+/** "41" and "kWh", "30" and "96 kWh", or "9,90 Kč" and "/kWh", read as two lines right next to each other are one. */
 function joinSplitNumbers(row: ReceiptLine[]): ReceiptLine[] {
   const joined: ReceiptLine[] = [];
   for (const line of row) {
     const last = joined.at(-1);
     const close = last && line.box.left - last.box.right < 0.8 * (last.box.bottom - last.box.top);
-    if (last && close && /\d\s*$/.test(last.text) && /^\s*(\d|k\s?wh?\b|wh\b|k[cč¢]|czk)/i.test(line.text)) {
+    const continues =
+      last &&
+      ((/\d\s*$/.test(last.text) && /^\s*(\d|k\s?wh?\b|wh\b|k[cč¢]|czk)/i.test(line.text)) ||
+        (/(k[cč¢]|czk|wh)\s*$/i.test(last.text) && /^\s*\//.test(line.text)));
+    if (last && close && continues) {
       joined[joined.length - 1] = { text: `${last.text} ${line.text}`, box: { ...last.box, right: line.box.right } };
     } else joined.push(line);
   }
@@ -88,14 +92,17 @@ function isBareDate(plain: string): boolean {
 
 /**
  * The plain text that says what the cell's value means: its own line; when
- * that is just the value, with the nearest label to the left in its row,
- * else with the text right above.
+ * that is just the value, together with its label.
  */
 export function meaningOf(cell: Cell): string {
-  if (!isBareValue(cell.plain) && !isBareDate(cell.plain)) return cell.plain;
-  const isLabel = ({ plain }: Cell): boolean => (!isBareValue(plain) || !/\d/.test(plain)) && !isBareDate(plain) && /[a-z]/.test(plain);
-  const label = cell.row.slice(0, cell.row.indexOf(cell)).filter(isLabel).at(-1) ?? labelAbove(cell);
+  const label = isBareValue(cell.plain) || isBareDate(cell.plain) ? labelOf(cell) : undefined;
   return label ? `${label.plain} ${cell.plain}` : cell.plain;
+}
+
+/** The nearest label to the left in the cell's row, else the text right above. */
+export function labelOf(cell: Cell): Cell | undefined {
+  const isLabel = ({ plain }: Cell): boolean => (!isBareValue(plain) || !/\d/.test(plain)) && !isBareDate(plain) && /[a-z]/.test(plain);
+  return cell.row.slice(0, cell.row.indexOf(cell)).filter(isLabel).at(-1) ?? labelAbove(cell);
 }
 
 function labelAbove(cell: Cell): Cell | undefined {
@@ -108,6 +115,6 @@ function labelAbove(cell: Cell): Cell | undefined {
         cell.left < other.right,
     )
     .sort((a, b) => b.top - a.top)[0];
-  // A line with its own number labels that number, not this one ("Typ 2" is a name).
-  return above && !/\d/.test(above.plain.replace(/\btype? ?2\b/, "")) ? above : undefined;
+  // A line with its own number labels that number, not this one ("Typ 2" and "za 1 kWh" have none).
+  return above && !/\d/.test(above.plain.replace(/\btype? ?2\b|\b1 ?kwh\b/, "")) ? above : undefined;
 }

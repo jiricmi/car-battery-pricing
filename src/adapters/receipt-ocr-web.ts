@@ -5,7 +5,8 @@
 //   receiptOcrWeb.delayMs = 10000          how long reading takes
 //   receiptOcrWeb.text = { pages: [] }     other lines
 import { WebPlugin } from "@capacitor/core";
-import type { ReceiptOcrErrorCode, ReceiptOcrPluginApi, ReceiptText } from "./receipt-ocr-plugin.ts";
+import type { ReceiptText } from "../core/index.ts";
+import type { ReceiptOcrErrorCode, ReceiptOcrPluginApi } from "./receipt-ocr-plugin.ts";
 
 const line = (text: string, left: number, top: number, right: number): ReceiptText["pages"][number]["lines"][number] => ({
   text,

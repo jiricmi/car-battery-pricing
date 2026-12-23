@@ -63,25 +63,15 @@ export { isPickedOperator, operatorPicker, type OperatorPicker } from "./operato
 export { placeSuggestions, prefillFromPlace } from "./places.ts";
 
 // Reading a Receipt
-export type { ReceiptLine, ReceiptPage, ReceiptText } from "./receipt/layout.ts";
-export {
-  readReceipt,
-  type EmptyReason,
-  type Found,
-  type ReceiptField,
-  type ReceiptFields,
-  type ReceiptReading,
-} from "./receipt/read-receipt.ts";
+export type { ReceiptText } from "./receipt/layout.ts";
+export { readReceipt, RECEIPT_FIELDS, type ReceiptField } from "./receipt/read-receipt.ts";
 export {
   fillFromReceipt,
   receiptFailureText,
   takeOffered,
   withReceiptDraftEdit,
-  type FillResult,
   type ReceiptDraft,
-  type ReceiptFailure,
   type ReceiptNote,
-  type ReceiptNotes,
 } from "./receipt/fill-from-receipt.ts";
 
 // Session editor

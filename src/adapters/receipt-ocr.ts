@@ -1,9 +1,10 @@
-import { ReceiptOcrPlugin, type ReceiptOcrErrorCode, type ReceiptText } from "./receipt-ocr-plugin.ts";
+import type { ReceiptText } from "../core/index.ts";
+import { ReceiptOcrPlugin, type ReceiptOcrErrorCode } from "./receipt-ocr-plugin.ts";
 
-export type ReadReceiptResult = { ok: true; text: ReceiptText } | { ok: false; error: ReceiptOcrErrorCode };
+export type RecognizeReceiptResult = { ok: true; text: ReceiptText } | { ok: false; error: ReceiptOcrErrorCode };
 
 /** Reads the text of a picked image or PDF on the phone. Never throws. */
-export async function readReceipt(file: Blob): Promise<ReadReceiptResult> {
+export async function recognizeReceipt(file: Blob): Promise<RecognizeReceiptResult> {
   try {
     return { ok: true, text: await ReceiptOcrPlugin.recognize({ data: await toBase64(file) }) };
   } catch (error) {

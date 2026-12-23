@@ -20,12 +20,25 @@ const OTHER_LINES = [
   "zacatek", "konec", "start", "dokoncen", "ukoncen", "spusteni", "trvani", "doba", "duration", "datum", "tarif", "cena", "price",
   "celkem", "total", "castka", "energie", "energy", "vykon", "power", "baterie", "battery", "adresa", "address", "provozovatel",
   "operator", "zakaznik", "zakaznic", "vozidlo", "vehicle", "platba", "karta", "dekujeme",
+  "evse", "id", "cislo", "number", "kod", "identifik", "authoriz", "authoris", "autoriz", "prepaid", "payment", "refund", "balance",
+  "account", "invoice", "receipt", "www",
 ];
+/** What continues a station label into another one: "Místo plnění", "Station ID", "MÍSTO VYSTAVENÍ". */
+const LABEL_CONTINUED = [
+  "plneni", "vystaven", "urceni", "podnikani", "dodani", "platby", "id", "cislo", "number", "no", "kod", "code", "typ", "type", "address",
+  "adresa", "operator", "provozovatel", "owner", "status",
+];
+const COUNTRIES = /\b(ceska republika|czech republic|slovenska republika|slovak republic|cesko|czechia|slovensko|slovakia|polsko|poland|nemecko|germany|deutschland|rakousko|austria)\b/g;
+/** Words for any charger; alone they name none. */
+const CHARGER_WORDS = new Set("nabijecka nabijecky nabijeci dobijeci dobijecka stanice stojan stojanu bod bodu misto charger station point ev ac dc".split(" "));
 /** What a brand's own products and companies add to its name: "E.ON Drive", "Shell Recharge", "Tesla Model Y". */
 const BRAND_WORDS = new Set(
-  "drive recharge futurego charge charging mobility infrastructure app plus point plugee group distribuce prodej esco supercharger model s x y 3".split(" "),
+  (
+    "drive recharge futurego charge charging mobility infrastructure app plus point plugee group distribuce prodej esco supercharger model s x y 3 " +
+    "card cards fleet club clubsmart go move pay wallet bonus hold tax vat motors service services holding international europe eu cz sk com info"
+  ).split(" "),
 );
-const COMPANY = /\b(a\.?\s?s|s\.?\s?r\.?\s?o|gmbh|spol)\b/;
+const COMPANY = /\b(a\.?\s?s|s\.?\s?r\.?\s?o|v\.\s?o\.?\s?s|k\.\s?s|sp\.?\s?z\.?\s?o\.?\s?o|gmbh|spol|ltd|inc|llc|ag|kg)\b/;
 
 /**
  * The Place by the first rule that applies: a line equal to an earlier
@@ -79,24 +92,49 @@ function afterLabel(raw: string, labels: readonly string[]): string | null {
     const parts = label.split(" ");
     if (!parts.every((part, index) => sameButOneLetter(plainText(words[index]?.[0] ?? ""), part))) continue;
     const last = words[parts.length - 1];
-    if (last) return text.slice(last.index + last[0].length).replace(/^[\s:.\-–]+/, "");
+    if (!last) continue;
+    const rest = text.slice(last.index + last[0].length);
+    return isLabelContinued(rest) ? null : rest.replace(/^[\s:.\-–]+/, "");
   }
   return null;
 }
 
+/** The words after a station label belong to it, so it labels something else: "Místo plnění: …", "Stanice číslo 5". */
+function isLabelContinued(rest: string): boolean {
+  if (!/^\s+[\p{L}\p{N}]/u.test(rest)) return false;
+  const [next = ""] = wordsOf(plainText(rest));
+  return /^\s+\p{Ll}/u.test(rest) || /^[\p{L}\s]+:(?!\d)/u.test(rest) || hasKeyword(next, LABEL_CONTINUED);
+}
+
+/** The text starts with a station label that isn't one, see `isLabelContinued`. */
+function isOtherLabel(text: string): boolean {
+  const labels = PLACE_LABELS.flat().filter((label) => new RegExp(`^${label}\\b`).test(plainText(tidy(text))));
+  return labels.length > 0 && labels.every((label) => afterLabel(text, [label]) === null);
+}
+
 function startsWithOperator(name: string): boolean {
   const operator = builtInOperatorAtStart(name);
-  return operator !== null && isNameLike(name) && wordsOf(operator.rest).some((word) => !BRAND_WORDS.has(word));
+  return operator !== null && isNameLike(name) && ownWords(operator.rest).some((word) => !BRAND_WORDS.has(word));
+}
+
+/** The words that can tell one station from another. */
+function ownWords(plain: string): string[] {
+  return wordsOf(plain.replace(COUNTRIES, " ")).filter((word) => !CHARGER_WORDS.has(word));
 }
 
 /** The name on the line just above the EVSE ID, from its first line when it wraps. */
 function nameAbove(id: Cell): string | null {
+  const isName = (cell: Cell): boolean => {
+    const name = withoutIcon(cell.raw);
+    // "Label: value" and a brand alone ("E.ON Drive") name no station.
+    return isNameLike(name) && !name.includes(":") && (builtInOperatorAtStart(name) === null || startsWithOperator(name));
+  };
   const last = id.page
     .filter((cell) => cell.top < id.top && Math.abs(cell.left - id.left) < 3 * id.height && Math.abs(id.top - cell.bottom) < 2.5 * id.height)
     .sort((a, b) => b.top - a.top)
-    .find((cell) => isNameLike(withoutIcon(cell.raw)));
+    .find(isName);
   if (!last) return null;
-  const first = id.page.find((cell) => isNameLike(withoutIcon(cell.raw)) && wrappedCells(cell).includes(last));
+  const first = id.page.find((cell) => isName(cell) && wrappedCells(cell).includes(last));
   return nameFrom(first ?? last);
 }
 
@@ -130,12 +168,17 @@ function isNameLike(text: string): boolean {
   const plain = plainText(text);
   return (
     plain.replace(/[^a-z]/g, "").length >= 4 &&
+    ownWords(plain).length > 0 &&
+    // One word with digits is a code: "ABCD1".
+    !/^\S*\d\S*$/.test(plain) &&
+    !/@|\.(cz|sk|eu|com)\b/.test(plain) &&
     !COMPANY.test(plain) &&
     !hasEvseId(text) &&
     datesIn(plain).length === 0 &&
     !/\d\s*((kwh|kw|wh|kc|czk|min|h|hod|eur)\b|[%¢€$])|\d:\d/.test(plain) &&
     // Almost "detail", but common in station names.
     !hasKeyword(plain.replace(/\bretail\b/g, ""), OTHER_LINES) &&
+    !isOtherLabel(text) &&
     PLACE_LABELS.flat().every((label) => afterLabel(text, [label]) !== "")
   );
 }

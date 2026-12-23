@@ -77,8 +77,9 @@ export function canonicalOperator(typed: string): string {
 export function builtInOperatorAtStart(text: string): { name: string; rest: string } | null {
   const key = matchingKey(text);
   for (const { name } of BUILT_IN) {
-    // "E.ON", "EON" and "E ON" are the same name.
-    const spelled = new RegExp(`^${[...looseKey(name)].join("[\\s.·-]?")}(?![a-z0-9])`).exec(key);
+    // "E.ON", "EON" and "E ON" are the same name. "Pre-authorization" is just a word.
+    const end = name === "PRE" ? "(?![a-z0-9]|-[a-z])" : "(?![a-z0-9])";
+    const spelled = new RegExp(`^${[...looseKey(name)].join("[\\s.·-]?")}${end}`).exec(key);
     if (spelled) return { name, rest: key.slice(spelled[0].length) };
   }
   return null;

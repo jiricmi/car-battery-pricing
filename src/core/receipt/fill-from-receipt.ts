@@ -15,7 +15,7 @@ import { isBlank, parseDecimal } from "../parse.ts";
 import { prefillFromPlace } from "../places.ts";
 import { ratedPowerDraft } from "../public-details.ts";
 import type { ReceiptText } from "./layout.ts";
-import { readReceipt, type EmptyReason, type ReceiptField, type ReceiptFields } from "./read-receipt.ts";
+import { readReceipt, RECEIPT_FIELDS, type EmptyReason, type ReceiptField, type ReceiptFields } from "./read-receipt.ts";
 
 /** The note under a field after reading a Receipt; `text` is what it shows. */
 export type ReceiptNote =
@@ -30,8 +30,13 @@ export type ReceiptNote =
 
 export type ReceiptNotes = Partial<Record<ReceiptField, ReceiptNote>>;
 
-/** The Zápis draft with the notes of the last Receipt; `{}` before any and after logging. */
-export type ReceiptDraft = LogDraft & { receiptNotes: ReceiptNotes };
+/** The Zápis draft as a Receipt fills it in. */
+export type ReceiptDraft = LogDraft & {
+  /** The day the form was started, its default date: a date still on it isn't typed. */
+  startedOn: string;
+  /** The notes of the last Receipt; `{}` before any and after logging. */
+  receiptNotes: ReceiptNotes;
+};
 
 /** Why a Receipt fills in nothing; the last two are the file's, before any text is read. */
 export type ReceiptFailure = "nothing" | "several" | "password" | "unreadable";
@@ -47,8 +52,6 @@ const FAILURE_TEXTS: Record<ReceiptFailure, string> = {
 export function receiptFailureText(failure: ReceiptFailure): string {
   return FAILURE_TEXTS[failure];
 }
-
-const FIELDS: readonly ReceiptField[] = ["date", "publicKwh", "amount", "place", "operator", "power"];
 
 const FROM_RECEIPT = "✓ Z dokladu";
 const FROM_HISTORY = "↺ Podle posledního nabíjení na tomto místě";
@@ -78,7 +81,7 @@ function emptyText(field: ReceiptField, reason: EmptyReason): string {
     case "unclear":
       return UNCLEAR_TEXTS[field];
     case "unreadable":
-      return "○ Hodnotu kWh se nepodařilo spolehlivě přečíst.";
+      return `○ ${field === "amount" ? "Částku" : "Hodnotu kWh"} se nepodařilo spolehlivě přečíst.`;
     case "otherCurrency":
       return "○ Částka na dokladu není v Kč.";
     case "future":
@@ -98,16 +101,16 @@ export function fillFromReceipt(doc: Doc, draft: ReceiptDraft, receipt: ReceiptT
   const reading = readReceipt(doc, receipt, now);
   if (reading.outcome !== "read") return { ok: false, error: receiptFailureText(reading.outcome) };
   const today = localDate(now);
-  const values = asTyped(reading.fields);
+  const values = formValues(reading.fields);
 
   let filled: ReceiptDraft = { ...withoutFilledValues(draft, today), receiptNotes: {} };
-  for (const field of FIELDS) {
+  for (const field of RECEIPT_FIELDS) {
     const found = values[field];
     if ("reason" in found) {
       filled = withNote(filled, field, { kind: "empty", text: emptyText(field, found.reason) });
     } else if (!isTyped(filled, field, today)) {
       filled = withReceiptValue(filled, field, found.value);
-    } else if (isSameValue(filled, field, found.value)) {
+    } else if (FORM_FIELDS[field].same(FORM_FIELDS[field].get(filled), found.value)) {
       filled = withNote(filled, field, { kind: "receipt", text: FROM_RECEIPT, typed: true });
     } else {
       filled = withNote(filled, field, { kind: "offered", text: `Na dokladu je ${found.shown}.`, value: found.value });
@@ -128,25 +131,29 @@ export function takeOffered(doc: Doc, draft: ReceiptDraft, field: ReceiptField):
   return field === "place" ? withHistory(doc, withoutHistory(taken)) : taken;
 }
 
-/** The user changed something in the form: the fields with another value lose their notes. */
+/**
+ * The user changed something in the form: the fields with another value lose
+ * their notes. With another Place, the values from the old one's history go.
+ */
 export function withReceiptDraftEdit(draft: ReceiptDraft, change: Partial<LogDraft>): ReceiptDraft {
   const edited = { ...draft, ...change };
   const receiptNotes = { ...draft.receiptNotes };
-  for (const field of FIELDS) if (!sameField(draft, edited, field)) delete receiptNotes[field];
-  return { ...edited, receiptNotes };
+  for (const field of RECEIPT_FIELDS) if (!sameField(draft, edited, field)) delete receiptNotes[field];
+  const noted = { ...edited, receiptNotes };
+  return sameByMatching(draft.details.place, edited.details.place) ? noted : withoutHistory(noted);
 }
 
 function sameField(a: LogDraft, b: LogDraft, field: ReceiptField): boolean {
-  if (fieldValue(a, field) !== fieldValue(b, field)) return false;
+  if (FORM_FIELDS[field].get(a) !== FORM_FIELDS[field].get(b)) return false;
   if (field === "operator") return a.details.operatorOther === b.details.operatorOther;
   return field !== "power" || a.details.powerOther === b.details.powerOther;
 }
 
-/** A value as it goes into the form and as the offer shows it. */
-type TypedValue = { value: string; shown: string } | { reason: EmptyReason };
+/** The Receipt's value as it goes into the form and as the offer shows it. */
+type FormValue = { value: string; shown: string } | { reason: EmptyReason };
 
-/** The values read as they'd be typed; kWh rounded as it would be stored. */
-function asTyped(fields: ReceiptFields): Record<ReceiptField, TypedValue> {
+/** The values read, as they go into the form; kWh rounded as it would be stored. */
+function formValues(fields: ReceiptFields): Record<ReceiptField, FormValue> {
   const { date, publicKwh, amount, place, operator, power } = fields;
   return {
     date: date.value === null ? date : { value: date.value, shown: formatDay(date.value) },
@@ -161,34 +168,55 @@ function asTyped(fields: ReceiptFields): Record<ReceiptField, TypedValue> {
   };
 }
 
-function fieldValue(draft: LogDraft, field: ReceiptField): string {
-  switch (field) {
-    case "date":
-    case "publicKwh":
-    case "amount":
-      return draft[field];
-    case "place":
-    case "operator":
-    case "power":
-      return draft.details[field];
-  }
-}
+/** How a field is kept in the draft. */
+type FormField = {
+  get: (draft: LogDraft) => string;
+  /** With `value` as picked or typed. */
+  set: (draft: ReceiptDraft, value: string) => ReceiptDraft;
+  /** The value typed means the same as the Receipt's. */
+  same: (typed: string, value: string) => boolean;
+};
 
-/** With `value` as picked or typed; a Rated power that isn't a quick pick selects `jiný`. */
-function withField(draft: ReceiptDraft, field: ReceiptField, value: string): ReceiptDraft {
-  switch (field) {
-    case "date":
-    case "publicKwh":
-    case "amount":
-      return { ...draft, [field]: value };
-    case "place":
-      return { ...draft, details: { ...draft.details, place: value } };
-    case "operator":
-      return { ...draft, details: { ...draft.details, operator: value, operatorOther: false } };
-    case "power":
-      return { ...draft, details: { ...draft.details, ...ratedPowerDraft(parseDecimal(value)) } };
-  }
-}
+const sameNumber = (typed: string, value: string): boolean => parseDecimal(typed) === parseDecimal(value);
+
+const withDetails = (draft: ReceiptDraft, details: Partial<LogDraft["details"]>): ReceiptDraft => ({
+  ...draft,
+  details: { ...draft.details, ...details },
+});
+
+const FORM_FIELDS: Record<ReceiptField, FormField> = {
+  date: {
+    get: (draft) => draft.date,
+    set: (draft, date) => ({ ...draft, date }),
+    same: (typed, value) => typed === value,
+  },
+  publicKwh: {
+    get: (draft) => draft.publicKwh,
+    set: (draft, publicKwh) => ({ ...draft, publicKwh }),
+    same: sameNumber,
+  },
+  amount: {
+    get: (draft) => draft.amount,
+    set: (draft, amount) => ({ ...draft, amount }),
+    same: sameNumber,
+  },
+  place: {
+    get: (draft) => draft.details.place,
+    set: (draft, place) => withDetails(draft, { place }),
+    same: sameByMatching,
+  },
+  operator: {
+    get: (draft) => draft.details.operator,
+    set: (draft, operator) => withDetails(draft, { operator, operatorOther: false }),
+    same: (typed, value) => sameByMatching(canonicalOperator(typed), value),
+  },
+  power: {
+    get: (draft) => draft.details.power,
+    // One that isn't a quick pick selects `jiný`.
+    set: (draft, power) => withDetails(draft, ratedPowerDraft(parseDecimal(power))),
+    same: sameNumber,
+  },
+};
 
 function withNote(draft: ReceiptDraft, field: ReceiptField, note: ReceiptNote | undefined): ReceiptDraft {
   const receiptNotes = { ...draft.receiptNotes };
@@ -198,37 +226,21 @@ function withNote(draft: ReceiptDraft, field: ReceiptField, note: ReceiptNote | 
 }
 
 function withReceiptValue(draft: ReceiptDraft, field: ReceiptField, value: string): ReceiptDraft {
-  return withNote(withField(draft, field, value), field, { kind: "receipt", text: FROM_RECEIPT, typed: false });
+  return withNote(FORM_FIELDS[field].set(draft, value), field, { kind: "receipt", text: FROM_RECEIPT, typed: false });
 }
 
-/** The user filled the field in; a date still on today counts as not typed. */
-function isTyped(draft: LogDraft, field: ReceiptField, today: string): boolean {
-  const value = fieldValue(draft, field);
-  return !isBlank(value) && !(field === "date" && value === today);
-}
-
-function isSameValue(draft: LogDraft, field: ReceiptField, value: string): boolean {
-  const typed = fieldValue(draft, field);
-  switch (field) {
-    case "date":
-      return typed === value;
-    case "place":
-      return sameByMatching(typed, value);
-    case "operator":
-      return sameByMatching(canonicalOperator(typed), value);
-    case "publicKwh":
-    case "amount":
-    case "power":
-      return parseDecimal(typed) === parseDecimal(value);
-  }
+/** The user filled the field in; a date still on today or the form's default counts as not typed. */
+function isTyped(draft: ReceiptDraft, field: ReceiptField, today: string): boolean {
+  const value = FORM_FIELDS[field].get(draft);
+  return !isBlank(value) && !(field === "date" && (value === today || value === draft.startedOn));
 }
 
 /** Without what the last Receipt filled in, from it or from history; the date is back on today. */
 function withoutFilledValues(draft: ReceiptDraft, today: string): ReceiptDraft {
   const isFilled = (note: ReceiptNote | undefined): boolean =>
     note?.kind === "history" || (note?.kind === "receipt" && !note.typed);
-  return FIELDS.filter((field) => isFilled(draft.receiptNotes[field])).reduce(
-    (cleared, field) => withField(cleared, field, field === "date" ? today : ""),
+  return RECEIPT_FIELDS.filter((field) => isFilled(draft.receiptNotes[field])).reduce(
+    (cleared, field) => FORM_FIELDS[field].set(cleared, field === "date" ? today : ""),
     draft,
   );
 }
@@ -248,6 +260,6 @@ function withHistory(doc: Doc, draft: ReceiptDraft): ReceiptDraft {
 function withoutHistory(draft: ReceiptDraft): ReceiptDraft {
   return HISTORY_FIELDS.reduce((rest, field) => {
     const note = rest.receiptNotes[field];
-    return note?.kind === "history" ? withNote(withField(rest, field, ""), field, note.otherwise) : rest;
+    return note?.kind === "history" ? withNote(FORM_FIELDS[field].set(rest, ""), field, note.otherwise) : rest;
   }, draft);
 }

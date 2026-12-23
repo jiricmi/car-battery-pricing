@@ -53,14 +53,15 @@ export function publicDetailsView({ idPrefix, doc, details, onChange, notes }: P
     onChange(current);
   };
 
-  const operator = operatorField(idPrefix, doc, () => current, change, notes?.operator);
-  const ratedPower = ratedPowerInput(idPrefix, () => current, change, notes?.power);
+  const shared = { idPrefix, details: () => current, change };
+  const operator = operatorField({ ...shared, doc, note: notes?.operator });
+  const ratedPower = ratedPowerInput({ ...shared, note: notes?.power });
   // A tapped Place may prefill the Operator and Rated power.
   const onPrefilled = (): void => {
     operator.render();
     ratedPower.render();
   };
-  const place = placeInput(idPrefix, doc, () => current, change, onPrefilled, notes?.place);
+  const place = placeInput({ ...shared, doc, onPrefilled, note: notes?.place });
 
   return {
     element: h("div", { class: "public-details" }, place.element, operator.element, ratedPower.element),
@@ -77,6 +78,14 @@ export function publicDetailsView({ idPrefix, doc, details, onChange, notes }: P
 /** A part of the view that redraws from the current details. */
 type DetailsPart = { element: HTMLElement; render: () => void };
 
+type DetailsPartOptions = {
+  idPrefix: string;
+  /** The current details. */
+  details: () => PublicDetailsDraft;
+  change: (next: Partial<PublicDetailsDraft>) => void;
+  note: DetailNote | undefined;
+};
+
 /**
  * Místo: a text field and under it up to 3 Places from history (with nothing
  * typed the most used, while typing the matching ones). Tapping one fills
@@ -84,14 +93,14 @@ type DetailsPart = { element: HTMLElement; render: () => void };
  * never prefills. Only the chips redraw while typing, so the field keeps
  * its focus.
  */
-function placeInput(
-  idPrefix: string,
-  doc: Doc,
-  details: () => PublicDetailsDraft,
-  change: (next: Partial<PublicDetailsDraft>) => void,
-  onPrefilled: () => void,
-  note: DetailNote | undefined,
-): DetailsPart {
+function placeInput({
+  idPrefix,
+  doc,
+  details,
+  change,
+  onPrefilled,
+  note,
+}: DetailsPartOptions & { doc: Doc; onPrefilled: () => void }): DetailsPart {
   const placeId = `${idPrefix}-place`;
   const input = h("input", {
     class: "field__input",
@@ -104,6 +113,8 @@ function placeInput(
   const suggestions = h("div");
 
   const pick = (place: string): void => {
+    // First the Place alone: it may clear what came from another one's history (Zápis), then prefill what's empty.
+    change({ place });
     change(prefillFromPlace(doc, place, details()));
     render();
     onPrefilled();
@@ -135,13 +146,7 @@ function placeInput(
  * is hidden when collapsed) it stays expanded, so nothing jumps; a new view
  * (e.g. after logging) starts collapsed.
  */
-function operatorField(
-  idPrefix: string,
-  doc: Doc,
-  details: () => PublicDetailsDraft,
-  change: (next: Partial<PublicDetailsDraft>) => void,
-  note: DetailNote | undefined,
-): DetailsPart {
+function operatorField({ idPrefix, doc, details, change, note }: DetailsPartOptions & { doc: Doc }): DetailsPart {
   const groups = operatorGroups(doc);
   const labelId = `${idPrefix}-operator-label`;
   const otherId = `${idPrefix}-operator-other`;
@@ -225,12 +230,7 @@ function chipGroup(title: string | null, chips: HTMLElement[]): HTMLElement {
  * Tapping the selected chip again clears it. Only the chips redraw, so the
  * other inputs keep their focus.
  */
-function ratedPowerInput(
-  idPrefix: string,
-  details: () => PublicDetailsDraft,
-  change: (next: Partial<PublicDetailsDraft>) => void,
-  note: DetailNote | undefined,
-): DetailsPart {
+function ratedPowerInput({ idPrefix, details, change, note }: DetailsPartOptions): DetailsPart {
   const labelId = `${idPrefix}-power-label`;
   const content = h("div");
 

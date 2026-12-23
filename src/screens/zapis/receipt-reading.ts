@@ -2,18 +2,18 @@
 // the DOM like the draft, so it goes on across re-renders and tab switches;
 // the form shown last is told about every change.
 import type { AppController } from "../../app/controller.ts";
-import { readReceipt } from "../../adapters/receipt-ocr.ts";
+import { recognizeReceipt } from "../../adapters/receipt-ocr.ts";
 import { fillFromReceipt, receiptFailureText, type ReceiptText } from "../../core/index.ts";
 import { currentDraft, setDraft } from "./draft.ts";
 
-type ReceiptReading =
+type ReadingState =
   | { phase: "idle" }
   | { phase: "reading" }
   /** Read, but the form is on Doma: filled in once it's back on Veřejně. */
   | { phase: "waiting"; text: ReceiptText }
   | { phase: "failed"; error: string };
 
-let state: ReceiptReading = { phase: "idle" };
+let state: ReadingState = { phase: "idle" };
 /** The last reading started or cancelled; the result of any earlier one is dropped. */
 let latest = 0;
 let onChange: () => void = () => {};
@@ -36,7 +36,7 @@ export async function startReadingReceipt(app: AppController, file: Blob): Promi
   const reading = ++latest;
   state = { phase: "reading" };
   onChange();
-  const result = await readReceipt(file);
+  const result = await recognizeReceipt(file);
   if (reading !== latest) return;
   state = result.ok
     ? { phase: "waiting", text: result.text }

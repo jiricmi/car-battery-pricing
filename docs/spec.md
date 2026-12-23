@@ -154,20 +154,24 @@ General:
 
 **kWh**:
 
-- A number followed by `kWh` or `Wh` (÷ 1000), or next to a kWh label. `kW` and prices per kWh don't count.
-- Over 200 kWh, or stray digit groups (`3096 kWh`, `30 96 kWh`): a lost decimal point, ignored.
+- A number followed by `kWh` or `Wh` (÷ 1000), or next to a kWh label. `kW`, prices per kWh, averages and a car's consumption (`18,5 kWh/100 km`) don't count.
+- Over 200 kWh, or stray digit groups (`3096 kWh`, `30 96 kWh`): a lost decimal point, ignored. Another value no better labelled doesn't replace it, unless it has the same digits: the field stays empty.
 - Look-alike letters inside a decimal number are fixed (`27.6S` → 27,65).
 
 **Amount**:
 
 - Only in Kč / CZK, including misread `K¢`, `Kc`. 0 is a value (free charging).
 - `celkem`, `zaplaceno`, `k úhradě`, `účtováno`… add weight; `bez DPH`, `základ`, a VAT-only line, `blokace`, `uvolněno`… take it away. The sum of two other amounts (base + VAT) is the total. Under 2 or over 30 Kč/kWh loses weight.
+- Under 1 or over 60 Kč/kWh (0 Kč aside), over 6000 Kč, or an unusual price per kWh other than the one shown: misread, never the amount, and a worse labelled amount doesn't replace it.
+- A price per something (`Kč/kWh`, `Kč s DPH/kWh`, `Kč/min`, or a label such as `Cena/kWh`) is never the amount.
 - When the Receipt shows a price per kWh, the kWh and amount that fit it win.
 
 **Date**:
 
 - Formats: `d.m.yyyy`, `d.m.yy`, `yyyy-mm-dd`, `yyyy/mm/dd`, `d/m/yyyy`, Czech and English month names in either order (`prosince 21, 2026`).
 - Start of charging beats the end, issue and due dates. Of two neighbouring days the earlier one wins. Dates further apart with equal evidence leave it empty. Future dates are ignored.
+- A due date or a validity (`splatnost`, `platnost`) never fills the date, not even alone; a lone issue date does.
+- A time or a number after a day and month isn't a year (`21.12. 11.45`, `21.12. 19,24 kWh`).
 
 **Operator**, the first that applies, otherwise empty:
 
@@ -203,7 +207,9 @@ EVSE operator IDs, bundled next to the built-in Operator list (source, the ŘSD 
 
 A name wrapped onto the next line is joined, and a single misread character in front of it (an icon) is dropped. When the result equals an earlier Place by Matching, the earlier spelling is used.
 
-**Rated power**: only kW with a connector type, AC / DC or a `Výkon stanice` label (`Typ 2 · AC · 22 kW`). Average, peak and `Max. výkon` never count. Different values leave it empty.
+Never a Place: another label (`EVSE ID`, `Číslo nabíječky`), what follows a longer label (`Místo plnění`, `Station ID`), a company, a country alone, a brand with only its own products (`Shell Card`).
+
+**Rated power**: only kW with a connector type, AC / DC or a `Výkon stanice` label (`Typ 2 · AC · 22 kW`). Average (`Ø` too), peak and `Max. výkon` never count, nor any other `výkon` (`Nabíjecí výkon DC 48 kW` may be measured). Different values leave it empty.
 
 **From history**: when the Place in the form equals an earlier one by Matching, an Operator and Rated power still empty are filled as after tapping a Place chip (Prefill from a Place, above).
 
@@ -264,10 +270,12 @@ Only on Veřejně in Zápis, not in the Session editor. Values are read by the r
   | Amount in another currency | `○ Částka na dokladu není v Kč.` |
   | Station not recognised | `○ Název stanice se nepodařilo poznat.` |
   | Date in the future | `○ Datum na dokladu je v budoucnosti.` |
+  | kWh or amount with digits that can't be trusted | `○ Hodnotu kWh se nepodařilo spolehlivě přečíst.`, `○ Částku se nepodařilo spolehlivě přečíst.` |
 
   - A note disappears once the user edits its field, and all of them after logging.
   - kWh goes into the form rounded to 2 dp (`18,9610` → `18,96`). A Rated power that isn't a quick pick selects `jiný` with the value.
-- **Typed values are kept**; `Použít` takes the Receipt's. A date still on today counts as not typed.
+- **Typed values are kept**; `Použít` takes the Receipt's. A date still on today, or on the day the form was started, counts as not typed.
+- **Editing the Place** to one that doesn't match clears the Operator and Rated power filled in from history and not edited since, with their notes; typing a Place still never prefills.
 - **A second Receipt** first clears every value filled in by the previous one and not edited since, including those the new Receipt doesn't have. Typed and edited values stay.
 - **Failures** (`role="alert"`, the buttons stay). The form isn't changed:
 
