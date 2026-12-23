@@ -20,6 +20,8 @@ import { publicDetailsView } from "./public-details.ts";
 import { MODE_FIELDS, PUBLIC_FIELDS, type ModeField, type PublicField } from "./session-modes.ts";
 import { sessionSwitches } from "./session-switches.ts";
 import { firstRunCard } from "./zapis/first-run.ts";
+// PROTOTYPE (#114, throwaway).
+import { receiptPrototype, resetReceiptPrototype } from "./zapis/prototype/receipt-flow.ts";
 import { clearDraft, currentDraft, type ZapisDraft } from "./zapis/draft.ts";
 
 export const zapisScreen: TabScreen = {
@@ -51,6 +53,7 @@ function monthLine(ctx: ScreenContext): HTMLElement {
 function logForm(ctx: ScreenContext): HTMLElement {
   const { doc } = ctx.app;
   const draft = currentDraft(ctx.app.context().now);
+  const proto = import.meta.env.DEV ? receiptPrototype(ctx, draft) : null;
   const priceSet = doc.settings.price !== null;
 
   const kindFields = h("div", { class: "zapis__mode-fields" });
@@ -116,6 +119,8 @@ function logForm(ctx: ScreenContext): HTMLElement {
         : PUBLIC_FIELDS.map((spec) => numberField(draft, spec, update))),
     );
     publicDetails.hidden = home;
+    if (proto) proto.top.hidden = home;
+    proto?.decorate(form);
     batteryLine.hidden = !home || draft.mode !== "pct";
     if (missingPrice) missingPrice.hidden = !home;
   }
@@ -133,6 +138,7 @@ function logForm(ctx: ScreenContext): HTMLElement {
     { class: "card zapis", novalidate: true },
     switches.kindSwitch,
     switches.modeSwitch,
+    proto?.top,
     field("zapis-date", "Datum", date),
     kindFields,
     publicDetails,
@@ -142,11 +148,19 @@ function logForm(ctx: ScreenContext): HTMLElement {
     error,
     submit,
     missingPrice,
+    proto?.bar,
   );
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (submit.disabled) return;
+    if (proto) {
+      showToast("PROTOTYP: nic se neuložilo");
+      resetReceiptPrototype();
+      clearDraft(ctx.app.context().now);
+      ctx.nav.refresh();
+      return;
+    }
     submit.disabled = true;
     const result = await ctx.app.apply(logSession, logSessionInput(draft));
     if (!result.ok) {
