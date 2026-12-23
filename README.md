@@ -14,12 +14,12 @@ The amounts the app calculates are indicative; check the numbers yourself. Who p
 
 ## Privacy
 
-The APK requests no Android permissions, so it has no network access. Sessions and settings stay on the phone; they leave it only as a Backup or a Statement that you share yourself through the share sheet, or as the Backup written to a Backup folder you picked (e.g. on Google Drive, uploaded by the Drive app, not by Nabito). Why, and what this does and doesn't protect against: [ADR 0003](docs/adr/0003-no-network-access-apk-requests-no-permissions.md).
+The APK requests no Android permissions, so it has no network access. Reading a Receipt ("Vyplnit z dokladu" in Zápis) uses Google ML Kit on the phone, and Google Play services then send anonymous usage metrics about it to Google, never the Receipt or the data in the app; the app itself still has no network access ([ADR 0003](docs/adr/0003-no-network-access-apk-requests-no-permissions.md)). Sessions and settings stay on the phone; they leave it only as a Backup or a Statement that you share yourself through the share sheet, or as the Backup written to a Backup folder you picked (e.g. on Google Drive, uploaded by the Drive app, not by Nabito). Why, and what this does and doesn't protect against: [ADR 0003](docs/adr/0003-no-network-access-apk-requests-no-permissions.md).
 
 ## Code layout
 
 - `src/core/`: the domain core. Pure TypeScript, no DOM, no Capacitor; the only automatically tested module. Import it only through `src/core/index.ts`. Every change is a command in `src/core/commands/` (`(doc, rawInput, ctx) → { ok, doc } | { ok: false, error }`, never mutating); "now" and the ID generator come in through `ctx`.
-- `src/adapters/`: thin wrappers around Capacitor plugins (back button, Preferences storage, Backup files and the share sheet in `files.ts`, Backup status and folder, the Backup folder plugin and its web stand-in in `backup-folder*.ts`).
+- `src/adapters/`: thin wrappers around Capacitor plugins (back button, Preferences storage, Backup files and the share sheet in `files.ts`, Backup status and folder, the Backup folder plugin and its web stand-in in `backup-folder*.ts`, the Receipt OCR plugin and its web stand-in in `receipt-ocr*.ts`).
 - `src/screens/`: the tab screens and full-screen pages. They read `ctx.app.doc` and change it only through `ctx.app.apply(command, input)`.
 - `src/app/`: the shell (navigation stack, bottom tab bar), the app controller (load, apply command → persist → after-persist hooks → re-render), toasts and shared DOM helpers and styles. Destructive actions use `twoStepButton({ label, onConfirm })` from `src/app/two-step-button.ts`, never `confirm()`.
 - `android/`: the generated Capacitor Android project. Exception: launcher icon and splash resources under `android/app/src/main/res/` are hand-maintained, not generated (see [Launcher icon](#launcher-icon)).
@@ -33,6 +33,12 @@ The picked folder is reached through a small local Capacitor plugin (Java, under
 File names come from the core (`automaticBackupFiles`, `preImportBackupFile`, `sharedBackupFile`); write any of them to the Backup folder with `writeToBackupFolder(name, text)` from `src/app/auto-backup.ts` (which routes through `writeBackupFile` in `src/adapters/files.ts`). The picked folder (tree URI, display name, where it is) lives in Preferences under `backup.folder`, next to the Backup status (`backup.lastSuccessAt` / `backup.failedAt`, and for a picked folder `backup.failureKind`: `unavailable` or `write-failed`, from `check(uri)` after the failed write), never in the document. A reinstall wipes it with the grant, so the app starts on the default folder again. A failed write only warns (toast + a warning box in Nastavení) and is retried on the next change and at app start. At app start a picked folder is checked first; unavailable (e.g. after device-to-device transfer) is flagged as `unavailable` so the card asks for a new pick. In `npm run dev` the default-folder files land in the browser's IndexedDB and "Sdílet zálohu" downloads the file instead of opening a share sheet.
 
 "Obnovit ze zálohy" (`src/app/restore.ts`; in Nastavení, on Zápis at first run as "Obnovit ze souboru", and in the unreadable-storage banner) picks a file, previews it (`backupSummary`) and on confirm runs `app.replace(restoreBackup, { text }, keepCopy)`: the current data (or the unreadable stored text) goes to `zaloha-pred-importem-….json` in the Backup folder first, unless there's nothing to lose (the default document), and if that copy fails nothing is replaced. The document is always replaced, never merged. It is blocked while a picked folder is unavailable. `app.replace` is the only change allowed while stored data is unreadable; the banner's "Začít s prázdnými daty" uses it with `startEmpty`.
+
+### Reading a Receipt
+
+"Vyplnit z dokladu" (Zápis → Veřejně) reads the text of a picked image or PDF through a second small local Capacitor plugin, `ReceiptOcr` (Java, next to the Backup folder one): `recognize({ data })` takes the file as base64 and returns the lines of text with their boxes, or fails with `password` or `unreadable`. It only reads, with the bundled ML Kit model, and adds no Android permission. In `npm run dev` a web stand-in returns a made-up Receipt for any file.
+
+The APK is built for `arm64-v8a` only, because of the size of ML Kit's native libraries, so it doesn't install on 32-bit or x86 devices and emulators.
 
 ## Dev environment
 
