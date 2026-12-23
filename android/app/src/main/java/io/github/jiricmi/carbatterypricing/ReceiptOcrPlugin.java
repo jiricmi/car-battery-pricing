@@ -42,6 +42,8 @@ public class ReceiptOcrPlugin extends Plugin {
     private static final String UNREADABLE = "unreadable";
 
     private static final byte[] PDF_MAGIC = "%PDF-".getBytes(StandardCharsets.US_ASCII);
+    /** In the cache; only this plugin's files. */
+    private static final String TEMP_DIR = "receipt-ocr";
     private static final int PDF_MAX_PAGES = 3;
     /** PdfRenderer measures pages in points (1/72 inch). */
     private static final float PDF_SCALE = 200 / 72f;
@@ -86,7 +88,7 @@ public class ReceiptOcrPlugin extends Plugin {
     }
 
     private JSArray read(byte[] bytes) throws Exception {
-        File file = File.createTempFile("receipt", null, getContext().getCacheDir());
+        File file = File.createTempFile("receipt", null, emptyTempDir());
         try {
             try (FileOutputStream out = new FileOutputStream(file)) {
                 out.write(bytes);
@@ -95,6 +97,15 @@ public class ReceiptOcrPlugin extends Plugin {
         } finally {
             file.delete();
         }
+    }
+
+    /** The plugin's own directory in the cache, without files left behind when the process was killed mid-read. */
+    private File emptyTempDir() throws IOException {
+        File dir = new File(getContext().getCacheDir(), TEMP_DIR);
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Creating " + dir + " failed");
+        File[] leftovers = dir.listFiles();
+        if (leftovers != null) for (File leftover : leftovers) leftover.delete();
+        return dir;
     }
 
     private static boolean isPdf(byte[] bytes) {

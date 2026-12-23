@@ -1,6 +1,6 @@
 // Receipt text for the tests. Every Receipt here is invented: real Receipt
 // text never enters the repo.
-import type { ReceiptLine, ReceiptPage, ReceiptText } from "../index.ts";
+import type { ReceiptLine, ReceiptPage, ReceiptText } from "./layout.ts";
 
 /** One line: its text, left edge, top edge and text height. */
 export type PlacedLine = readonly [text: string, left: number, top: number, height?: number];
@@ -143,7 +143,8 @@ DE*EBW*E912345*1
 Energie 31,20 kWh
 Celkem 18,41 €`);
 
-export const MONTHLY_STATEMENT = plain(`Výpis za listopad 2026
+/** A list of a month's Sessions. */
+export const SEVERAL_SESSIONS = plain(`Výpis za listopad 2026
 02.11.2026 Praha 12,40 kWh 117,80 Kč
 15.11.2026 Brno 30,02 kWh 285,19 Kč
 Celkem 42,42 kWh 402,99 Kč`);

@@ -14,8 +14,10 @@ export function fixDigits(text: string): string {
 export type ReceiptNumber = {
   value: number;
   unit: "kWh" | "kW" | "CZK" | "otherCurrency" | "none";
-  /** A price per kWh, minute or hour, not an amount. */
-  perUnit: "kWh" | "time" | null;
+  /** Counted per something, so not a total: "7,90 Kč/kWh", "99 Kč/měsíc", "18,5 kWh/100 km". */
+  perUnit: "kWh" | "other" | null;
+  /** The text before it, from the previous number and its unit on. */
+  label: string;
 };
 
 /** Not glued to a letter, an ID, a time or another number. */
@@ -32,33 +34,56 @@ const OTHER_BEFORE = new RegExp(`(?<![\\d-]\\s*)(?<!\\p{L})${OTHER_CURRENCY}\\s*
 const KWH_AFTER = /^\s*k\s?w\s?h(?![a-z])/i;
 const WH_AFTER = /^\s*wh(?![a-z])/i;
 const KW_AFTER = /^\s*kw(?!\s?h|[a-z])/i;
-const PER_KWH = /^\s*(\/|za\s|per\s)\s*(1\s*)?k\s?w\s?h/i;
-const PER_TIME = /^\s*(\/|za\s|per\s)\s*(1\s*)?(min|h\b|hod)/i;
+/** "Kč s DPH/kWh" */
+const WITH_VAT = String.raw`\s*(?:\(?\s*(?:s|bez|v[cč]\.?|v[cč]etn[eě]|incl\.?|excl\.?|with|without)\s+(?:dph|vat)\s*\)?)?\s*`;
+/** Also with the slash or the last "h" lost, but not "Kč 4,00 kWh". */
+const PER_KWH = new RegExp(String.raw`^${WITH_VAT}(?:(?:[/|]|za\s|per\s|na\s)\s*(?:1\s*)?k\s?w(?:\s?h)?|k\s?w\s?h)(?!\p{L})`, "iu");
+const PER_OTHER = new RegExp(String.raw`^${WITH_VAT}(?:(?:/|za\s|per\s)\s*(?:1\s*)?(?:min|hod|h(?!\p{L}))|/\s*(?:den|day|m[eě]s|month|rok|ks))\p{L}*`, "iu");
+/** A car's consumption or a charging speed. */
+const KWH_PER_OTHER = /^\s*(?:(?:\/|na\s|per\s)\s*(?:\d+\s*)?(?:km|mil|mi|min|hod|h)(?!\p{L})|\/\s*100\s*$)/iu;
 
 /** The numbers in a cell's text with their units. */
 export function numbersIn(text: string): ReceiptNumber[] {
-  return [...text.matchAll(NUMBER)].flatMap((match) => {
+  const numbers: ReceiptNumber[] = [];
+  let labelStart = 0;
+  for (const match of text.matchAll(NUMBER)) {
     const token = match[0];
     const before = text.slice(0, match.index);
     const after = text.slice(match.index + token.length);
-    if (isStrayGroup(before, token) || /(\/|za|per)\s*$/i.test(before) && token === "1") return [];
-    const found = (value: number, unit: ReceiptNumber["unit"], perUnit: ReceiptNumber["perUnit"] = null): ReceiptNumber[] =>
-      Number.isFinite(value) ? [{ value, unit, perUnit }] : [];
+    if (isStrayGroup(before, token) || (/(\/|za|per)\s*$/i.test(before) && token === "1")) continue;
+    const measured = measure(token, before, after);
+    if (!measured || !Number.isFinite(measured.value)) continue;
+    const { rest, ...number } = measured;
+    numbers.push({ ...number, label: before.slice(labelStart) });
+    labelStart = text.length - rest.length;
+  }
+  return numbers;
+}
 
-    if (KW_AFTER.test(after)) return found(parseNumber(token), "kW");
-    if (KWH_AFTER.test(after)) return found(parseNumber(token), "kWh");
-    if (WH_AFTER.test(after)) return found(parseNumber(token) / 1000, "kWh");
-    for (const [unit, unitAfter, unitBefore] of [
-      ["CZK", CZK_AFTER, CZK_BEFORE],
-      ["otherCurrency", OTHER_AFTER, OTHER_BEFORE],
-    ] as const) {
-      if (!unitAfter.test(after) && !unitBefore.test(before)) continue;
-      const rest = after.replace(unitAfter, "");
-      return found(parseMoney(token), unit, PER_KWH.test(rest) ? "kWh" : PER_TIME.test(rest) ? "time" : null);
-    }
-    // A number glued to an unknown letter or a percentage counts something else.
-    return /^\s*%|^\p{L}/u.test(after) ? [] : found(parseNumber(token), "none");
-  });
+/** What a number counts; `rest` is the text after its unit. */
+function measure(token: string, before: string, after: string): (Omit<ReceiptNumber, "label"> & { rest: string }) | null {
+  if (KW_AFTER.test(after)) return { value: parseNumber(token), unit: "kW", perUnit: null, rest: after.replace(KW_AFTER, "") };
+  for (const [unitAfter, inKwh] of [
+    [KWH_AFTER, 1],
+    [WH_AFTER, 1000],
+  ] as const) {
+    if (!unitAfter.test(after)) continue;
+    const rest = after.replace(unitAfter, "");
+    const perUnit = KWH_PER_OTHER.test(rest) ? "other" : null;
+    return { value: parseNumber(token) / inKwh, unit: "kWh", perUnit, rest: rest.replace(KWH_PER_OTHER, "") };
+  }
+  for (const [unit, unitAfter, unitBefore] of [
+    ["CZK", CZK_AFTER, CZK_BEFORE],
+    ["otherCurrency", OTHER_AFTER, OTHER_BEFORE],
+  ] as const) {
+    if (!unitAfter.test(after) && !unitBefore.test(before)) continue;
+    const rest = after.replace(unitAfter, "");
+    const perUnit = PER_KWH.test(rest) ? "kWh" : PER_OTHER.test(rest) ? "other" : null;
+    return { value: parseMoney(token), unit, perUnit, rest: rest.replace(PER_KWH, "").replace(PER_OTHER, "") };
+  }
+  // A number glued to an unknown letter or a percentage counts something else.
+  if (/^\s*%|^\p{L}/u.test(after)) return null;
+  return { value: parseNumber(token), unit: "none", perUnit: null, rest: after };
 }
 
 /**

@@ -32,11 +32,19 @@ function monthNumber(word: string): number | null {
 
 type DateParts = { year: string | undefined; month: string | undefined; day: string | undefined };
 
+/** After a year: it isn't a time ("21.12. 11.45"), nor a number of something ("21.12. 19 kWh"). */
+const YEAR_END = String.raw`(?!\d|:|[.,]\d(?!\d?:\d)|\s*(?:kwh|kw|wh|kc|k¢|czk|eur|€|%|km|min|hod|h)(?![a-z]))`;
+
 const FORMATS: readonly { pattern: RegExp; parts: (groups: string[]) => DateParts }[] = [
-  // 21.12.2026, 21. 12. 26; not the start of a time ("21.12. 11:45")
+  // 21.12.2026, 21. 12. 2026
   {
-    pattern: /(?<![\d.])(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4}|\d{2})(?![\d:])/g,
+    pattern: new RegExp(String.raw`(?<![\d.])(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})${YEAR_END}`, "g"),
     parts: ([day, month, year]) => ({ year, month, day }),
+  },
+  // 21.12.26, 21. 12. 26; spaced evenly, else the last number is likely a time ("21.12. 11")
+  {
+    pattern: new RegExp(String.raw`(?<![\d.])(\d{1,2})\.(?:(\d{1,2})\.|\s+(\d{1,2})\.\s+)(\d{2})${YEAR_END}`, "g"),
+    parts: ([day, month, spacedMonth, year]) => ({ year, month: month ?? spacedMonth, day }),
   },
   // 2026-12-21, 2026/12/21
   { pattern: /(?<!\d)(\d{4})([-/])(\d{1,2})\2(\d{1,2})(?!\d)/g, parts: ([year, , month, day]) => ({ year, month, day }) },
@@ -54,11 +62,17 @@ export function datesIn(plain: string): string[] {
     [...plain.matchAll(pattern)].flatMap(([, ...groups]) => {
       const { year = "", month = "", day = "" } = parts(groups);
       const number = /^\d/.test(month) ? Number(month) : monthNumber(month);
-      if (number === null) return [];
-      const date = `${year.padStart(4, "20")}-${String(number).padStart(2, "0")}-${day.padStart(2, "0")}`;
+      const fullYear = year.padStart(4, "20");
+      if (number === null || !fullYear.startsWith("20")) return [];
+      const date = `${fullYear}-${String(number).padStart(2, "0")}-${day.padStart(2, "0")}`;
       return isCalendarDate(date) ? [date] : [];
     }),
   );
+}
+
+/** Has a day, maybe without its year: "21.12. 11:45". */
+export function hasDay(plain: string): boolean {
+  return datesIn(plain).length > 0 || /(?<![\d.])\d{1,2}\.\s?\d{1,2}\.(?!\d)/.test(plain);
 }
 
 /** The plain text without its dates and weekdays. */

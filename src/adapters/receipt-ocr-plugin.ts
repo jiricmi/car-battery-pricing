@@ -1,13 +1,5 @@
 import { registerPlugin } from "@capacitor/core";
-
-/** The text of a Receipt: lines with their bounding boxes, in pixels of the upright page. */
-export type ReceiptText = {
-  pages: {
-    width: number;
-    height: number;
-    lines: { text: string; box: { left: number; top: number; right: number; bottom: number } }[];
-  }[];
-};
+import type { ReceiptText } from "../core/index.ts";
 
 /** `password`: a protected PDF; `unreadable`: anything else that can't be opened. */
 export type ReceiptOcrErrorCode = "password" | "unreadable";

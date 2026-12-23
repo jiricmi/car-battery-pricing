@@ -73,7 +73,7 @@ describe("Reading a Receipt: outcomes (spec cases 42, 51)", () => {
   const outcome = (receipt: ReceiptText) => readReceipt(docWithPlaces(), receipt, NOW).outcome;
 
   it("reads nothing from several Sessions", () => {
-    expect(outcome(sample.MONTHLY_STATEMENT)).toBe("several");
+    expect(outcome(sample.SEVERAL_SESSIONS)).toBe("several");
   });
 
   it("finds the rows of several Sessions in columns and across pages", () => {
@@ -82,6 +82,10 @@ describe("Reading a Receipt: outcomes (spec cases 42, 51)", () => {
     ).toBe("several");
     const session = placedPage(["02.12.2026 12,40 kWh", 20, 10]);
     expect(outcome({ pages: [session, placedPage(["05.12.2026 30,02 kWh", 20, 10])] })).toBe("several");
+  });
+
+  it("finds several Sessions listed without the year", () => {
+    expect(outcome(plain("02.11. 12,40 kWh\n15.11. 30,02 kWh\nCelkem 42,42 kWh"))).toBe("several");
   });
 
   it("recognises nothing without a kWh, amount or date; an Operator and Place alone aren't enough", () => {
@@ -161,6 +165,24 @@ describe("Reading a Receipt: kWh (spec case 44)", () => {
     expect(kwh("Cena 7,90 Kč/kWh\nCena za 1 kWh 7,90 Kč\nCena za kWh: 7,90\nTarif kWh: 7,90\n0,35 €/kWh")).toEqual(missing);
   });
 
+  it("is never a car's consumption", () => {
+    expect(kwh("41 kWh\nPřidaná energie\nSpotřeba 18,5 kWh/100 km")).toBe(41);
+    expect(kwh("Energie 41 kWh\nSpotřeba 18,5 kWh / 100 km")).toBe(41);
+    expect(kwh("Energie 41 kWh\nSpotřeba 18,5 kWh na 100 km")).toBe(41);
+    expect(kwh("Energie 41 kWh\nPrůměrná spotřeba 18,5 kWh")).toBe(41);
+    expect(kwh("Spotřeba 18,5 kWh/100 km")).toEqual(missing);
+    expect(kwh("Energie 4,00 kWh / 39,60 Kč")).toBe(4);
+  });
+
+  it("stays empty when a better labelled value lost its decimal point", () => {
+    expect(kwh("Enyaq 77 kWh\nEnergie 3096 kWh")).toEqual({ reason: "unreadable" });
+    expect(kwh("Enyaq 77 kWh\nEnergie 30 96 kWh")).toEqual({ reason: "unreadable" });
+    expect(kwh("Enyaq 77 kWh\nEnergie (kWh): 3096")).toEqual({ reason: "unreadable" });
+    expect(kwh("Enyaq 77 kWh\n3096 kWh")).toEqual({ reason: "unreadable" });
+    expect(kwh("Energie 3096 kWh\n30,96 kWh")).toBe(30.96);
+    expect(kwh("Energie 30,96 kWh\nStav elektroměru 12345 kWh")).toBe(30.96);
+  });
+
   it("stays empty when values with equal evidence differ", () => {
     expect(kwh("Energie 12,40 kWh\nEnergie 15,20 kWh")).toEqual(unclear);
   });
@@ -198,6 +220,45 @@ describe("Reading a Receipt: amount", () => {
 
   it("prefers an amount at a usual price per kWh", () => {
     expect(readWith("240,00 Kč\n5,00 Kč").amount).toBe(240);
+  });
+
+  it("is never an amount at an impossible price per kWh", () => {
+    const amount = (lines: string) => read(plain(`Start 05.12.2026\n${lines}`)).amount;
+    const unreadable = { reason: "unreadable" };
+    expect(amount("Celková částka 40947 CZK\nNabitá energie 40,95 kWh")).toEqual(unreadable);
+    expect(amount("Celkem 9,47 Kč\nEnergie 40,95 kWh")).toEqual(unreadable);
+    expect(amount("Celkem 40947 Kč\nParkování 90,00 Kč\nEnergie 40,95 kWh")).toEqual(unreadable);
+    expect(amount("40947 Kč\n90,00 Kč\nEnergie 40,95 kWh")).toEqual(unreadable);
+    expect(amount("Celkem 40947 Kč\nCena 409,47 Kč\nEnergie 40,95 kWh")).toBe(409.47);
+    expect(amount("Celkem 40947 Kč")).toEqual(unreadable);
+    expect(amount("Celkem 409,47 Kč\nBlokace 5000,00 Kč\nEnergie 40,95 kWh")).toBe(409.47);
+    expect(amount("Celkem 0,00 Kč\nEnergie 40,95 kWh")).toBe(0);
+  });
+
+  it("may be at an unusual price per kWh unless the Receipt shows another one", () => {
+    expect(readWith("Celkem 1 050,00 Kč").amount).toBe(1050);
+    expect(readWith("Celkem 45,00 Kč").amount).toBe(45);
+    expect(readWith("Cena 10,00 Kč/kWh\nCelkem 1 050,00 Kč").amount).toEqual({ reason: "unreadable" });
+  });
+
+  it("is never the price per kWh", () => {
+    const amount = (lines: string) => read(plain(`Energie 4,00 kWh\n${lines}`)).amount;
+    expect(amount("Cena/kWh 9,90 Kč")).toEqual(missing);
+    expect(amount("Cena / 1 kWh: 9,90 Kč")).toEqual(missing);
+    expect(amount("Cena (Kč/kWh)\n9,90 Kč")).toEqual(missing);
+    expect(amount("Cena za 1 kWh\n9,90 Kč")).toEqual(missing);
+    expect(amount("Cena kWh 9,90 Kč")).toEqual(missing);
+    expect(amount("1 kWh = 9,90 Kč")).toEqual(missing);
+    expect(amount("Sazba 9,90 Kč")).toEqual(missing);
+    expect(amount("Paušál 99,00 Kč/měsíc")).toEqual(missing);
+    expect(amount("Cena 9,90 Kč s DPH/kWh\nCena 39,60 Kč")).toBe(39.6);
+    expect(amount("Cena 9,90 Kč (vč. DPH) / kWh\nCena 39,60 Kč")).toBe(39.6);
+    expect(amount("Cena 9,90 Kč kWh\nCena 39,60 Kč")).toBe(39.6);
+    expect(amount("Cena Kč/kWh 9,90 Celkem 39,60 Kč")).toBe(39.6);
+    expect(amount("4,00 kWh x 9,90 Kč/kWh 39,60 Kč")).toBe(39.6);
+    expect(read(placed(["Energie 4,00 kWh", 20, 10], ["Cena (Kč/kWh)", 20, 40], ["9,90 Kč", 300, 40])).amount).toEqual(missing);
+    expect(read(placed(["Energie 4,00 kWh", 20, 10], ["Cena", 20, 40], ["9,90 Kč", 300, 40], ["/kWh", 362, 40])).amount).toEqual(missing);
+    expect(read(placed(["Energie 4,00 kWh", 20, 10], ["Cena/kWh 9,90 Kč", 20, 40], ["39,60 Kč", 300, 40])).amount).toBe(39.6);
   });
 
   it("stays empty when amounts with equal evidence differ", () => {
@@ -241,6 +302,36 @@ describe("Reading a Receipt: date (spec case 45)", () => {
     expect(date("Start 24.12.2026")).toEqual({ reason: "future" });
     expect(date("Start 24.12.2026\n20.12.2026")).toBe("2026-12-20");
     expect(date("Start 23.12.2026")).toBe("2026-12-23");
+  });
+
+  it.each([
+    "Start 21.12. 11.45",
+    "Start 21. 12. 11.45",
+    "Start 21.12. 11 h",
+    "21.12. 19,24 kWh",
+    "21. 12. 19 kWh",
+    "21.12. 1924 kWh",
+    "21.12. 1145",
+    "21. 12. 20 Kč",
+    "Doba 02.10.26",
+  ])("%s: a time or a number isn't a year", (text) => {
+    expect(date(text)).toEqual(missing);
+  });
+
+  it("reads a date with the time right after it", () => {
+    expect(date("21.12.2026,11:45")).toBe("2026-12-21");
+    expect(date("21. 12. 26 11.45")).toBe("2026-12-21");
+    expect(date("21.12.2026 19,24 kWh")).toBe("2026-12-21");
+  });
+
+  it("is never the due date, but a lone issue date is taken", () => {
+    expect(date("Datum splatnosti: 10.12.2026")).toEqual(missing);
+    expect(date("Splatné do 10.12.2026")).toEqual(missing);
+    expect(date("Uhraďte do 10.12.2026")).toEqual(missing);
+    expect(date("Payment due 10.12.2026")).toEqual(missing);
+    expect(date("Datum splatnosti: 24.12.2026")).toEqual(missing);
+    expect(date("Datum vystavení: 09.12.2026")).toBe("2026-12-09");
+    expect(date("Datum vystavení: 09.12.2026\nDatum splatnosti: 21.12.2026")).toBe("2026-12-09");
   });
 
   it("isn't an impossible day", () => {
@@ -370,6 +461,49 @@ describe("Reading a Receipt: Place (spec case 48)", () => {
     expect(above("U Dálnice")).toBe("U Dálnice");
   });
 
+  it("isn't the label above the EVSE ID", () => {
+    for (const label of ["EVSE ID", "Číslo nabíječky", "ID nabíjecího bodu", "Kód stanice", "Charger ID", "Nabíječka", "Číslo stojanu", "Česká republika", "Shell Recharge"])
+      expect(readWith(`${label}\nCZ*XYZ*E123456`), label).toMatchObject({ place: missing, operator: missing });
+    expect(readWith("Nabíječka U Lípy\nCZ*XYZ*E123456").place).toBe("Nabíječka U Lípy");
+  });
+
+  it("isn't what follows another label that only starts like a station's", () => {
+    for (const line of [
+      "Místo plnění: Česká republika",
+      "Místo plnění Česká republika",
+      "MÍSTO PLNĚNÍ ČESKÁ REPUBLIKA",
+      "Místo vystavení: Praha",
+      "Místo: Česká republika",
+      "Station ID: ABCD1",
+      "Station ID ABCD1",
+      "Stanice: ABCD1",
+      "Stanice číslo 5 Praha",
+      "Station address: Vzorov 1",
+    ])
+      expect(readWith(line), line).toMatchObject({ place: missing, operator: missing });
+    expect(read(placed(["Energie 30,00 kWh", 20, 10], ["Místo plnění", 20, 60], ["Vzorov", 300, 60])).place).toEqual(missing);
+    expect(readWith("Místo plnění: Česká republika\nStanice: Zelený park").place).toBe("Zelený park");
+  });
+
+  it("isn't a company, a card or an English word like an Operator's name", () => {
+    for (const line of [
+      "Lidl Česká republika v.o.s.",
+      "Lidl Česká republika",
+      "Shell Czech Republic",
+      "Shell Card",
+      "Shell Fleet Card",
+      "Pre-authorization",
+      "PRE-AUTHORIZATION",
+      "Pre authorisation hold",
+      "Pre-paid balance",
+      "MOL Move",
+      "shell.cz",
+    ])
+      expect(readWith(line), line).toMatchObject({ place: missing, operator: missing });
+    expect(readWith("Lidl Česká Lípa")).toMatchObject({ place: "Lidl Česká Lípa", operator: "Lidl" });
+    expect(readWith("PRE Vzorov")).toMatchObject({ place: "PRE Vzorov", operator: "PRE" });
+  });
+
   it("stays empty when nothing marks the station or two lines could be it", () => {
     expect(readWith("Zelený park").place).toEqual(missing);
     expect(readWith("Lidl Horní Lhota\nShell Humpolec").place).toEqual(missing);
@@ -383,6 +517,14 @@ describe("Reading a Receipt: Rated power (spec case 44)", () => {
     ["Výkon stanice: 7,4 kW", 7.4],
     ["DC\n50 kW", 50],
     ["22 kW", missing],
+    ["Ø výkon DC 48 kW", missing],
+    ["Ø DC 48 kW", missing],
+    ["Nabíjecí výkon DC 48 kW", missing],
+    ["Výkon\nDC 48 kW", missing],
+    ["Průměrný výkon\nCCS 48 kW", missing],
+    ["Charging power DC 48 kW", missing],
+    ["Rychlost nabíjení DC 48 kW", missing],
+    ["Výkon stanice DC 50 kW", 50],
     ["Max. výkon 150 kW CCS", missing],
     ["Průměrný výkon DC 48 kW", missing],
     ["Špička AC 11 kW", missing],

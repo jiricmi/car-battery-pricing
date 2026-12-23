@@ -11,6 +11,7 @@ import {
   logSessionInput,
   monthSums,
   PRICE_NOT_SET,
+  RECEIPT_FIELDS,
   takeOffered,
   withReceiptDraftEdit,
   type LogDraft,
@@ -26,10 +27,7 @@ import { sessionSwitches } from "./session-switches.ts";
 import { firstRunCard } from "./zapis/first-run.ts";
 import { clearDraft, currentDraft, setDraft, type ZapisDraft } from "./zapis/draft.ts";
 import { dropReceipt, fillWaitingReceipt, onReceiptChange } from "./zapis/receipt-reading.ts";
-import { receiptNoteView, receiptSection } from "./zapis/receipt-section.ts";
-
-/** The fields with a Receipt note under them. */
-const NOTED_FIELDS = ["date", "publicKwh", "amount", "place", "operator", "power"] as const satisfies readonly ReceiptField[];
+import { receiptNoteView, receiptSection, type ReceiptNoteView } from "./zapis/receipt-section.ts";
 
 export const zapisScreen: TabScreen = {
   tab: "zapis",
@@ -67,6 +65,8 @@ function logForm(ctx: ScreenContext): HTMLElement {
   /** Every change the user makes goes through here, so the field's Receipt note goes too. */
   const edit = (change: Partial<LogDraft>): void => {
     setDraft(withReceiptDraftEdit(draft(), change));
+    // Another Place clears the Operator and Rated power filled in from the old one's history.
+    publicDetails.show(draft().details);
     update();
   };
 
@@ -77,14 +77,7 @@ function logForm(ctx: ScreenContext): HTMLElement {
       showValues();
       update();
     });
-  const notes = {
-    date: noteView("date"),
-    publicKwh: noteView("publicKwh"),
-    amount: noteView("amount"),
-    place: noteView("place"),
-    operator: noteView("operator"),
-    power: noteView("power"),
-  };
+  const notes = Object.fromEntries(RECEIPT_FIELDS.map((name) => [name, noteView(name)])) as Record<ReceiptField, ReceiptNoteView>;
 
   const kindFields = h("div", { class: "zapis__mode-fields" });
   // Kept in the draft while on Doma, cleared with the other inputs after logging.
@@ -173,7 +166,7 @@ function logForm(ctx: ScreenContext): HTMLElement {
   /** Shows the Receipt notes, the core's preview and whether the Session can be logged. */
   function update(): void {
     const current = draft();
-    for (const name of NOTED_FIELDS) notes[name].show(current.receiptNotes[name]);
+    for (const name of RECEIPT_FIELDS) notes[name].show(current.receiptNotes[name]);
     // The date is on Doma too, the Receipt isn't.
     if (current.kind === "home") notes.date.show(undefined);
     receipt.show(Object.keys(current.receiptNotes).length > 0);
