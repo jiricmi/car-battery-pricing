@@ -42,7 +42,7 @@ export function isPickedRatedPower(pick: number, details: PublicDetailsDraft): b
 }
 
 /** A stored Rated power as a quick pick when it equals one, otherwise as `jiný` with the value. */
-function ratedPowerDraft(power: number | null): Pick<PublicDetailsDraft, "power" | "powerOther"> {
+export function ratedPowerDraft(power: number | null): Pick<PublicDetailsDraft, "power" | "powerOther"> {
   if (power === null) return { power: "", powerOther: false };
   return { power: formatTyped(power), powerOther: !RATED_POWER_PICKS.includes(power) };
 }
