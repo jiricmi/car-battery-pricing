@@ -1,8 +1,8 @@
 # Spec: charging cost overview, Home vs Public
 
-Offline Android app for logging EV charging **Sessions**, at home (priced at the night-tariff **Price per kWh**) and at public chargers (amount from the receipt), and showing what charging cost per month. Single user, one phone, no backend; data never leaves the phone except as a file the user shares or the Backup written to a **Backup folder** the user picked. Who pays whom happens outside the app; the app only shows what charging cost.
+Offline Android app for logging EV charging **Sessions**, at home (priced at the night-tariff **Price per kWh**) and at public chargers (amount from the **Receipt**), and showing what charging cost per month. Single user, one phone, no backend; data never leaves the phone except as a file the user shares or the Backup written to a **Backup folder** the user picked. Who pays whom happens outside the app; the app only shows what charging cost.
 
-Terms in **bold** are defined in [`GLOSSARY.md`](../GLOSSARY.md). Decisions behind this spec: [Map: charging cost tracker](https://github.com/jiricmi/car-battery-pricing/issues/1) (v1) and [Map: charging cost overview, Home vs Public](https://github.com/jiricmi/car-battery-pricing/issues/49) (v2, spec [#57](https://github.com/jiricmi/car-battery-pricing/issues/57)), [Map: Operator and Rated power for Public Sessions](https://github.com/jiricmi/car-battery-pricing/issues/68) (v3, spec [#81](https://github.com/jiricmi/car-battery-pricing/issues/81)) and [Map: automatic Backup that survives losing the phone](https://github.com/jiricmi/car-battery-pricing/issues/88) (Backup folder, spec [#100](https://github.com/jiricmi/car-battery-pricing/issues/100)). v2 drops Payments and extra Cars: [ADR 0004](adr/0004-cost-overview-only-v2-drops-payments.md). This spec supersedes the original brief and v1 wherever they differ ([Superseded parts of the brief and v1](#superseded-parts-of-the-brief-and-v1)).
+Terms in **bold** are defined in [`GLOSSARY.md`](../GLOSSARY.md). Decisions behind this spec: [Map: charging cost tracker](https://github.com/jiricmi/car-battery-pricing/issues/1) (v1) and [Map: charging cost overview, Home vs Public](https://github.com/jiricmi/car-battery-pricing/issues/49) (v2, spec [#57](https://github.com/jiricmi/car-battery-pricing/issues/57)), [Map: Operator and Rated power for Public Sessions](https://github.com/jiricmi/car-battery-pricing/issues/68) (v3, spec [#81](https://github.com/jiricmi/car-battery-pricing/issues/81)), [Map: automatic Backup that survives losing the phone](https://github.com/jiricmi/car-battery-pricing/issues/88) (Backup folder, spec [#100](https://github.com/jiricmi/car-battery-pricing/issues/100)) and [Map: prefill a Public Session from a Receipt](https://github.com/jiricmi/car-battery-pricing/issues/107) (Receipt, spec [#118](https://github.com/jiricmi/car-battery-pricing/issues/118)). v2 drops Payments and extra Cars: [ADR 0004](adr/0004-cost-overview-only-v2-drops-payments.md). This spec supersedes the original brief and v1 wherever they differ ([Superseded parts of the brief and v1](#superseded-parts-of-the-brief-and-v1)).
 
 ## 1. Platform and toolchain
 
@@ -21,7 +21,17 @@ Terms in **bold** are defined in [`GLOSSARY.md`](../GLOSSARY.md). Decisions behi
   - `release(uri)`: `releasePersistableUriPermission`.
   - The plugin **adds no permission**; `npm run check:apk-permissions` must stay green ([ADR 0003](adr/0003-no-network-access-apk-requests-no-permissions.md)).
   - `npm run dev` gets a web stand-in for the plugin (a simulated folder) so the flows can be clicked through in the browser. The shape is up to the implementation.
-- `AndroidManifest.xml`: `android:allowBackup="false"`; no permissions ([ADR 0003](adr/0003-no-network-access-apk-requests-no-permissions.md)).
+- **ML Kit** text recognition, `com.google.mlkit:text-recognition:16.0.1` (bundled Latin model), reads a **Receipt** on the phone ([§4](#reading-a-receipt)). Google Play services send anonymous usage metrics about it, an accepted exception in [ADR 0003](adr/0003-no-network-access-apk-requests-no-permissions.md).
+- The APK is built for **`arm64-v8a` only**, debug and release (ML Kit adds about 12.8 MB).
+- A second small **local Capacitor plugin**, `ReceiptOcr` (Java), that only reads:
+  - `recognize({ data })`, `data` = the file as base64. Returns the pages with their width and height and the lines of text, each with its bounding box.
+  - A file starting with `%PDF-` is rendered with `PdfRenderer` (first 3 pages, 200 DPI, white background); anything else is decoded as an image with its EXIF rotation applied.
+  - Errors: `password` (protected PDF), `unreadable` (anything else that can't be opened).
+  - ML Kit is initialised on the first call, never at app start. Work runs off the main thread. Temporary files go to the cache and are deleted afterwards, also on an error.
+  - The web side picks the file with `<input type="file">`, as when restoring a Backup. All parsing is in `src/core/`.
+  - The plugin **adds no permission**; `npm run check:apk-permissions` must stay green.
+  - `npm run dev` gets a web stand-in for the plugin that returns sample lines. The shape is up to the implementation.
+- `AndroidManifest.xml`: `android:allowBackup="false"`; no permissions: `INTERNET` and `ACCESS_NETWORK_STATE` are removed explicitly, because libraries merge them in. ML Kit's `MlKitInitProvider` is removed too, so ML Kit does nothing at app start ([ADR 0003](adr/0003-no-network-access-apk-requests-no-permissions.md)).
 
 ## 2. General UI rules
 
@@ -66,7 +76,7 @@ type Session = {
     ))
   | {
       kind: "public";
-      amount: number;        // CZK from the receipt, ≥ 0, ≤ 2 dp
+      amount: number;        // CZK from the Receipt, ≥ 0, ≤ 2 dp
       place: string;         // Place in the user's words, trimmed; "" = not filled in
       operator: string;      // Operator name as logged (snapshot), trimmed; "" = not filled in
       power: number | null;  // Rated power in kW, 0 < power ≤ 1000, ≤ 1 dp; null = not filled in
@@ -99,7 +109,7 @@ Public:
 
 - kWh required, `> 0`, rounded to 2 dp (like Home kwh mode).
 - Amount required, `≥ 0`, more than 2 decimals rejected (like the price).
-- No upper bounds. Czech validation messages in the same style as the Home ones.
+- No upper bounds (reading a Receipt has its own, [below](#reading-a-receipt)). Czech validation messages in the same style as the Home ones.
 - **Rated power** (optional): empty → `null`. When filled: a number (decimal comma or dot), `> 0`, `≤ 1000`, at most 1 decimal. Messages:
   - `Výkon musí být číslo, např. 150.`
   - `Výkon musí být větší než 0 a nejvýš 1000 kW.`
@@ -117,7 +127,7 @@ Public Session details (Place, Operator, Rated power):
   - **Vlastní**: the user's own Operators = distinct (by Matching) `operator` values of Sessions that aren't a built-in name, each shown with the spelling of its most recent Session; empty group not shown. A Session whose Operator was dropped from a later built-in list lands here too.
 - **Operator order** within each group: Operators the user has used first, by number of Public Sessions with them (ties: most recent Session first, by date then `created`), then the unused ones in the fixed order (Vlastní has only used ones). Groups are never mixed.
 - **Place suggestions**: distinct Places (by Matching) from Public Sessions, most used first (ties: most recent first, by date then `created`). Each shows the spelling of its most recent Session. While typing: only Places whose normalised text contains the normalised typed text. At most 3 shown.
-- **Prefill from a Place**: tapping a Place chip fills the Place and prefills Operator and Rated power from the most recent Public Session (date, then `created`) with that Place (by Matching). Only empty fields are prefilled; anything already filled in stays. Typing a Place that matches a known one does **not** prefill by itself.
+- **Prefill from a Place**: tapping a Place chip fills the Place and prefills Operator and Rated power from the most recent Public Session (date, then `created`) with that Place (by Matching). Only empty fields are prefilled; anything already filled in stays. Typing a Place that matches a known one does **not** prefill by itself. Reading a Receipt does ([below](#reading-a-receipt), From history).
 - Place, Operator and Rated power never affect cost, sums or the **Statement**.
 
 Costs and sums:
@@ -128,6 +138,80 @@ Costs and sums:
 - Rounding: half away from zero, computed so that binary float error can't flip it (e.g. via integer haléře or an epsilon). `round2` likewise.
 - A Home Session needs the Price per kWh set; a Public Session doesn't.
 - A Session's `date` can't be in the future (both kinds).
+
+### Reading a Receipt
+
+Fills in a Public Session from a **Receipt** (screenshot, photo or PDF). Guiding rule: **an empty field beats a wrong one.** Nothing is logged until the user checks the values and taps `Zapsat nabíjení`; the Receipt isn't stored. The rules are tuned for PRE, E.ON and FordPass; on other Receipts they run too and leave empty what they don't recognise.
+
+Input: the recognised lines with their boxes, today, and the document's Public Sessions. Output per field: a value and where it came from (Receipt or history), or the reason it's empty.
+
+General:
+
+- Lines are grouped into rows by position. A value's label is its own line, else the nearest text to the left in the row, else the text right above.
+- Keywords are compared ignoring case and diacritics; words of 6+ letters allow one wrong letter. (Matching of Places and Operators stays exact.)
+- Values with equal evidence that differ leave the field empty.
+- **Several Sessions** (two or more rows with both a date and kWh): nothing is filled in.
+
+**kWh**:
+
+- A number followed by `kWh` or `Wh` (÷ 1000), or next to a kWh label. `kW`, prices per kWh, averages and a car's consumption (`18,5 kWh/100 km`) don't count.
+- Over 200 kWh, or stray digit groups (`3096 kWh`, `30 96 kWh`): a lost decimal point, ignored. Another value no better labelled doesn't replace it, unless it has the same digits: the field stays empty.
+- Look-alike letters inside a decimal number are fixed (`27.6S` → 27,65).
+
+**Amount**:
+
+- Only in Kč / CZK, including misread `K¢`, `Kc`. 0 is a value (free charging).
+- `celkem`, `zaplaceno`, `k úhradě`, `účtováno`… add weight; `bez DPH`, `základ`, a VAT-only line, `blokace`, `uvolněno`… take it away. The sum of two other amounts (base + VAT) is the total. Under 2 or over 30 Kč/kWh loses weight.
+- Under 1 or over 60 Kč/kWh (0 Kč aside), over 6000 Kč, or an unusual price per kWh other than the one shown: misread, never the amount, and a worse labelled amount doesn't replace it.
+- A price per something (`Kč/kWh`, `Kč s DPH/kWh`, `Kč/min`, or a label such as `Cena/kWh`) is never the amount.
+- When the Receipt shows a price per kWh, the kWh and amount that fit it win.
+
+**Date**:
+
+- Formats: `d.m.yyyy`, `d.m.yy`, `yyyy-mm-dd`, `yyyy/mm/dd`, `d/m/yyyy`, Czech and English month names in either order (`prosince 21, 2026`).
+- Start of charging beats the end, issue and due dates. Of two neighbouring days the earlier one wins. Dates further apart with equal evidence leave it empty. Future dates are ignored.
+- A due date or a validity (`splatnost`, `platnost`) never fills the date, not even alone; a lone issue date does.
+- A time or a number after a day and month isn't a year (`21.12. 11.45`, `21.12. 19,24 kWh`).
+
+**Operator**, the first that applies, otherwise empty:
+
+1. A known **EVSE ID** prefix: country, operator ID, then `E`, with separators `* • · + × # - . ' "`, a space or nothing, and O/0, I/1, S/5, Z/2, B/8 treated as equal. The rest of the ID is never parsed.
+2. A built-in name at the **start** of the station name (`E.ON Kaufland…`). `Humpolec, Shell u D1` sets none.
+
+EVSE operator IDs, bundled next to the built-in Operator list (source, the ŘSD register, in a code comment):
+
+| Operator | IDs |
+|---|---|
+| ČEZ | `CZ CEZ` |
+| PRE | `CZ PRE` |
+| E.ON | `CZ UFC`, `CZ EON`, `DE UFC` |
+| innogy | `CZ INN` |
+| Tesla | `CZ TSL`, `PL TSL` |
+| Teplárny Brno | `CZ TBR` |
+| Lidl | `CZ LDL` |
+| Shell | `CZ TNM`, `SK TNM`, `DE TNM` |
+| Ionity | `CZ IOY`, `SK IOY`, `PL IOY`, `DE IOY`, `DE ION` |
+| MOL | `CZ MOL` |
+| ORLEN | `CZ ORL` |
+| Chargee | `CZ 777` |
+| GreenWay | `SK GWP`, `SK GWN`, `PL GWP`, `PL GWN`, `PL 7R5`, `CZ GWP` |
+| EnBW | `DE EBW` |
+| OMV | none known |
+
+**Place**, the first that applies, otherwise empty:
+
+1. a line equal to an earlier Place by Matching;
+2. the text next to a station label (`Stanice`, `Místo`, `Lokalita`…);
+3. a line starting with a built-in Operator name and more than the brand or a company name;
+4. the line just above the EVSE ID.
+
+A name wrapped onto the next line is joined, and a single misread character in front of it (an icon) is dropped. When the result equals an earlier Place by Matching, the earlier spelling is used.
+
+Never a Place: another label (`EVSE ID`, `Číslo nabíječky`), what follows a longer label (`Místo plnění`, `Station ID`), a company, a country alone, a brand with only its own products (`Shell Card`).
+
+**Rated power**: only kW with a connector type, AC / DC or a `Výkon stanice` label (`Typ 2 · AC · 22 kW`). Average (`Ø` too), peak and `Max. výkon` never count, nor any other `výkon` (`Nabíjecí výkon DC 48 kW` may be measured). Different values leave it empty.
+
+**From history**: when the Place in the form equals an earlier one by Matching, an Operator and Rated power still empty are filled as after tapping a Place chip (Prefill from a Place, above).
 
 ## 5. Screens and navigation
 
@@ -149,6 +233,7 @@ Bottom tab bar: **`Zápis | Měsíce | Nastavení`**. App opens on **Zápis**. T
       - `＋ Jiný…` shows a text field, placeholder `název provozovatele`; its text is the Operator.
       - When the selected Operator isn't among the 6 visible when collapsed (e.g. prefilled EnBW, or a custom one), the list shows expanded.
     - **`Výkon stanice`**: quick-pick chips `22 kW`, `50 kW`, `75 kW`, `150 kW`, `350 kW` and `jiný`; `jiný` shows a kW number field (placeholder `např. 150`, decimal keyboard). Tapping a selected chip again clears it. `jiný` with an empty field = not filled in.
+    - Above Datum, `Vyplnit z dokladu:` reads a Receipt ([Filling in from a Receipt](#filling-in-from-a-receipt)).
   - "Zapsat nabíjení" button, disabled until the input is valid.
 - Switching kind keeps date and note; each kind's inputs (Place, Operator and Rated power included) survive switching back and forth; no kWh prefill between kinds.
 - Live preview:
@@ -158,13 +243,48 @@ Bottom tab bar: **`Zápis | Měsíce | Nastavení`**. App opens on **Zápis**. T
 - Price not set:
   - Doma: the button is disabled, with the hint `Nejdřív nastavte cenu za kWh` linking to Nastavení.
   - Veřejně: no hint, logging works.
-- After logging: stay on Zápis, inputs cleared (Place, Operator and Rated power too; `Další…` collapses), date back to today, **kind and Home mode kept** for the app run (a fresh app start opens on Doma + Procenta baterie). No undo; corrections go through Měsíce. Toasts:
+- After logging: stay on Zápis, inputs cleared (Place, Operator and Rated power too; `Další…` collapses; the Receipt notes disappear), date back to today, **kind and Home mode kept** for the app run (a fresh app start opens on Doma + Procenta baterie). No undo; corrections go through Měsíce. Toasts:
   - `Zapsáno doma: 51,74 kWh · 208,51 Kč`
   - `Zapsáno veřejně: 51,74 kWh · 494,95 Kč`; free: `Zapsáno veřejně: 20,00 kWh · zdarma`
 - **First run**: a card shown while the stored data is readable and there are no Sessions; gone after the first Session or a restore.
   - Title `Máte zálohu?`, text: `Pokud jste aplikaci už používali, vyberte složku se zálohami (např. na Disku Google nebo Dokumenty/Nabijeni). Data se z ní obnoví a zálohy se budou dál ukládat tam.`
   - **`Vybrat složku pro zálohy`** (primary) runs the pick flow ([§6](#6-backup-and-import)); its panel opens inside the card.
   - `Obnovit ze souboru`: file picker → import preview ([§6](#6-backup-and-import)).
+
+#### Filling in from a Receipt
+
+Only on Veřejně in Zápis, not in the Session editor. Values are read by the rules in [§4](#reading-a-receipt).
+
+- `Vyplnit z dokladu:` and two buttons: **`Snímek nebo fotka`** (`accept="image/*"`) and **`PDF`** (`accept="application/pdf"`).
+- **ML Kit note** under them, collapsed: `Text čte Google ML Kit v telefonu`. Expanded: `Text čte Google ML Kit přímo v telefonu, doklad se nikam neodesílá. Služby Google Play při tom Googlu posílají anonymní statistiky použití.`
+- **While reading**: `Čtu doklad…`, an indeterminate progress bar and `Zrušit` in place of the buttons. Cancelling changes nothing in the form; a result that arrives later is dropped. Switching to Doma doesn't cancel; the values go into the Veřejně inputs.
+- **After reading**: `Zkontrolujte hodnoty podle dokladu.` above the buttons, and a note under each field. The wording of the "not on the Receipt" and "unclear" notes for the other fields is up to the implementation.
+
+  | Case | Text |
+  |---|---|
+  | From the Receipt | `✓ Z dokladu` |
+  | From history | `↺ Podle posledního nabíjení na tomto místě` |
+  | The user typed something else | `Na dokladu je 409,47 Kč.` + `Použít` |
+  | Not on the Receipt | `○ Částka na dokladu není.`, and likewise for the other fields |
+  | Unclear | `○ Na dokladu je víc různých hodnot kWh.`, and likewise |
+  | Amount in another currency | `○ Částka na dokladu není v Kč.` |
+  | Station not recognised | `○ Název stanice se nepodařilo poznat.` |
+  | Date in the future | `○ Datum na dokladu je v budoucnosti.` |
+  | kWh or amount with digits that can't be trusted | `○ Hodnotu kWh se nepodařilo spolehlivě přečíst.`, `○ Částku se nepodařilo spolehlivě přečíst.` |
+
+  - A note disappears once the user edits its field, and all of them after logging.
+  - kWh goes into the form rounded to 2 dp (`18,9610` → `18,96`). A Rated power that isn't a quick pick selects `jiný` with the value.
+- **Typed values are kept**; `Použít` takes the Receipt's. A date still on today, or on the day the form was started, counts as not typed.
+- **Editing the Place** to one that doesn't match clears the Operator and Rated power filled in from history and not edited since, with their notes; typing a Place still never prefills.
+- **A second Receipt** first clears every value filled in by the previous one and not edited since, including those the new Receipt doesn't have. Typed and edited values stay.
+- **Failures** (`role="alert"`, the buttons stay). The form isn't changed:
+
+  | Failure | Text |
+  |---|---|
+  | Nothing recognised (no kWh, amount or date; an Operator or Place alone isn't enough) | `Na obrázku se nepodařilo přečíst žádné údaje o nabíjení. Zkuste ostřejší snímek, nebo je vyplňte ručně.` |
+  | Several Sessions | `Na dokladu je víc nabíjení. Zapište je po jednom, třeba ze snímku detailu v aplikaci.` |
+  | `password` | `PDF je chráněný heslem. Pořiďte snímek obrazovky otevřeného dokladu a vyberte ten.` |
+  | `unreadable` | `Soubor se nepodařilo otevřít. Vyberte obrázek nebo PDF.` |
 
 ### 5.2 Měsíce
 
@@ -421,6 +541,19 @@ Backup folder (the pick-flow decision and the comparisons are pure core function
 40. Nothing to lose: the default document → true (also with a different `savedAt`); a set price, a changed Battery or any Session → false. Pre-import copy needed: unreadable stored text → true, no stored text → false.
 41. File names unchanged: `zaloha.json`, `zaloha-2026-12.json`, `zaloha-pred-importem-2026-12-22-143005.json`.
 
+Receipt (the plugin and the screen are checked on the device, [§10](#10-verify-on-device)). Fixtures are made-up or anonymised lines with boxes; **real Receipts never enter the repo**, and the user reviews anonymised ones before they're committed:
+
+42. The samples of the `prototype/receipt-parser` branch give the expected six fields (PRE, E.ON, FordPass, invoice table, VAT invoice, card hold past midnight, English app, free charging, charger display, euros).
+43. Labels by position: all labels first and all values after them still pair up by row.
+44. kWh: `41 kWh`, `19,24 KWh`, `18,9610 kWh`; `3096 kWh` and `30 96 kWh` → empty; average and peak kW never become kWh or Rated power.
+45. Dates: every format in [§4](#reading-a-receipt); future → empty with its reason; issue date vs start; past midnight → the start.
+46. EVSE ID: separators `*`, `•`, `+`, `"`, none; lower case; an unknown ID → no Operator; the ID's digits never join an amount.
+47. Operator from the station name: only at its start; the app's own name (FordPass) never.
+48. Place: each of the four rules; wrapped name; misread icon; the earlier spelling by Matching; none → empty.
+49. From history: fills only an empty Operator and Rated power.
+50. Filling the form: typed values kept; a second Receipt clears the unedited values of the first, an edited one stays.
+51. Several Sessions → nothing filled in.
+
 Existing tests that build v2 documents or Public Sessions use v3 shapes.
 
 Removed with their code (v1): invoice price tests, Car tests (add / edit / delete / name uniqueness / usage / last used), Payment and Outstanding tests (mark paid, Vyrovnat, cancel, payment date, statuses).
@@ -428,6 +561,8 @@ Removed with their code (v1): invoice price tests, Car tests (add / edit / delet
 ## 9. Done when: README
 
 How to enter the devShell, run the dev server (`npm run dev` in a desktop browser), run tests, build the APK with the release keystore, install/update via `adb install -r` (USB and Wi-Fi pairing), and back up the keystore. No publishing/hosting instructions.
+
+Once Receipts ship, also: the `ReceiptOcr` plugin, that the APK is `arm64-v8a` only, and next to the no-network-access claim that reading a Receipt uses Google ML Kit on the phone and Google Play services then send anonymous usage metrics about it to Google, never the Receipt or the data in the app. The app itself still has no network access. Link to [ADR 0003](adr/0003-no-network-access-apk-requests-no-permissions.md).
 
 ## 10. Verify on device
 
@@ -465,6 +600,16 @@ Backup folder:
 - [ ] Device-to-device transfer to another phone (if one is available): the folder shows as unavailable; re-picking it with unchanged data asks nothing.
 - [ ] The release APK requests no permissions (`npm run check:apk-permissions`).
 
+Receipt (the parser rules were already checked by the user on real Receipts with the prototype). A field filled in **wrongly** blocks the release; an empty one doesn't:
+
+- [ ] `Snímek nebo fotka` opens the photo picker with the screenshots; `PDF` opens the file picker, including Downloads and Drive.
+- [ ] A full-resolution screenshot from PRE, E.ON and FordPass fills in the form correctly.
+- [ ] A real PDF invoice fills in the form correctly; a password-protected PDF shows its message.
+- [ ] A photo taken in portrait and in landscape is read (EXIF rotation).
+- [ ] The first Receipt after installing, in airplane mode: works, no crash in logcat.
+- [ ] `Zrušit` while reading leaves the form as it was.
+- [ ] The release APK, now with ML Kit, still requests no permissions (`npm run check:apk-permissions`).
+
 ## Superseded parts of the brief and v1
 
 | Brief / v1 | Now | Why |
@@ -490,10 +635,23 @@ Backup folder:
 | v2: month detail Public row ending with `· veřejně` | Date line with the Place (or `veřejně`), detail line with Operator and Rated power | [UI prototype](https://github.com/jiricmi/car-battery-pricing/issues/74) |
 | v3: automatic Backup only to `Documents/Nabijeni`, lost with the phone; after a reinstall only import from the file picker | Backup folder picked once (Google Drive, the phone, anything the system picker offers), default `Documents/Nabijeni` until then; picking it restores the data | [Map: automatic Backup that survives losing the phone](https://github.com/jiricmi/car-battery-pricing/issues/88), [where the Backup is written](https://github.com/jiricmi/car-battery-pricing/issues/90), [restore from the Backup folder](https://github.com/jiricmi/car-battery-pricing/issues/97), [ADR 0003](adr/0003-no-network-access-apk-requests-no-permissions.md) |
 | v3: failed Backup toast `Zálohu do telefonu se nepodařilo uložit` and a permanent warning from an earlier install's files | Toast without "do telefonu"; warning box with a pick button that fixes it | [Unavailable Backup folder](https://github.com/jiricmi/car-battery-pricing/issues/95), [orphaned-file state](https://github.com/jiricmi/car-battery-pricing/issues/96), [Záloha card](https://github.com/jiricmi/car-battery-pricing/issues/98) |
+| v3: Public Session details copied from the Receipt by hand | Optionally filled in from a screenshot, photo or PDF, checked by the user | [Map: prefill a Public Session from a Receipt](https://github.com/jiricmi/car-battery-pricing/issues/107), [OCR engine](https://github.com/jiricmi/car-battery-pricing/issues/112), [parser rules](https://github.com/jiricmi/car-battery-pricing/issues/113), [Zápis flow](https://github.com/jiricmi/car-battery-pricing/issues/114), [ADR 0003](adr/0003-no-network-access-apk-requests-no-permissions.md) |
 
 ## Open points resolved in this spec
 
 Gaps and contradictions found while assembling. Not decided on any ticket.
+
+### Receipt
+
+Settled while writing [#118](https://github.com/jiricmi/car-battery-pricing/issues/118) (decisions: [Map: prefill a Public Session from a Receipt](https://github.com/jiricmi/car-battery-pricing/issues/107)):
+
+1. The note under a field disappears once the user edits it, and all of them after logging.
+2. kWh goes into the form rounded to 2 decimals (`18,9610` → `18,96`), as it would be stored.
+3. "Nothing recognised" = no kWh, amount or date. An Operator or Place alone isn't enough.
+4. History uses the Place in the form, so a typed Place that was kept counts, not the Receipt's.
+5. A Rated power that isn't a quick pick selects `jiný` with the value, as when editing a Session.
+6. Switching to Doma while reading doesn't cancel it; the values go into the Veřejně inputs.
+7. Texts for the "not on the Receipt" and "unclear" cases follow the pattern in [§5.1](#filling-in-from-a-receipt) for each field; the exact wording is up to the implementation.
 
 ### Backup folder
 

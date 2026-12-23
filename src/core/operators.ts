@@ -33,6 +33,29 @@ export const ABROAD_OPERATORS: readonly BuiltInOperator[] = [
 
 const BUILT_IN = [...CZECH_OPERATORS, ...ABROAD_OPERATORS];
 
+/**
+ * The country and operator ID an EVSE ID starts with ("CZ*PRE*E…"), for the
+ * built-in Operators; none is known for OMV. Collected by hand from the
+ * public register of the ŘSD (https://idro.rsd.cz) and, for the IDs from
+ * abroad, the Slovak, Polish and German registers.
+ */
+export const EVSE_OPERATOR_IDS: readonly { id: string; operator: string }[] = Object.entries({
+  "ČEZ": ["CZ CEZ"],
+  "PRE": ["CZ PRE"],
+  "E.ON": ["CZ UFC", "CZ EON", "DE UFC"],
+  "innogy": ["CZ INN"],
+  "Tesla": ["CZ TSL", "PL TSL"],
+  "Teplárny Brno": ["CZ TBR"],
+  "Lidl": ["CZ LDL"],
+  "Shell": ["CZ TNM", "SK TNM", "DE TNM"],
+  "Ionity": ["CZ IOY", "SK IOY", "PL IOY", "DE IOY", "DE ION"],
+  "MOL": ["CZ MOL"],
+  "ORLEN": ["CZ ORL"],
+  "Chargee": ["CZ 777"],
+  "GreenWay": ["SK GWP", "SK GWN", "PL GWP", "PL GWN", "PL 7R5", "CZ GWP"],
+  "EnBW": ["DE EBW"],
+}).flatMap(([operator, ids]) => ids.map((id) => ({ id, operator })));
+
 /** Matching, and on top of it ignoring all whitespace and punctuation: "e.on" ~ "E.ON". */
 function looseKey(name: string): string {
   return matchingKey(name).replace(/[^\p{L}\p{N}]/gu, "");
@@ -48,6 +71,18 @@ export function canonicalOperator(typed: string): string {
   const key = looseKey(trimmed);
   if (key === "") return trimmed;
   return BUILT_IN.find((operator) => looseKey(operator.name) === key)?.name ?? trimmed;
+}
+
+/** A built-in name at the very start of a text, whole words, and what follows it. */
+export function builtInOperatorAtStart(text: string): { name: string; rest: string } | null {
+  const key = matchingKey(text);
+  for (const { name } of BUILT_IN) {
+    // "E.ON", "EON" and "E ON" are the same name. "Pre-authorization" is just a word.
+    const end = name === "PRE" ? "(?![a-z0-9]|-[a-z])" : "(?![a-z0-9])";
+    const spelled = new RegExp(`^${[...looseKey(name)].join("[\\s.·-]?")}${end}`).exec(key);
+    if (spelled) return { name, rest: key.slice(spelled[0].length) };
+  }
+  return null;
 }
 
 /** One Operator chip of the picker: the name to store and the label shown. */

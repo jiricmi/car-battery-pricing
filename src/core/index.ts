@@ -62,6 +62,18 @@ export { operatorGroups, type OperatorGroups, type OperatorOption } from "./oper
 export { isPickedOperator, operatorPicker, type OperatorPicker } from "./operator-picker.ts";
 export { placeSuggestions, prefillFromPlace } from "./places.ts";
 
+// Reading a Receipt
+export type { ReceiptText } from "./receipt/layout.ts";
+export { readReceipt, RECEIPT_FIELDS, type ReceiptField } from "./receipt/read-receipt.ts";
+export {
+  fillFromReceipt,
+  receiptFailureText,
+  takeOffered,
+  withReceiptDraftEdit,
+  type ReceiptDraft,
+  type ReceiptNote,
+} from "./receipt/fill-from-receipt.ts";
+
 // Session editor
 export { editSession, type EditSessionInput } from "./commands/edit-session.ts";
 export { deleteSession, type DeleteSessionInput } from "./commands/delete-session.ts";
