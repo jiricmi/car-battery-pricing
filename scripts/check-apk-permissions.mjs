@@ -4,8 +4,8 @@
 // Usage: node scripts/check-apk-permissions.mjs [path/to/app.apk]
 // aapt2 comes from $AAPT2, or the newest Android SDK build-tools in $ANDROID_HOME.
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync } from "node:fs";
+import { findBuildTool } from "./android-sdk.mjs";
 
 const apk = process.argv[2] ?? "android/app/build/outputs/apk/debug/app-debug.apk";
 
@@ -16,16 +16,11 @@ function fail(message) {
 
 function findAapt2() {
   if (process.env.AAPT2) return process.env.AAPT2;
-  const sdk = process.env.ANDROID_HOME ?? process.env.ANDROID_SDK_ROOT;
-  if (!sdk) fail("Cannot find aapt2: set ANDROID_HOME (or AAPT2 to the aapt2 binary).");
-  const buildTools = join(sdk, "build-tools");
-  const versions = existsSync(buildTools)
-    ? readdirSync(buildTools)
-        .filter((version) => existsSync(join(buildTools, version, "aapt2")))
-        .sort((a, b) => b.localeCompare(a, "en", { numeric: true }))
-    : [];
-  if (versions.length === 0) fail(`Cannot find aapt2 under ${buildTools}.`);
-  return join(buildTools, versions[0], "aapt2");
+  try {
+    return findBuildTool("aapt2");
+  } catch (error) {
+    fail(`${error.message} (Or set AAPT2 to the aapt2 binary.)`);
+  }
 }
 
 if (!existsSync(apk)) fail(`${apk} not found. Build it first (see README).`);
