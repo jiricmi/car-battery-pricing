@@ -64,6 +64,7 @@ export { placeSuggestions, prefillFromPlace } from "./places.ts";
 
 // Price lists and Estimates
 export { bandCards, type BandCard, type BandCards } from "./band-cards.ts";
+export { estimateCalculation, idleField, type EstimateCalculation, type IdleField } from "./estimate-form.ts";
 export { bundledPriceLists, DEFAULT_PLANS } from "./price-lists.ts";
 
 // Reading a Receipt
@@ -85,6 +86,7 @@ export {
   draftNotes,
   editSessionInput,
   sessionEditDraft,
+  withDraftEdit,
   withDraftField,
   withDraftKind,
   withDraftMode,
