@@ -2,7 +2,7 @@
 // out the amount in Zápis → Veřejně, `?variant=A|B|C`; `?s=0…5` fills in an example.
 //  A: today's form; the estimate fills in "Zaplaceno" by itself.
 //  B: a bill with its lines instead of the amount field.
-//  C: pick the band from cards that already show the resulting amount.
+//  C: bands as cards that already show the resulting amount; Rated power preselects one.
 import "./prototype.css";
 import { emptyPublicDetails, formatCost, formatKwh, formatTyped, localDate, RATED_POWER_PICKS, type PublicDetailsDraft } from "../../core/index.ts";
 import { chip, chipRow } from "../../app/chip.ts";
@@ -208,7 +208,7 @@ export function zapisPrototype(ctx: ScreenContext): HTMLElement {
       const seconds = parseDuration(draft.duration);
       bands.replaceChildren(
         h("div", { class: "field" },
-          h("div", { class: "field__label" }, list ? `Kde jste nabíjeli? Ceník ${listName(list)}, platí ${validity(list)}` : "Cena"),
+          h("div", { class: "field__label" }, list ? `Pásmo: ceník ${listName(list)}, platí ${validity(list)}` : "Cena"),
           h("div", { class: "pl-cards" },
             ...(list?.bands ?? []).map((b) => {
               const c = kwhValue && seconds !== null ? calculate(b, kwhValue, seconds, num(draft.idle) ?? 0) : null;

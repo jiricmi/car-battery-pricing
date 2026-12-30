@@ -3,7 +3,6 @@
 .pl-kind { margin: 0 0 12px; color: var(--public); font-weight: 600; }
 .pl-estimated { border-style: dashed; border-color: var(--public); color: var(--public); }
 .pl-idle-link { margin: 0 0 12px; }
-.pl-C .public-details > .field:last-child { display: none; }
 .pl-bill { margin: 0 0 12px; padding: 12px; border: 1px dashed var(--border); border-radius: 8px; background: var(--bg); }
 .pl-bill .chip { background: var(--surface); }
 .pl-bill .chip[aria-pressed="true"] { background: var(--public); }
