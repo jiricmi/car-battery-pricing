@@ -503,6 +503,7 @@ describe("the live preview on Zápis", () => {
       price: 4.03,
       cost: 51.74 * 4.03,
       text: "51,74 kWh × 4,03 Kč/kWh = 208,51 Kč",
+      estimate: false,
       error: "",
     });
   });
@@ -525,6 +526,7 @@ describe("the live preview on Zápis", () => {
       price: null,
       cost: null,
       text: "51,74 kWh",
+      estimate: false,
       error: "",
     });
   });
@@ -538,6 +540,7 @@ describe("the live preview on Zápis", () => {
       price: null,
       cost: null,
       text: "",
+      estimate: false,
       error: "",
     });
   });
@@ -588,6 +591,7 @@ describe("the live preview on Zápis", () => {
     expect(logPreview(docWithPrice(), draft({ kind: "public", details: { ...emptyPublicDetails(), place: "Humpolec" } }), testContext())).toMatchObject({
       canLog: false,
       text: "",
+      estimate: false,
       error: "",
     });
   });
@@ -620,6 +624,7 @@ describe("the live preview on Zápis", () => {
       price: null,
       cost: 494.95,
       text: "51,74 kWh za 494,95 Kč (9,57 Kč/kWh)",
+      estimate: false,
       error: "",
     });
   });
@@ -643,6 +648,7 @@ describe("the live preview on Zápis", () => {
     expect(logPreview(docWithPrice(), draft({ kind: "public", p1: "20", p2: "80" }), testContext())).toMatchObject({
       canLog: false,
       text: "",
+      estimate: false,
       error: "",
     });
   });

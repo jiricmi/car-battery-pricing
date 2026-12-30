@@ -72,7 +72,9 @@ export function sessionEditDraft(doc: Doc, sessionId: string): SessionEditDraft 
       ...common,
       kind: "public",
       publicKwh: formatTyped(session.kwh),
-      amount: formatTyped(session.amount),
+      // An Estimate isn't an entered amount; one typed replaces it.
+      amount: session.estimate ? "" : formatTyped(session.amount),
+      idle: session.idle === null ? "" : formatTyped(session.idle),
       details: publicDetailsDraft(session),
       // No Home side until switched to Home.
       mode: "kwh",
