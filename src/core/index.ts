@@ -5,7 +5,7 @@
 
 // Document lifecycle
 export type { CommandContext } from "./context.ts";
-export type { Battery, Doc, Session, SessionKind, SessionMode } from "./doc.ts";
+export type { Battery, Doc, PriceBand, PriceList, PublicPricing, Session, SessionKind, SessionMode } from "./doc.ts";
 export { isFirstRun, loadDocument } from "./load.ts";
 export { markSaved, serializeDocument } from "./serialize.ts";
 

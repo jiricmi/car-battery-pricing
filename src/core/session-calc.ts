@@ -119,7 +119,7 @@ export type PublicCalculation =
       kwh: number;
       /** CZK from the receipt, which is the Session cost; 0 = free. */
       amount: number;
-      /** Place, Operator, Rated power as stored; not part of the cost. */
+      /** Place, Operator, Rated power, Duration as stored; not part of the cost. */
       details: PublicDetails;
     }
   | { ok: false; error: string };
@@ -143,7 +143,17 @@ export function publicSession(
   common: Pick<PublicSession, "id" | "date" | "note" | "created" | "updated">,
   calc: Extract<PublicCalculation, { ok: true }>,
 ): PublicSession {
-  return { ...common, kind: "public", kwh: calc.kwh, amount: calc.amount, ...calc.details };
+  return {
+    ...common,
+    kind: "public",
+    kwh: calc.kwh,
+    amount: calc.amount,
+    ...calc.details,
+    // The amount is always an entered one so far.
+    idle: null,
+    pricing: null,
+    estimate: false,
+  };
 }
 
 /**

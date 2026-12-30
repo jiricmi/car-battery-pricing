@@ -21,7 +21,7 @@ import { h } from "../app/dom.ts";
 import { field } from "../app/field.ts";
 import type { ScreenContext, TabScreen } from "../app/screen.ts";
 import { showToast } from "../app/toast.ts";
-import { publicDetailsView } from "./public-details.ts";
+import { besideKwh, publicDetailsView } from "./public-details.ts";
 import { MODE_FIELDS, PUBLIC_FIELDS, type ModeField, type PublicField } from "./session-modes.ts";
 import { sessionSwitches } from "./session-switches.ts";
 import { firstRunCard } from "./zapis/first-run.ts";
@@ -147,7 +147,9 @@ function logForm(ctx: ScreenContext): HTMLElement {
     kindFields.replaceChildren(
       ...(home
         ? MODE_FIELDS[mode].map(homeField)
-        : publicInputs.map(({ element }) => element)),
+        : publicInputs.map(({ name, element }) =>
+            name === "publicKwh" ? besideKwh(element, publicDetails.duration) : element,
+          )),
     );
     receipt.element.hidden = home;
     publicDetails.element.hidden = home;

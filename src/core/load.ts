@@ -20,7 +20,7 @@ export function defaultDocument(ctx: CommandContext): Doc {
     format: DOC_FORMAT,
     schemaVersion: CURRENT_SCHEMA_VERSION,
     savedAt: ctx.now.toISOString(),
-    settings: { price: null, battery: { ...DEFAULT_BATTERY } },
+    settings: { price: null, battery: { ...DEFAULT_BATTERY }, plans: {}, priceLists: [] },
     sessions: [],
   };
 }

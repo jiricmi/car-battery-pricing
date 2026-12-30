@@ -43,7 +43,21 @@ describe("saving Nabíjení doma in Nastavení (spec case 10)", () => {
   it("saves the price and the Battery together, typed with a decimal comma", () => {
     const after = apply(saveHomeCharging(firstRunDoc(), input({ price: "4,2", cap: "52,5", loss: "10,5" }), testContext()));
 
-    expect(after.settings).toEqual({ price: 4.2, battery: { cap: 52.5, loss: 10.5 } });
+    expect(after.settings).toEqual({ price: 4.2, battery: { cap: 52.5, loss: 10.5 }, plans: {}, priceLists: [] });
+  });
+
+  it("keeps the Plans and the user's Price lists", () => {
+    const before = firstRunDoc();
+    const kept = {
+      plans: { PRE: "GOLD" },
+      priceLists: [
+        { operator: "PRE", plan: "GOLD", monthlyFee: 0, planNote: "", validFrom: null, validTo: null, source: null, bands: [] },
+      ],
+    };
+
+    const after = apply(saveHomeCharging({ ...before, settings: { ...before.settings, ...kept } }, input(), testContext()));
+
+    expect(after.settings).toMatchObject(kept);
   });
 
   it("accepts the range limits: capacity 1 and 200 kWh, losses 0 and 50 %", () => {
@@ -58,7 +72,7 @@ describe("saving Nabíjení doma in Nastavení (spec case 10)", () => {
     const result = saveHomeCharging(before, input({ loss: "10" }), testContext());
 
     expect(before).toEqual(snapshot);
-    expect(result).toEqual({ ok: true, doc: { ...snapshot, settings: { price: 4.03, battery: { cap: 77, loss: 10 } } } });
+    expect(result).toEqual({ ok: true, doc: { ...snapshot, settings: { ...snapshot.settings, price: 4.03, battery: { cap: 77, loss: 10 } } } });
   });
 
   it.each([

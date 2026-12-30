@@ -21,3 +21,11 @@
 .chip--place {
   font-size: 0.8125rem;
 }
+
+/* Nabito and Doba side by side, across the whole form at any width. */
+.public-details__kwh-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-column: 1 / -1;
+  column-gap: 12px;
+}
