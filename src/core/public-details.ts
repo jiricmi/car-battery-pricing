@@ -1,10 +1,11 @@
 // A Public Session's optional details (docs/spec.md §3, §4): its Place,
-// Operator and Rated power, as typed. Shared by logging on Zápis and the
+// Operator, Rated power and Duration, as typed. Shared by logging on Zápis and the
 // Session editor: each detail's typed field in `PublicDetailsDraft`, its
 // empty value, how a stored Session fills it, and how it is checked into
 // the stored `PublicDetails` (doc.ts).
 import { rejected } from "./command.ts";
 import type { PublicDetails, PublicSession } from "./doc.ts";
+import { checkDuration, durationDraft } from "./duration.ts";
 import { formatTyped } from "./format.ts";
 import { canonicalOperator } from "./operators.ts";
 import { decimalPlaces, isBlank, parseDecimal } from "./parse.ts";
@@ -21,16 +22,24 @@ export type PublicDetailsDraft = {
   power: string;
   /** Výkon stanice: the `jiný` chip is selected, `power` is its typed field. */
   powerOther: boolean;
+  /** Doba in minutes, h:mm or h:mm:ss, as typed ("" = not filled in). */
+  duration: string;
 };
 
 /** Nothing filled in: a new Zápis form, or a Home Session switched to Public. */
 export function emptyPublicDetails(): PublicDetailsDraft {
-  return { place: "", operator: "", operatorOther: false, power: "", powerOther: false };
+  return { place: "", operator: "", operatorOther: false, power: "", powerOther: false, duration: "" };
 }
 
 /** A stored Public Session's details as typed, for the Session editor. */
 export function publicDetailsDraft(session: PublicSession): PublicDetailsDraft {
-  return { place: session.place, operator: session.operator, operatorOther: false, ...ratedPowerDraft(session.power) };
+  return {
+    place: session.place,
+    operator: session.operator,
+    operatorOther: false,
+    ...ratedPowerDraft(session.power),
+    duration: durationDraft(session.duration),
+  };
 }
 
 /** The Výkon stanice quick picks in kW, in chip order. */
@@ -51,19 +60,21 @@ export type PublicDetailsCheck = { ok: true; details: PublicDetails } | { ok: fa
 
 /**
  * The details as stored: texts trimmed ("" when empty), a "Jiný…" Operator
- * equal to a built-in one saved as its built-in name, Rated power checked
- * (`null` when empty).
+ * equal to a built-in one saved as its built-in name, Rated power and
+ * Duration checked (`null` when empty).
  */
-export function checkPublicDetails({ place, operator, operatorOther, power }: PublicDetailsDraft): PublicDetailsCheck {
+export function checkPublicDetails({ place, operator, operatorOther, power, duration }: PublicDetailsDraft): PublicDetailsCheck {
   const ratedPower = checkRatedPower(power);
   if (!ratedPower.ok) return ratedPower;
+  const checkedDuration = checkDuration(duration);
+  if (!checkedDuration.ok) return checkedDuration;
   return {
     ok: true,
     details: {
       place: place.trim(),
       operator: operatorOther ? canonicalOperator(operator) : operator.trim(),
       power: ratedPower.power,
-      duration: null,
+      duration: checkedDuration.duration,
     },
   };
 }

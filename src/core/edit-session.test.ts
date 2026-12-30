@@ -56,6 +56,11 @@ function draftOfLast(doc: Doc): SessionEditDraft {
   return draft;
 }
 
+/** A document with one Public Session with the Duration as typed. */
+function publicDocWithDuration(duration: string): Doc {
+  return log(docWithPrice("4,03"), { date: "2026-11-30", inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: { ...emptyPublicDetails(), duration } } });
+}
+
 function save(doc: Doc, draft: SessionEditDraft, ctx = testContext()): Doc {
   return apply(editSession(doc, editSessionInput(draft), ctx));
 }
@@ -254,6 +259,41 @@ describe("editing a Public Session", () => {
     });
   });
 
+  it.each([
+    ["34", "34"],
+    ["0:34:10", "0:34:10"],
+    ["1:55", "1:55"],
+    ["115", "1:55"],
+    ["60", "1:00"],
+    ["1:05:09", "1:05:09"],
+    ["", ""],
+  ])("opens the Duration logged as %j as %j, saved unchanged (spec case 56)", (typed, shown) => {
+    const doc = publicDocWithDuration(typed);
+    const draft = draftOfLast(doc);
+
+    expect(draft.details.duration).toBe(shown);
+    expect(save(doc, draft).sessions[0]).toEqual({ ...doc.sessions[0], updated: testContext().now.toISOString() });
+  });
+
+  it("saves a change of only the Duration, the cost unchanged, and clears it", () => {
+    const doc = publicDocWithDuration("34");
+    const draft = draftOfLast(doc);
+    const withDuration = (duration: string) => save(doc, { ...draft, details: { ...draft.details, duration } }).sessions[0];
+
+    expect(withDuration("0:34:10")).toEqual({ ...doc.sessions[0], duration: 2050, updated: testContext().now.toISOString() });
+    expect(withDuration("")).toMatchObject({ duration: null, amount: 364.8 });
+  });
+
+  it("rejects an invalid Duration", () => {
+    const doc = publicDocWithDuration("34");
+    const draft = draftOfLast(doc);
+
+    expect(editSession(doc, editSessionInput({ ...draft, details: { ...draft.details, duration: "0" } }), testContext())).toEqual({
+      ok: false,
+      error: "Doba musí být větší než 0.",
+    });
+  });
+
   it("saves the changed kWh and amount, without price or mode", () => {
     const doc = publicDoc();
 
@@ -440,6 +480,15 @@ describe("switching a Session between Home and Public (spec case 11)", () => {
     expect(draft.details).toEqual({ ...emptyPublicDetails(), power: "7,4", powerOther: true });
     expect(save(doc, draft).sessions[0]).toMatchObject({ kind: "public", power: 7.4 });
     expect(save(doc, home).sessions[0]).not.toHaveProperty("power");
+  });
+
+  it("Public → Home → Public restores the Duration, saved as Home drops it", () => {
+    const doc = publicDocWithDuration("0:34:10");
+    const home = withDraftKind(doc, draftOfLast(doc), "home");
+
+    expect(save(doc, withDraftKind(doc, home, "public")).sessions[0]).toMatchObject({ kind: "public", duration: 2050 });
+    const saved = save(doc, home).sessions[0];
+    for (const field of ["duration", "idle", "pricing", "estimate"]) expect(saved).not.toHaveProperty(field);
   });
 
   it("Home → Public starts with empty details (spec case 31)", () => {

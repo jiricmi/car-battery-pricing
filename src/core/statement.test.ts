@@ -168,6 +168,16 @@ describe("Statement summary", () => {
     ]);
   });
 
+  it("is the same with and without a Duration", () => {
+    const withDuration = (duration: string) =>
+      statement(
+        log(docWithPrice("4,03"), "2026-11-20", { kind: "public", kwh: "38,4", amount: "364,8", details: { ...emptyPublicDetails(), duration } }),
+        "2026-11",
+      );
+
+    expect(withDuration("0:34:10")).toEqual(withDuration(""));
+  });
+
   it("lists Doma at 0,00 in a Public-only month", () => {
     const doc = log(docWithPrice("4,03"), "2026-11-20", { kind: "public", kwh: "20", amount: "0", details: emptyPublicDetails() });
 

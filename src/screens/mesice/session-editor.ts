@@ -24,7 +24,7 @@ import { pageHeader } from "../../app/page-header.ts";
 import type { Page, ScreenContext } from "../../app/screen.ts";
 import { showToast } from "../../app/toast.ts";
 import { twoStepButton } from "../../app/two-step-button.ts";
-import { publicDetailsView } from "../public-details.ts";
+import { besideKwh, publicDetailsView } from "../public-details.ts";
 import { MODE_FIELDS, PUBLIC_FIELDS, type ModeField, type PublicField } from "../session-modes.ts";
 import { sessionSwitches } from "../session-switches.ts";
 
@@ -60,7 +60,7 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
   const save = h("button", { class: "button button--primary", type: "button" }, "Uložit");
   const modeFields = h("div", { class: "session-editor__fields" });
   // Kept in the draft while switched to Home; saved as Home they are dropped.
-  const { element: publicDetails } = publicDetailsView({
+  const { element: publicDetails, duration } = publicDetailsView({
     idPrefix: "session",
     // Operators and Places ordered by use in all Sessions, the edited one included as stored.
     doc: ctx.app.doc,
@@ -132,16 +132,17 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
     modeFields.replaceChildren(
       ...(home
         ? MODE_FIELDS[draft.mode].map(({ field: name, label, placeholder }) => textInput(name, label, placeholder))
-        : PUBLIC_FIELDS.map(({ field: name, label, placeholder, hint }) =>
-            textInput(
+        : PUBLIC_FIELDS.map(({ field: name, label, placeholder, hint }) => {
+            const input = textInput(
               name,
               label,
               placeholder,
               true,
               name === "publicKwh" ? publicKwhNote : null,
               hint ? h("p", { class: "field__hint" }, hint) : null,
-            ),
-          )),
+            );
+            return name === "publicKwh" ? besideKwh(input, duration) : input;
+          })),
     );
     const pct = draft.mode === "pct";
     snapshotFields.replaceChildren(

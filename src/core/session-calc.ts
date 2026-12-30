@@ -119,7 +119,7 @@ export type PublicCalculation =
       kwh: number;
       /** CZK from the receipt, which is the Session cost; 0 = free. */
       amount: number;
-      /** Place, Operator, Rated power as stored; not part of the cost. */
+      /** Place, Operator, Rated power, Duration as stored; not part of the cost. */
       details: PublicDetails;
     }
   | { ok: false; error: string };
