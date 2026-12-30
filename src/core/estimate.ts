@@ -86,7 +86,7 @@ export function pricingFor(
 }
 
 /** "PRE START" */
-export function priceListName({ operator, plan }: PriceList): string {
+export function priceListName({ operator, plan }: Pick<PriceList, "operator" | "plan">): string {
   return `${operator} ${plan}`;
 }
 

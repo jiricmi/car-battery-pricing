@@ -36,17 +36,25 @@ export function currentPlan({ plans }: Pick<Settings, "plans">, operator: string
   return Object.hasOwn(DEFAULT_PLANS, operator) ? DEFAULT_PLANS[operator]! : null;
 }
 
+/** The Price lists of one Plan, newest first. */
+export function planPriceLists(settings: Pick<Settings, "priceLists">, operator: string, plan: string | null): PriceList[] {
+  // "YYYY-MM-DD" strings compare in calendar order; no date is the earliest.
+  return knownPriceLists(settings)
+    .filter((list) => list.operator === operator && list.plan === plan)
+    .sort((a, b) => ((a.validFrom ?? "") < (b.validFrom ?? "") ? 1 : -1));
+}
+
 /** The Price list of the Operator's current Plan valid on `date` ("YYYY-MM-DD"), or `null`. */
 export function priceListOn(
   settings: Pick<Settings, "plans" | "priceLists">,
   operator: string,
   date: string,
 ): PriceList | null {
-  const plan = currentPlan(settings, operator);
-  // "YYYY-MM-DD" strings compare in calendar order; no date is the earliest.
-  const from = (list: PriceList): string => list.validFrom ?? "";
-  const latest = knownPriceLists(settings)
-    .filter((list) => list.operator === operator && list.plan === plan && from(list) <= date)
-    .reduce<PriceList | null>((newest, list) => (newest === null || from(list) > from(newest) ? list : newest), null);
-  return latest === null || (latest.validTo !== null && latest.validTo < date) ? null : latest;
+  return validOn(planPriceLists(settings, operator, currentPlan(settings, operator)), date);
+}
+
+/** The one of a Plan's Price lists, newest first, that is valid on `date`, or `null`. */
+export function validOn(newestFirst: PriceList[], date: string): PriceList | null {
+  const latest = newestFirst.find((list) => (list.validFrom ?? "") <= date);
+  return latest === undefined || (latest.validTo !== null && latest.validTo < date) ? null : latest;
 }
