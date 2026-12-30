@@ -1,6 +1,6 @@
 // The optional details of a Public Session (docs/spec.md §5.1, §5.3),
-// shown after "Zaplaceno (Kč)" (Doba next to "Nabito (kWh)") and shared by the Zápis form and the Session
-// editor, like the Doma / Veřejně switch. Each detail is an input here that
+// shared by the Zápis form and the Session editor, like the Doma / Veřejně
+// switch; Doba goes next to "Nabito (kWh)". Each detail is an input here that
 // reads from and writes to its field of `PublicDetailsDraft`; what its
 // chips show picked, suggest or prefill is decided in core.
 import "./public-details.css";
