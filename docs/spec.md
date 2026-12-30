@@ -449,8 +449,8 @@ Removed in v2 (tab, list, Car editor, delete rules). The Battery lives in Nastav
 - **Ceníky veřejného nabíjení** card:
   - One row per Operator with a Price list: Operator and Plan, prices per kWh, validity, and an upcoming one (`Nový ceník od 1. 1. 2027`). Hint: `Ceníky jsou součástí appky a obnoví se s její novou verzí. Použije se ten, který platil v den nabíjení.`
   - Tap → the **Operator's page** (full screen, back arrow):
-    - `Váš tarif`: the Plans as chips, when there are more, with the Plan's note and monthly fee and `V Zápisu se počítá s tímto tarifem. Měsíční poplatek se do ceny nabíjení nezapočítává.`
-    - The Plan's Price lists, newest first: validity, `platí teď` / `bude platit` / `už neplatí`, the Price bands with their terms. Night rates with the note that the Estimate uses the day rate. The user's are marked `upraveno` (an edited bundled one) or `vlastní` (an added one).
+    - `Váš tarif`: the Plans as chips, when there are more, each with its monthly fee (`GOLD · 150 Kč/měs.`), then the picked Plan's note and `V Zápisu se počítá s tímto tarifem. Měsíční poplatek se do ceny nabíjení nezapočítává.`
+    - The Plan's Price lists, newest first: validity, `platí teď` / `bude platit` / `už neplatí`, the Price bands with their terms. Night rates (`V noci 20:00–08:00: 10 Kč/kWh, 2 Kč/min`) with the note `Odhad počítá s denní sazbou.` The user's are marked `upraveno` (an edited bundled one) or `vlastní` (an added one).
     - **`Upravit`** (full screen): price per kWh, free minutes and fee per minute of each Price band. Note: `Změna neovlivní už zapsaná nabíjení.`
     - **`Vrátit původní`** on `upraveno`; two-step **`Smazat`** on `vlastní`.
     - **`＋ Nový ceník od…`**: a copy of the newest one with a new start, which must be later than the newest one's. The previous one ends the day before.
@@ -795,6 +795,9 @@ Settled while writing [#135](https://github.com/jiricmi/car-battery-pricing/issu
 6. Tapping a Price band clears an entered amount, as in the prototype.
 7. When only the date of an Estimate changes in the editor, its band is kept if the Price list valid then has one of that name.
 8. Deleting an entered amount in the editor doesn't turn the Session into an Estimate; the amount stays required.
+9. A tapped Plan is stored even when it's the default one, so an app update that changes the default doesn't move the user.
+10. When no Price list of a Plan is valid today, its row says `Dnes žádný ceník neplatí`; the note and monthly fee are those of the next one, else of the last one.
+11. When the document is on a Plan the app doesn't know, the Operator's Plans are offered even if there's only one.
 
 ### Receipt
 

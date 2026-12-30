@@ -50,6 +50,7 @@ export {
   type SaveHomeChargingInput,
 } from "./commands/save-home-charging.ts";
 export { logSession, type LogSessionInput } from "./commands/log-session.ts";
+export { pickPlan, type PickPlanInput } from "./commands/pick-plan.ts";
 export { restoreBackup, type RestoreBackupInput } from "./commands/restore-backup.ts";
 export { startEmpty } from "./commands/start-empty.ts";
 
@@ -64,6 +65,13 @@ export { placeSuggestions, prefillFromPlace } from "./places.ts";
 
 // Price lists and Estimates
 export { bandCards, type BandCard, type BandCards } from "./band-cards.ts";
+export {
+  operatorPage,
+  operatorPriceListRows,
+  type OperatorPage,
+  type OperatorPriceListRow,
+  type PriceListVersion,
+} from "./operator-price-lists.ts";
 export { bundledPriceLists, DEFAULT_PLANS } from "./price-lists.ts";
 
 // Reading a Receipt
