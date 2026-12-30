@@ -2,6 +2,8 @@
 
 Offline Android app **Nabito** for logging electric car charging at home and at public chargers, and showing what it cost per month: Home Sessions priced at the night (low) tariff price, Public Sessions at the amount on the receipt.
 
+Planned ([#135](https://github.com/jiricmi/car-battery-pricing/issues/135)): when the receipt shows no amount, the app estimates it from the operator's price list. Price lists will be bundled with the app and editable in Nastavení; the app never downloads them, so they can be out of date.
+
 Planning happens in [GitHub Issues](https://github.com/jiricmi/car-battery-pricing/issues/1); the detailed spec is [`docs/spec.md`](docs/spec.md), terms are in [`GLOSSARY.md`](GLOSSARY.md), decisions in [`docs/adr/`](docs/adr/).
 
 The app is a TypeScript + Vite web app wrapped in a Capacitor APK. It is built and signed on the laptop, installed over ADB, and published only on [GitHub Releases](https://github.com/jiricmi/car-battery-pricing/releases) ([ADR 0001](docs/adr/0001-capacitor-apk-instead-of-pwa.md), [ADR 0005](docs/adr/0005-apk-on-github-releases.md)).
