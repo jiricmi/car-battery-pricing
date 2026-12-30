@@ -125,6 +125,8 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
    * card 2 (price, plus capacity and losses in pct); Public kWh and amount.
    */
   function renderKind(): void {
+    const edited = ctx.app.doc.sessions.find((session) => session.id === draft.id);
+    const estimate = edited?.kind === "public" && edited.estimate;
     const home = draft.kind === "home";
     switches.show(draft.kind, draft.mode);
     snapshotCard.hidden = !home;
@@ -140,6 +142,7 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
               true,
               name === "publicKwh" ? publicKwhNote : null,
               hint ? h("p", { class: "field__hint" }, hint) : null,
+              name === "amount" && estimate ? h("p", { class: "field__hint" }, "Cena je odhad, zadaná částka ho nahradí.") : null,
             );
             return name === "publicKwh" ? besideKwh(input, duration) : input;
           })),

@@ -793,6 +793,8 @@ Settled while writing [#135](https://github.com/jiricmi/car-battery-pricing/issu
 4. A Home Session switched to Public in the editor can get an Estimate, as in Zápis.
 5. A picked Plan or an own Price list counts as something to lose before a restore, so the pre-import copy is written.
 6. Tapping a Price band clears an entered amount, as in the prototype.
+7. When only the date of an Estimate changes in the editor, its band is kept if the Price list valid then has one of that name.
+8. Deleting an entered amount in the editor doesn't turn the Session into an Estimate; the amount stays required.
 
 ### Receipt
 

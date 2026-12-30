@@ -11,7 +11,7 @@ export type EditSessionInput = {
   /** "YYYY-MM-DD"; another month's date moves the Session there. */
   date: string;
   note: string;
-  /** Home: the active mode and its fields; Public: kWh, amount and details. As typed. */
+  /** Home: the active mode and its fields; Public: kWh, amount, details and what picks the Price band. As typed. */
   inputs: SessionInputs;
   /** Home only, "Platilo při zápisu" as typed: the Session's Price per kWh ... */
   price: string;
@@ -24,7 +24,7 @@ export type EditSessionInput = {
  * Saves the Session editor and marks the Session `updated`; `created`
  * stays. Home recalculates kWh from the form's own price, capacity and
  * losses (never the current Settings or Battery); Public takes its kWh and
- * amount as typed.
+ * amount as typed; an Estimate without a typed amount is recalculated.
  */
 export const editSession: Command<EditSessionInput> = (doc, input, ctx) => {
   const existing = doc.sessions.find((session) => session.id === input.id);
@@ -42,7 +42,7 @@ export const editSession: Command<EditSessionInput> = (doc, input, ctx) => {
   };
   let session: Session;
   if (isPublicInputs(input.inputs)) {
-    const calc = calculatePublic(input.inputs);
+    const calc = calculatePublic(doc.settings, input.date, input.inputs, existing.kind === "public" ? existing : undefined);
     if (!calc.ok) return rejected(calc.error);
     session = publicSession(common, calc);
   } else {

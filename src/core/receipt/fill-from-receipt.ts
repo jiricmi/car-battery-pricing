@@ -5,15 +5,15 @@
 // the values a second Receipt may clear.
 import { localDate } from "../dates.ts";
 import type { Doc } from "../doc.ts";
-import { formatCost, formatKwh, formatPower, formatTyped } from "../format.ts";
+import { formatCost, formatDay, formatKwh, formatPower, formatTyped } from "../format.ts";
 import type { LogDraft } from "../log-preview.ts";
 import { sameByMatching } from "../matching.ts";
 import { round2 } from "../money.ts";
-import { formatDay } from "../month-format.ts";
 import { canonicalOperator } from "../operators.ts";
 import { isBlank, parseDecimal } from "../parse.ts";
 import { prefillFromPlace } from "../places.ts";
 import { ratedPowerDraft } from "../public-details.ts";
+import { withoutStaleBand } from "../session-draft.ts";
 import type { ReceiptText } from "./layout.ts";
 import { readReceipt, RECEIPT_FIELDS, type EmptyReason, type ReceiptField, type ReceiptFields } from "./read-receipt.ts";
 
@@ -116,7 +116,7 @@ export function fillFromReceipt(doc: Doc, draft: ReceiptDraft, receipt: ReceiptT
       filled = withNote(filled, field, { kind: "offered", text: `Na dokladu je ${found.shown}.`, value: found.value });
     }
   }
-  return { ok: true, draft: withHistory(doc, filled) };
+  return { ok: true, draft: withoutStaleBand(draft, withHistory(doc, filled)) };
 }
 
 /**
@@ -128,19 +128,21 @@ export function takeOffered(doc: Doc, draft: ReceiptDraft, field: ReceiptField):
   const note = draft.receiptNotes[field];
   if (note?.kind !== "offered") return draft;
   const taken = withReceiptValue(draft, field, note.value);
-  return field === "place" ? withHistory(doc, withoutHistory(taken)) : taken;
+  return withoutStaleBand(draft, field === "place" ? withHistory(doc, withoutHistory(taken)) : taken);
 }
 
 /**
  * The user changed something in the form: the fields with another value lose
- * their notes. With another Place, the values from the old one's history go.
+ * their notes. With another Place, the values from the old one's history go;
+ * so does a tapped Price band with another Operator, Rated power or date.
  */
 export function withReceiptDraftEdit(draft: ReceiptDraft, change: Partial<LogDraft>): ReceiptDraft {
   const edited = { ...draft, ...change };
   const receiptNotes = { ...draft.receiptNotes };
   for (const field of RECEIPT_FIELDS) if (!sameField(draft, edited, field)) delete receiptNotes[field];
   const noted = { ...edited, receiptNotes };
-  return sameByMatching(draft.details.place, edited.details.place) ? noted : withoutHistory(noted);
+  const samePlace = sameByMatching(draft.details.place, edited.details.place);
+  return withoutStaleBand(draft, samePlace ? noted : withoutHistory(noted));
 }
 
 function sameField(a: LogDraft, b: LogDraft, field: ReceiptField): boolean {

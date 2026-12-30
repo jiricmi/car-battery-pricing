@@ -72,15 +72,20 @@ export function checkPublicDetails({ place, operator, operatorOther, power, dura
     ok: true,
     details: {
       place: place.trim(),
-      operator: operatorOther ? canonicalOperator(operator) : operator.trim(),
+      operator: typedOperator({ operator, operatorOther }),
       power: ratedPower.power,
       duration: checkedDuration.duration,
     },
   };
 }
 
+/** Provozovatel as stored, "" when empty. */
+export function typedOperator({ operator, operatorOther }: Pick<PublicDetailsDraft, "operator" | "operatorOther">): string {
+  return operatorOther ? canonicalOperator(operator) : operator.trim();
+}
+
 /** Výkon stanice as typed: empty, or more than 0 and at most 1000 kW with at most 1 decimal. */
-function checkRatedPower(raw: string): { ok: true; power: number | null } | { ok: false; error: string } {
+export function checkRatedPower(raw: string): { ok: true; power: number | null } | { ok: false; error: string } {
   if (isBlank(raw)) return { ok: true, power: null };
   const power = parseDecimal(raw);
   if (power === null) return rejected("Výkon musí být číslo, např. 150.");

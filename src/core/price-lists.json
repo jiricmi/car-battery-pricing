@@ -1,0 +1,183 @@
+[
+  {
+    "operator": "PRE",
+    "plan": "START",
+    "monthlyFee": 0,
+    "planNote": "Bez smlouvy na energie s PRE, zdarma.",
+    "validFrom": "2025-12-01",
+    "validTo": null,
+    "source": "https://www.pre.cz/Files/emobilita/cenik/cenik-dobijeni-v-siti-pre-point-aktualne-platny/",
+    "bands": [
+      { "name": "AC", "current": "AC", "minKw": null, "maxKw": 49, "pricePerKwh": 9, "freeMinutes": 180, "feePerMinute": 1 },
+      { "name": "DC", "current": "DC", "minKw": null, "maxKw": 149, "pricePerKwh": 12, "freeMinutes": 60, "feePerMinute": 2 },
+      { "name": "UFC", "current": "DC", "minKw": 149.1, "maxKw": null, "pricePerKwh": 14, "freeMinutes": 30, "feePerMinute": 2 }
+    ]
+  },
+  {
+    "operator": "PRE",
+    "plan": "SILVER",
+    "monthlyFee": 0,
+    "planNote": "Zdarma se smlouvou na elektřinu nebo plyn s PRE, jinak 150 Kč měsíčně.",
+    "validFrom": "2025-12-01",
+    "validTo": null,
+    "source": "https://www.pre.cz/Files/emobilita/cenik/cenik-dobijeni-v-siti-pre-point-aktualne-platny/",
+    "bands": [
+      { "name": "AC", "current": "AC", "minKw": null, "maxKw": 49, "pricePerKwh": 8, "freeMinutes": 180, "feePerMinute": 0.5 },
+      { "name": "DC", "current": "DC", "minKw": null, "maxKw": 149, "pricePerKwh": 11, "freeMinutes": 60, "feePerMinute": 1 },
+      { "name": "UFC", "current": "DC", "minKw": 149.1, "maxKw": null, "pricePerKwh": 13, "freeMinutes": 30, "feePerMinute": 2 }
+    ]
+  },
+  {
+    "operator": "PRE",
+    "plan": "GOLD",
+    "monthlyFee": 150,
+    "planNote": "150 Kč měsíčně, jen se smlouvou na elektřinu nebo plyn s PRE.",
+    "validFrom": "2025-12-01",
+    "validTo": null,
+    "source": "https://www.pre.cz/Files/emobilita/cenik/cenik-dobijeni-v-siti-pre-point-aktualne-platny/",
+    "bands": [
+      { "name": "AC", "current": "AC", "minKw": null, "maxKw": 49, "pricePerKwh": 7, "freeMinutes": 180, "feePerMinute": 0.5 },
+      { "name": "DC", "current": "DC", "minKw": null, "maxKw": 149, "pricePerKwh": 10, "freeMinutes": 60, "feePerMinute": 1 },
+      { "name": "UFC", "current": "DC", "minKw": 149.1, "maxKw": null, "pricePerKwh": 12, "freeMinutes": 30, "feePerMinute": 2 }
+    ]
+  },
+  {
+    "operator": "PRE",
+    "plan": "NIGHT",
+    "monthlyFee": 300,
+    "planNote": "300 Kč měsíčně.",
+    "validFrom": "2025-12-01",
+    "validTo": null,
+    "source": "https://www.pre.cz/Files/emobilita/cenik/cenik-dobijeni-v-siti-pre-point-aktualne-platny/",
+    "bands": [
+      { "name": "AC", "current": "AC", "minKw": null, "maxKw": 49, "pricePerKwh": 8, "freeMinutes": 240, "feePerMinute": 0.5, "night": { "from": "22:00", "to": "06:00", "pricePerKwh": 8, "feePerMinute": 0 } },
+      { "name": "DC", "current": "DC", "minKw": null, "maxKw": 149, "pricePerKwh": 11, "freeMinutes": 60, "feePerMinute": 1 },
+      { "name": "UFC", "current": "DC", "minKw": 149.1, "maxKw": null, "pricePerKwh": 13, "freeMinutes": 30, "feePerMinute": 2 }
+    ]
+  },
+  {
+    "operator": "PRE",
+    "plan": "PLATINUM",
+    "monthlyFee": 300,
+    "planNote": "300 Kč měsíčně.",
+    "validFrom": "2025-12-01",
+    "validTo": null,
+    "source": "https://www.pre.cz/Files/emobilita/cenik/cenik-dobijeni-v-siti-pre-point-aktualne-platny/",
+    "bands": [
+      { "name": "AC", "current": "AC", "minKw": null, "maxKw": 49, "pricePerKwh": 7, "freeMinutes": 240, "feePerMinute": 0.5 },
+      { "name": "DC", "current": "DC", "minKw": null, "maxKw": 149, "pricePerKwh": 10, "freeMinutes": 90, "feePerMinute": 1 },
+      { "name": "UFC", "current": "DC", "minKw": 149.1, "maxKw": null, "pricePerKwh": 11, "freeMinutes": 60, "feePerMinute": 2 }
+    ]
+  },
+  {
+    "operator": "E.ON",
+    "plan": "Drive",
+    "monthlyFee": 0,
+    "planNote": "Registrovaný zákazník, zdarma.",
+    "validFrom": "2026-12-01",
+    "validTo": null,
+    "source": "https://www.eon-drive.cz/api/media/file/2612_Cenik-dobijeni-E.ON-Drive.pdf?prefix=media",
+    "bands": [
+      { "name": "AC do 100 kW", "current": "AC", "minKw": null, "maxKw": 100, "pricePerKwh": 9.5, "freeMinutes": 480, "feePerMinute": 2, "night": { "from": "20:00", "to": "08:00", "pricePerKwh": 8, "feePerMinute": 0 } },
+      { "name": "DC do 100 kW", "current": "DC", "minKw": null, "maxKw": 100, "pricePerKwh": 9.5, "freeMinutes": 120, "feePerMinute": 2, "night": { "from": "20:00", "to": "08:00", "pricePerKwh": 8, "feePerMinute": 0 } },
+      { "name": "101–200 kW", "current": null, "minKw": 100.1, "maxKw": 200, "pricePerKwh": 13, "freeMinutes": 60, "feePerMinute": 2, "night": { "from": "20:00", "to": "08:00", "pricePerKwh": 10, "feePerMinute": 2 } },
+      { "name": "201–400 kW", "current": null, "minKw": 200.1, "maxKw": 400, "pricePerKwh": 16.9, "freeMinutes": 30, "feePerMinute": 2, "night": { "from": "20:00", "to": "08:00", "pricePerKwh": 12, "feePerMinute": 2 } }
+    ]
+  },
+  {
+    "operator": "ČEZ",
+    "plan": "Basic",
+    "monthlyFee": 0,
+    "planNote": "Bez měsíčního poplatku.",
+    "validFrom": "2026-11-01",
+    "validTo": "2026-12-31",
+    "source": "https://futurego.cz/webpublic/file/edee/futurego/prilohy/smlouvy/cenik_elektromobilita_10_2026_cz.pdf",
+    "bands": [
+      { "name": "do 49 kW", "current": null, "minKw": null, "maxKw": 49, "pricePerKwh": 9.9, "freeMinutes": 480, "feePerMinute": 2 },
+      { "name": "50–149 kW", "current": null, "minKw": 49.1, "maxKw": 149, "pricePerKwh": 12.9, "freeMinutes": 90, "feePerMinute": 2 },
+      { "name": "od 150 kW", "current": null, "minKw": 149.1, "maxKw": null, "pricePerKwh": 15.9, "freeMinutes": 45, "feePerMinute": 2 }
+    ]
+  },
+  {
+    "operator": "ČEZ",
+    "plan": "Basic",
+    "monthlyFee": 0,
+    "planNote": "Bez měsíčního poplatku.",
+    "validFrom": "2027-01-01",
+    "validTo": null,
+    "source": "https://futurego.cz/webpublic/file/edee/futurego/prilohy/smlouvy/cenik_elektromobilita_1_2027_cz.pdf",
+    "bands": [
+      { "name": "pod 49 kW", "current": null, "minKw": null, "maxKw": 48.9, "pricePerKwh": 11, "freeMinutes": 480, "feePerMinute": 2 },
+      { "name": "49 až pod 149 kW", "current": null, "minKw": 49, "maxKw": 148.9, "pricePerKwh": 14, "freeMinutes": 90, "feePerMinute": 2 },
+      { "name": "od 149 kW", "current": null, "minKw": 149, "maxKw": null, "pricePerKwh": 17, "freeMinutes": 45, "feePerMinute": 2 }
+    ]
+  },
+  {
+    "operator": "ČEZ",
+    "plan": "Standard",
+    "monthlyFee": 100,
+    "planNote": "100 Kč měsíčně.",
+    "validFrom": "2026-11-01",
+    "validTo": "2026-12-31",
+    "source": "https://futurego.cz/webpublic/file/edee/futurego/prilohy/smlouvy/cenik_elektromobilita_10_2026_cz.pdf",
+    "bands": [
+      { "name": "do 49 kW", "current": null, "minKw": null, "maxKw": 49, "pricePerKwh": 9.9, "freeMinutes": 480, "feePerMinute": 2 },
+      { "name": "50–149 kW", "current": null, "minKw": 49.1, "maxKw": 149, "pricePerKwh": 12.4, "freeMinutes": 90, "feePerMinute": 2 },
+      { "name": "od 150 kW", "current": null, "minKw": 149.1, "maxKw": null, "pricePerKwh": 12.4, "freeMinutes": 45, "feePerMinute": 2 }
+    ]
+  },
+  {
+    "operator": "ČEZ",
+    "plan": "Standard",
+    "monthlyFee": 100,
+    "planNote": "100 Kč měsíčně.",
+    "validFrom": "2027-01-01",
+    "validTo": null,
+    "source": "https://futurego.cz/webpublic/file/edee/futurego/prilohy/smlouvy/cenik_elektromobilita_1_2027_cz.pdf",
+    "bands": [
+      { "name": "pod 49 kW", "current": null, "minKw": null, "maxKw": 48.9, "pricePerKwh": 11, "freeMinutes": 480, "feePerMinute": 2 },
+      { "name": "49 až pod 149 kW", "current": null, "minKw": 49, "maxKw": 148.9, "pricePerKwh": 13.5, "freeMinutes": 90, "feePerMinute": 2 },
+      { "name": "od 149 kW", "current": null, "minKw": 149, "maxKw": null, "pricePerKwh": 13.5, "freeMinutes": 45, "feePerMinute": 2 }
+    ]
+  },
+  {
+    "operator": "ČEZ",
+    "plan": "Premium",
+    "monthlyFee": 300,
+    "planNote": "300 Kč měsíčně.",
+    "validFrom": "2026-11-01",
+    "validTo": "2026-12-31",
+    "source": "https://futurego.cz/webpublic/file/edee/futurego/prilohy/smlouvy/cenik_elektromobilita_10_2026_cz.pdf",
+    "bands": [
+      { "name": "do 49 kW", "current": null, "minKw": null, "maxKw": 49, "pricePerKwh": 9.9, "freeMinutes": 480, "feePerMinute": 2 },
+      { "name": "50–149 kW", "current": null, "minKw": 49.1, "maxKw": 149, "pricePerKwh": 11.4, "freeMinutes": 90, "feePerMinute": 2 },
+      { "name": "od 150 kW", "current": null, "minKw": 149.1, "maxKw": null, "pricePerKwh": 11.4, "freeMinutes": 45, "feePerMinute": 2 }
+    ]
+  },
+  {
+    "operator": "ČEZ",
+    "plan": "Premium",
+    "monthlyFee": 300,
+    "planNote": "300 Kč měsíčně.",
+    "validFrom": "2027-01-01",
+    "validTo": null,
+    "source": "https://futurego.cz/webpublic/file/edee/futurego/prilohy/smlouvy/cenik_elektromobilita_1_2027_cz.pdf",
+    "bands": [
+      { "name": "pod 49 kW", "current": null, "minKw": null, "maxKw": 48.9, "pricePerKwh": 11, "freeMinutes": 480, "feePerMinute": 2 },
+      { "name": "49 až pod 149 kW", "current": null, "minKw": 49, "maxKw": 148.9, "pricePerKwh": 12.5, "freeMinutes": 90, "feePerMinute": 2 },
+      { "name": "od 149 kW", "current": null, "minKw": 149, "maxKw": null, "pricePerKwh": 12.5, "freeMinutes": 45, "feePerMinute": 2 }
+    ]
+  },
+  {
+    "operator": "Shell",
+    "plan": "Recharge",
+    "monthlyFee": 0,
+    "planNote": "Platba kartou nebo QR kódem. Dvě stanice (Kostelec nad Labem, Ústí nad Labem) mají 10 Kč/kWh.",
+    "validFrom": null,
+    "validTo": null,
+    "source": "https://www.shell.cz/dobijeni/cenik.html",
+    "bands": [
+      { "name": "DC", "current": "DC", "minKw": null, "maxKw": null, "pricePerKwh": 15, "freeMinutes": 0, "feePerMinute": 0 }
+    ]
+  }
+]
