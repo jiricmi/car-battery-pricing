@@ -63,6 +63,7 @@ export function checkPublicDetails({ place, operator, operatorOther, power }: Pu
       place: place.trim(),
       operator: operatorOther ? canonicalOperator(operator) : operator.trim(),
       power: ratedPower.power,
+      duration: null,
     },
   };
 }

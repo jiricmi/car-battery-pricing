@@ -83,7 +83,7 @@ describe("restoring from a Backup", () => {
     const restored = apply(restoreBackup(current, { text: serializeDocument(backup) }, testContext()));
 
     expect(restored.sessions).toEqual([]);
-    expect(restored.settings).toEqual({ price: null, battery: { cap: 77, loss: 12 } });
+    expect(restored.settings).toEqual({ price: null, battery: { cap: 77, loss: 12 }, plans: {}, priceLists: [] });
   });
 
   it.each([

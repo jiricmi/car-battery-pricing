@@ -78,6 +78,10 @@ describe("logging a Public Session (spec case 5)", () => {
         place: "",
         operator: "",
         power: null,
+        duration: null,
+        idle: null,
+        pricing: null,
+        estimate: false,
       },
     ]);
     expect(sessionCost(after.sessions[0]!)).toBe(364.8);

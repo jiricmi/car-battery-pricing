@@ -65,7 +65,7 @@ describe("pick outcome for the folder's zaloha.json", () => {
   });
 
   it("offers only restore or cancel on a first run, even with a price already set", () => {
-    const current = doc({ settings: { price: 5, battery: { cap: 77, loss: 12 } } });
+    const current = doc({ settings: { ...doc().settings, price: 5 } });
     const backup = doc({ sessions: [session] });
     expect(pickOutcome({ kind: "found", text: serializeDocument(backup) }, current, ctx)).toEqual({
       kind: "restore-or-cancel",
@@ -157,12 +157,16 @@ describe("nothing to lose", () => {
   });
 
   it("is false once a price is set", () => {
-    expect(nothingToLose(doc({ settings: { price: 5, battery: { cap: 77, loss: 12 } } }))).toBe(false);
+    expect(nothingToLose(doc({ settings: { ...doc().settings, price: 5 } }))).toBe(false);
   });
 
   it("is false once the Battery is changed", () => {
-    expect(nothingToLose(doc({ settings: { price: null, battery: { cap: 64, loss: 12 } } }))).toBe(false);
-    expect(nothingToLose(doc({ settings: { price: null, battery: { cap: 77, loss: 10 } } }))).toBe(false);
+    expect(nothingToLose(doc({ settings: { ...doc().settings, battery: { cap: 64, loss: 12 } } }))).toBe(false);
+    expect(nothingToLose(doc({ settings: { ...doc().settings, battery: { cap: 77, loss: 10 } } }))).toBe(false);
+  });
+
+  it("is false once a Plan is picked", () => {
+    expect(nothingToLose(doc({ settings: { ...doc().settings, plans: { PRE: "GOLD" } } }))).toBe(false);
   });
 
   it("is false with any Session", () => {

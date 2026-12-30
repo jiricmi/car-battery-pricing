@@ -271,6 +271,10 @@ describe("editing a Public Session", () => {
       place: "",
       operator: "",
       power: null,
+      duration: null,
+      idle: null,
+      pricing: null,
+      estimate: false,
     });
   });
 

@@ -143,7 +143,17 @@ export function publicSession(
   common: Pick<PublicSession, "id" | "date" | "note" | "created" | "updated">,
   calc: Extract<PublicCalculation, { ok: true }>,
 ): PublicSession {
-  return { ...common, kind: "public", kwh: calc.kwh, amount: calc.amount, ...calc.details };
+  return {
+    ...common,
+    kind: "public",
+    kwh: calc.kwh,
+    amount: calc.amount,
+    ...calc.details,
+    // The amount is always an entered one so far.
+    idle: null,
+    pricing: null,
+    estimate: false,
+  };
 }
 
 /**
