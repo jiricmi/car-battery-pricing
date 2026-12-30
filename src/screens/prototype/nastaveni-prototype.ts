@@ -50,7 +50,8 @@ function operatorPage(operator: string): Page {
                   store.plan[operator] = p.plan;
                   ctx.nav.refresh();
                 }))),
-                h("p", { class: "field__hint" }, plans.find((p) => p.plan === store.plan[operator])!.planNote))
+                h("p", { class: "field__hint" }, plans.find((p) => p.plan === store.plan[operator])!.planNote),
+                h("p", { class: "field__hint" }, "V Zápisu se počítá s tímto tarifem. Měsíční poplatek se do ceny nabíjení nezapočítává."))
             : null,
           ...versionsOf(operator).map((list) => versionCard(ctx, list)),
           add));
@@ -63,7 +64,7 @@ function versionCard(ctx: ScreenContext, list: PriceList): HTMLElement {
   return h("div", { class: "card" },
     h("h2", { class: "card__title" }, `${validity(list)} `, h("small", { class: "pl-state" }, state), " ", mark(list)),
     ...list.bands.map((b) => h("div", { class: "pl-band" }, h("strong", {}, b.name), h("small", {}, bandTerms(b)),
-      b.night ? h("small", {}, `V noci ${b.night.from}–${b.night.to}: ${price(b.night.pricePerKwh)} Kč/kWh. Odhad počítá s denní cenou.`) : null)),
+      b.night ? h("small", {}, `V noci ${b.night.from}–${b.night.to}: ${price(b.night.pricePerKwh)} Kč/kWh, ${price(b.night.feePerMinute)} Kč/min. Odhad počítá s denní sazbou.`) : null)),
     h("div", { class: "pl-actions" },
       tap(h("button", { type: "button", class: "button" }, "Upravit"), () => ctx.nav.push(editPage(list, false))),
       list.edited === "edited" ? tap(h("button", { type: "button", class: "button" }, "Vrátit původní"), () => {

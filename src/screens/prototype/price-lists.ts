@@ -17,6 +17,8 @@ export type Band = {
 export type PriceList = {
   operator: string;
   plan: string;
+  /** CZK a month; shown only, never part of a Session's amount. */
+  monthlyFee: number;
   planNote: string;
   validFrom: string;
   validTo: string | null;
