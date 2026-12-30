@@ -27,6 +27,8 @@ export type SessionModeDraft = {
   band?: string | null;
   /** Public: AC or DC as the Receipt says, deciding between bands that share a kW range. */
   current?: CurrentKind | null;
+  /** Public, an Estimate in the Session editor: "Odhad sedí" is on. */
+  confirmed?: boolean;
 };
 
 /** The active kind's (and for Home the active mode's) fields, as the commands take them. */
@@ -36,8 +38,8 @@ export function draftInputs(draft: SessionModeDraft): SessionInputs {
 
 /** The Public fields, as `calculatePublic` takes them. */
 export function publicDraftInputs(draft: SessionModeDraft): PublicInputs {
-  const { publicKwh, amount, details, idle, band, current } = draft;
-  return { kind: "public", kwh: publicKwh, amount, details, idle, band, current };
+  const { publicKwh, amount, details, idle, band, current, confirmed } = draft;
+  return { kind: "public", kwh: publicKwh, amount, details, idle, band, current, confirmed };
 }
 
 /** The form after a change: a tapped Price band stays only until the Operator, Rated power or date changes. */

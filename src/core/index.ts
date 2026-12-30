@@ -72,6 +72,7 @@ export {
   type OperatorPriceListRow,
   type PriceListVersion,
 } from "./operator-price-lists.ts";
+export { estimateCalculation, idleField, type EstimateCalculation, type IdleField } from "./estimate-form.ts";
 export { bundledPriceLists, DEFAULT_PLANS } from "./price-lists.ts";
 
 // Reading a Receipt
@@ -93,6 +94,7 @@ export {
   draftNotes,
   editSessionInput,
   sessionEditDraft,
+  withDraftEdit,
   withDraftField,
   withDraftKind,
   withDraftMode,
