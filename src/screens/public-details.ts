@@ -35,7 +35,7 @@ export type PublicDetailsViewOptions = {
   notes?: Record<PublicDetail, DetailNote>;
 };
 
-export type PublicDetail = "place" | "operator" | "power";
+export type PublicDetail = "place" | "operator" | "power" | "duration";
 
 export type DetailNote = { element: HTMLElement; id: string };
 
@@ -58,7 +58,7 @@ export function publicDetailsView({ idPrefix, doc, details, onChange, notes }: P
   const shared = { idPrefix, details: () => current, change };
   const operator = operatorField({ ...shared, doc, note: notes?.operator });
   const ratedPower = ratedPowerInput({ ...shared, note: notes?.power });
-  const duration = durationInput(shared);
+  const duration = durationInput({ ...shared, note: notes?.duration });
   // A tapped Place may prefill the Operator and Rated power.
   const onPrefilled = (): void => {
     operator.render();
@@ -287,7 +287,7 @@ function ratedPowerInput({ idPrefix, details, change, note }: DetailsPartOptions
 }
 
 /** Doba: a text field, as the decimal keyboard has no colon. */
-function durationInput({ idPrefix, details, change }: Omit<DetailsPartOptions, "note">): DetailsPart {
+function durationInput({ idPrefix, details, change, note }: DetailsPartOptions): DetailsPart {
   const id = `${idPrefix}-duration`;
   const input = h("input", {
     class: "field__input",
@@ -295,13 +295,14 @@ function durationInput({ idPrefix, details, change }: Omit<DetailsPartOptions, "
     type: "text",
     autocomplete: "off",
     placeholder: "např. 34 nebo 1:55",
+    "aria-describedby": note?.id,
   });
   input.addEventListener("input", () => change({ duration: input.value }));
   const render = (): void => {
     input.value = details().duration;
   };
   render();
-  return { element: field(id, "Doba (nepovinné)", input), render };
+  return { element: field(id, "Doba (nepovinné)", input, note?.element ?? null), render };
 }
 
 /** "Nabito (kWh)" and Doba side by side. */

@@ -28,16 +28,17 @@ function docWithPlaces(...places: string[]): Doc {
   }, loaded.doc);
 }
 
-/** The six fields read, each its value or `{ reason }`. */
+/** The fields read, each its value or `{ reason }`. */
 function read(receipt: ReceiptText, places: string[] = []): Record<ReceiptField, unknown> {
   const reading = readReceipt(docWithPlaces(...places), receipt, NOW);
   if (reading.outcome !== "read") throw new Error(`outcome: ${reading.outcome}`);
-  const { date, publicKwh, amount, place, operator, power } = reading.fields;
+  const { date, publicKwh, duration, amount, place, operator, power } = reading.fields;
   const flat = (found: { value: unknown } | { value: null; reason: string }): unknown =>
     "reason" in found ? { reason: found.reason } : found.value;
   return {
     date: flat(date),
     publicKwh: flat(publicKwh),
+    duration: flat(duration),
     amount: flat(amount),
     place: flat(place),
     operator: flat(operator),
@@ -53,17 +54,17 @@ const unclear = { reason: "unclear" };
 
 describe("Reading a Receipt: samples (spec case 42)", () => {
   it.each([
-    ["PRE app", sample.PRE_APP, { publicKwh: 19.24, amount: missing, date: "2026-12-21", operator: "PRE", place: "Zelený park", power: 22 }],
-    ["E.ON app", sample.EON_APP, { publicKwh: 40.95, amount: 409.47, date: "2026-12-21", operator: "E.ON", place: "E.ON Kaufland Horní Lhota nad Lužnicí", power: missing }],
-    ["FordPass", sample.FORDPASS, { publicKwh: 41, amount: missing, date: "2026-12-21", operator: "E.ON", place: "E.ON Drive Horní Lhota", power: missing }],
-    ["unknown station name", sample.UNKNOWN_STATION, { publicKwh: 12, amount: missing, date: "2026-12-19", operator: missing, place: missing, power: missing }],
-    ["invoice table", sample.INVOICE_TABLE, { publicKwh: 21.437, amount: 248.59, date: "2026-12-08", operator: "PRE", place: missing, power: missing }],
-    ["VAT invoice", sample.VAT_INVOICE, { publicKwh: 12.35, amount: 97.56, date: "2026-12-12", operator: missing, place: "Praha, Ukázková", power: 22 }],
-    ["card hold past midnight", sample.CARD_HOLD, { publicKwh: 44.1, amount: 457.27, date: "2026-12-03", operator: missing, place: missing, power: missing }],
-    ["English app", sample.ENGLISH_APP, { publicKwh: 51.74, amount: 494.95, date: "2026-12-14", operator: missing, place: missing, power: missing }],
-    ["free charging", sample.FREE_CHARGING, { publicKwh: 20, amount: 0, date: "2026-11-08", operator: missing, place: missing, power: missing }],
-    ["charger display", sample.CHARGER_DISPLAY, { publicKwh: 27.65, amount: missing, date: missing, operator: missing, place: missing, power: missing }],
-    ["euros", sample.PAID_IN_EUROS, { publicKwh: 31.2, amount: { reason: "otherCurrency" }, date: "2026-12-05", operator: "EnBW", place: missing, power: missing }],
+    ["PRE app", sample.PRE_APP, { publicKwh: 19.24, duration: 9370, amount: missing, date: "2026-12-21", operator: "PRE", place: "Zelený park", power: 22 }],
+    ["E.ON app", sample.EON_APP, { publicKwh: 40.95, duration: missing, amount: 409.47, date: "2026-12-21", operator: "E.ON", place: "E.ON Kaufland Horní Lhota nad Lužnicí", power: missing }],
+    ["FordPass", sample.FORDPASS, { publicKwh: 41, duration: 3000, amount: missing, date: "2026-12-21", operator: "E.ON", place: "E.ON Drive Horní Lhota", power: missing }],
+    ["unknown station name", sample.UNKNOWN_STATION, { publicKwh: 12, duration: missing, amount: missing, date: "2026-12-19", operator: missing, place: missing, power: missing }],
+    ["invoice table", sample.INVOICE_TABLE, { publicKwh: 21.437, duration: 6900, amount: 248.59, date: "2026-12-08", operator: "PRE", place: missing, power: missing }],
+    ["VAT invoice", sample.VAT_INVOICE, { publicKwh: 12.35, duration: missing, amount: 97.56, date: "2026-12-12", operator: missing, place: "Praha, Ukázková", power: 22 }],
+    ["card hold past midnight", sample.CARD_HOLD, { publicKwh: 44.1, duration: 35100, amount: 457.27, date: "2026-12-03", operator: missing, place: missing, power: missing }],
+    ["English app", sample.ENGLISH_APP, { publicKwh: 51.74, duration: 3720, amount: 494.95, date: "2026-12-14", operator: missing, place: missing, power: missing }],
+    ["free charging", sample.FREE_CHARGING, { publicKwh: 20, duration: missing, amount: 0, date: "2026-11-08", operator: missing, place: missing, power: missing }],
+    ["charger display", sample.CHARGER_DISPLAY, { publicKwh: 27.65, duration: missing, amount: missing, date: missing, operator: missing, place: missing, power: missing }],
+    ["euros", sample.PAID_IN_EUROS, { publicKwh: 31.2, duration: missing, amount: { reason: "otherCurrency" }, date: "2026-12-05", operator: "EnBW", place: missing, power: missing }],
   ])("%s", (_name, receipt, expected) => {
     expect(read(receipt)).toEqual(expected);
   });
@@ -531,5 +532,134 @@ describe("Reading a Receipt: Rated power (spec case 44)", () => {
     ["AC 22 kW\nDC 50 kW", unclear],
   ])("%s", (lines, expected) => {
     expect(readWith(lines).power).toEqual(expected);
+  });
+});
+
+describe("Reading a Receipt: Duration (spec case 62)", () => {
+  const duration = (lines: string) => readWith(lines).duration;
+  const unreadable = { reason: "unreadable" };
+
+  it.each([
+    ["Doba 02:36:10", 9370],
+    ["Doba O2:36:1O", 9370],
+    ["Trvání: 01:55:00", 6900],
+    ["Trvání: 01:55:00 Horní Lhota", 6900],
+    ["Trvaní 50 min", 3000],
+    ["Doba 5O min", 3000],
+    ["Celková doba nabíjení: 1 h 5 min", 3900],
+    ["Duration 1h 02m", 3720],
+    ["Doba\n50 min", 3000],
+    ["Doba 01:55:00\nTrvání 115 min", 6900],
+  ])("%s", (lines, expected) => {
+    expect(duration(lines)).toBe(expected);
+  });
+
+  it.each([
+    // Hours and minutes, or minutes and seconds?
+    "Doba 38:12",
+    "Doba 02:76:10",
+    "Doba 00:00:00",
+    "Doba 02.10.26",
+    "Doba 1,5 h",
+    "Doba 1 h l5 min",
+    "Doba 0236:10",
+    "Doba 72:36:10",
+    "Doba 50 min zdarma",
+  ])("%s can't be trusted", (line) => {
+    expect(duration(line)).toEqual(unreadable);
+  });
+
+  it("is never an average, a peak or another time", () => {
+    for (const line of [
+      "Průměrná doba 50 min",
+      "Ø doba 50 min",
+      "Průměr 50 min",
+      "Špička 00:50:00",
+      "Max. doba 180 min",
+      "Doba zdarma 30 min",
+      "Provozní doba 08:00:00",
+      "Doba do 80 %: 30 min",
+      "Poplatek po 30 min",
+      "00:50:00",
+    ])
+      expect(duration(line), line).toEqual(missing);
+  });
+
+  it("stays empty when two differ", () => {
+    expect(duration("Doba 50 min\nTrvání 55 min")).toEqual(unclear);
+    expect(duration("Doba 00:50:00 00:55:00")).toEqual(unreadable);
+  });
+
+  it("pairs a label with its value by position", () => {
+    const at = (...lines: Parameters<typeof placed>) => read(placed(["Start 05.12.2026", 20, 10], ...lines)).duration;
+    expect(at(["Průměr", 20, 60], ["Doba", 20, 90], ["01:10:00", 300, 60], ["00:50:00", 300, 91])).toBe(3000);
+    expect(at(["Doba", 20, 60], ["1 hod", 300, 60], ["15 min", 350, 60])).toBe(4500);
+    expect(at(["Energie", 20, 60], ["Doba", 220, 60], ["41 kWh", 20, 84], ["50 min", 220, 84])).toBe(3000);
+    expect(at(["1 hod", 220, 60], ["15 min", 268, 60], ["Doba", 220, 84])).toBe(4500);
+    // The value above has a label of its own.
+    expect(at(["Průměr", 20, 60], ["30 min", 20, 84], ["Doba", 20, 108])).toEqual(missing);
+  });
+
+  describe("from the start and end", () => {
+    const between = (lines: string) => read(plain(`Energie 30,00 kWh\n${lines}`)).duration;
+
+    it.each([
+      ["Začátek 03.12.2026 21:10\nKonec 04.12.2026 06:55", 35100],
+      ["Start: 3. 12. 2026 21:10:30\nUkončení nabíjení: 3. 12. 2026 21:50:00", 2370],
+      ["Start Dec 3, 2026 O9:10\nEnd Dec 3, 2026 10:00", 3000],
+    ])("%s", (lines, expected) => {
+      expect(between(lines)).toBe(expected);
+    });
+
+    it("reads a date and time in two columns", () => {
+      const receipt = placed(
+        ["Začátek", 20, 10],
+        ["Konec", 20, 40],
+        ["03.12.2026", 200, 10],
+        ["04.12.2026", 200, 40],
+        ["23:10", 400, 10],
+        ["01:05", 400, 40],
+      );
+      expect(read(receipt).duration).toBe(6900);
+    });
+
+    it("needs a date and time of both", () => {
+      expect(between("Začátek 03.12.2026 21:10\nKonec 06:55")).toEqual(missing);
+      expect(between("Začátek 03.12.2026\nKonec 04.12.2026")).toEqual(missing);
+      expect(between("Začátek 03.12.2026 21:10")).toEqual(missing);
+      expect(between("Start 03.12.2026 09:10 PM\nEnd 03.12.2026 10:55 PM")).toEqual(missing);
+      expect(between("Začátek blokace 03.12.2026 21:10\nKonec blokace 03.12.2026 21:40")).toEqual(missing);
+    });
+
+    it("stays empty when they contradict each other or are too far apart", () => {
+      expect(between("Začátek 03.12.2026 21:10\nKonec 03.12.2026 06:55")).toEqual(unclear);
+      expect(between("Začátek 03.12.2026 21:10\nZačátek 03.12.2026 21:40\nKonec 03.12.2026 22:00")).toEqual(unclear);
+      expect(between("Začátek 01.12.2026 00:00\nKonec 20.12.2026 23:59")).toEqual(unreadable);
+    });
+
+    it("must agree with the labelled one, give or take a minute", () => {
+      const times = "Začátek 03.12.2026 21:10\nKonec 03.12.2026 22:00\n";
+      expect(between(`${times}Doba 00:50:40`)).toBe(3040);
+      expect(between(`${times}Doba 01:50:00`)).toEqual(unclear);
+      expect(between(`${times}Doba 50:00`)).toEqual(unreadable);
+    });
+  });
+});
+
+describe("Reading a Receipt: AC or DC", () => {
+  it.each([
+    ["Typ 2- AC - 22 kW", "AC"],
+    ["Konektor CCS DC", "DC"],
+    ["DC", "DC"],
+    ["Ø DC 48 kW", "DC"],
+    ["Typ 2 22 kW", null],
+    ["AC 22 kW\nDC 50 kW", null],
+    ["Nabíjení AC/DC", null],
+    ["Vozidlo max. DC 130 kW", null],
+    ["Doklad DC-1234", null],
+    ["Motel AC Lhota", null],
+  ])("%s", (lines, expected) => {
+    const reading = readReceipt(docWithPlaces(), plain(`Energie 30,00 kWh\n${lines}`), NOW);
+    expect(reading).toMatchObject({ outcome: "read", current: expected });
   });
 });
