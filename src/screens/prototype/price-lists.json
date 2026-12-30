@@ -1,5 +1,5 @@
 {
-  "note": "PROTOTYPE. CZK incl. VAT. kW limits are inclusive. validTo null = until further notice.",
+  "note": "PROTOTYPE. CZK incl. VAT. kW limits are inclusive. validTo null = until further notice. validFrom empty = the Operator gives no date.",
   "lists": [
     {
       "operator": "PRE",
@@ -539,6 +539,27 @@
           "pricePerKwh": 12.5,
           "freeMinutes": 45,
           "feePerMinute": 2
+        }
+      ]
+    },
+    {
+      "operator": "Shell",
+      "plan": "Recharge",
+      "monthlyFee": 0,
+      "planNote": "Platba kartou nebo QR kódem. Dvě stanice (Kostelec nad Labem, Ústí nad Labem) mají 10 Kč/kWh.",
+      "validFrom": "",
+      "validTo": null,
+      "source": "https://www.shell.cz/dobijeni/cenik.html",
+      "idle": null,
+      "bands": [
+        {
+          "name": "DC",
+          "current": "DC",
+          "minKw": null,
+          "maxKw": null,
+          "pricePerKwh": 15,
+          "freeMinutes": 0,
+          "feePerMinute": 0
         }
       ]
     }

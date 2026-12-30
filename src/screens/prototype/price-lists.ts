@@ -32,9 +32,9 @@ export type PriceList = {
 const original = bundled.lists as PriceList[];
 export const store = {
   lists: structuredClone(original),
-  plan: { PRE: "START", "E.ON": "Drive", "ČEZ": "Basic" } as Record<string, string>,
+  plan: { PRE: "START", "E.ON": "Drive", "ČEZ": "Basic", Shell: "Recharge" } as Record<string, string>,
 };
-export const OPERATORS = ["PRE", "E.ON", "ČEZ"];
+export const OPERATORS = ["PRE", "E.ON", "ČEZ", "Shell"];
 
 export const plansOf = (operator: string): PriceList[] => [
   ...new Map(store.lists.filter((l) => l.operator === operator).map((l) => [l.plan, l])).values(),
@@ -63,6 +63,7 @@ export function addVersion(list: PriceList): void {
 
 /** Band by Rated power; where AC and DC overlap, up to 43 kW is taken as AC. */
 export function bandFor(list: PriceList, kw: number | null): Band | undefined {
+  if (list.bands.length === 1) return list.bands[0];
   if (kw === null) return undefined;
   const fits = list.bands.filter((b) => (b.minKw ?? 0) <= kw && kw <= (b.maxKw ?? Infinity));
   return fits.length > 1 ? fits.find((b) => b.current === (kw <= 43 ? "AC" : "DC")) ?? fits[0] : fits[0];
@@ -87,11 +88,11 @@ export function calculate(band: Band, kwh: number, seconds: number, idle: number
 export const num = (raw: string): number | null => (raw.trim() === "" ? null : parseDecimal(raw));
 export const czDate = (iso: string): string => iso.split("-").reverse().map(Number).join(". ");
 export const validity = (l: PriceList): string =>
-  l.validTo ? `${czDate(l.validFrom)} – ${czDate(l.validTo)}` : `od ${czDate(l.validFrom)}`;
+  l.validFrom === "" ? "bez uvedeného data" : l.validTo ? `${czDate(l.validFrom)} – ${czDate(l.validTo)}` : `od ${czDate(l.validFrom)}`;
 export const listName = (l: PriceList): string => `${l.operator} ${l.plan}`;
 export const price = (value: number): string => formatDecimal(value, Number.isInteger(value) ? 0 : 2);
 export const bandTerms = (b: Band): string =>
-  `${price(b.pricePerKwh)} Kč/kWh · ${b.freeMinutes} min zdarma, pak ${price(b.feePerMinute)} Kč/min`;
+  b.feePerMinute === 0 ? `${price(b.pricePerKwh)} Kč/kWh · poplatek za minuty neuvádí` : `${price(b.pricePerKwh)} Kč/kWh · ${b.freeMinutes} min zdarma, pak ${price(b.feePerMinute)} Kč/min`;
 export function calcText(b: Band, kwh: number, c: Calc): string {
   const parts = [`${formatKwh(kwh)} × ${price(b.pricePerKwh)} Kč`];
   if (c.over > 0) parts.push(`${c.over} min × ${price(b.feePerMinute)} Kč`);

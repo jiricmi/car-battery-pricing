@@ -39,11 +39,12 @@ function operatorPage(operator: string): Page {
       const plans = plansOf(operator);
       const add = tap(h("button", { type: "button", class: "button" }, "＋ Nový ceník od…"), () => {
         const base = versionsOf(operator)[0]!;
-        const from = [shiftDay(today(), 1), shiftDay(base.validFrom, 1)].sort()[1]!;
+        const from = [shiftDay(today(), 1), shiftDay(base.validFrom || today(), 1)].sort()[1]!;
         ctx.nav.push(editPage({ ...structuredClone(base), validFrom: from, validTo: null, source: null, edited: "own" }, true));
       });
       return h("section", {}, pageHeader(ctx, `Ceník ${operator}`),
         h("div", { class: "screen" },
+          plans.length === 1 ? h("p", { class: "field__hint" }, plans[0]!.planNote) : null,
           plans.length > 1
             ? h("div", { class: "card" }, h("div", { class: "field__label" }, "Váš tarif"),
                 chipRow(...plans.map((p) => chip(p.plan, store.plan[operator] === p.plan, () => {

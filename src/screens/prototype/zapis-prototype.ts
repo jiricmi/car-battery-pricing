@@ -1,5 +1,5 @@
 // PROTOTYPE (ticket #131, throwaway, never merge). Three variants of working
-// out the amount in Zápis → Veřejně, `?variant=A|B|C`; `?s=0…5` fills in an example.
+// out the amount in Zápis → Veřejně, `?variant=A|B|C`; `?s=0…6` fills in an example.
 //  A: today's form; the estimate fills in "Zaplaceno" by itself.
 //  B: a bill with its lines instead of the amount field.
 //  C: bands as cards that already show the resulting amount; Rated power preselects one.
@@ -30,7 +30,8 @@ const SCENARIOS: [string, () => Draft][] = [
   ["PRE, na dokladu není doba", () => example("PRE", 150, "Zelený park", { kwh: "38,4" })],
   ["E.ON, částka je na dokladu", () => example("E.ON", 75, "E.ON Kaufland Horní Lhota", { kwh: "40,95", duration: "0:50:00", amount: "409,47", manual: true })],
   ["ČEZ 2. 1. 2027 (nový ceník)", () => example("ČEZ", 150, "Humpolec", { date: "2027-01-02", kwh: "45", duration: "0:52:20" })],
-  ["Shell (ceník nemám)", () => example("Shell", 150, "Humpolec, Shell u D1", { kwh: "30", duration: "0:25:00" })],
+  ["Shell, bez doby", () => example("Shell", 150, "Humpolec, Shell u D1", { kwh: "30" })],
+  ["Ionity (ceník nemám)", () => example("Ionity", 350, "Humpolec", { kwh: "30", duration: "0:25:00" })],
 ];
 const VARIANTS = { A: "odhad v poli", B: "účtenka", C: "karty pásem" } as const;
 type Variant = keyof typeof VARIANTS;
@@ -66,7 +67,7 @@ function evaluate(d: Draft): Result {
   if (!band) return { list, missing: "Vyberte pásmo ceníku." };
   const kwh = num(d.kwh);
   if (!kwh) return { list, band, missing: "Zadejte kWh." };
-  const seconds = parseDuration(d.duration);
+  const seconds = band.feePerMinute === 0 ? 0 : parseDuration(d.duration);
   if (seconds === null) return { list, band, missing: `Zadejte dobu: po ${band.freeMinutes} min se platí ${price(band.feePerMinute)} Kč/min.` };
   return { list, band, calc: calculate(band, kwh, seconds, num(d.idle) ?? 0), missing: "" };
 }
@@ -138,7 +139,7 @@ export function zapisPrototype(ctx: ScreenContext): HTMLElement {
     const { list, band, calc } = r;
 
     durationExtra.replaceChildren(
-      ...(band && draft.duration.trim() === "" && !draft.manual
+      ...(band && band.feePerMinute > 0 && draft.duration.trim() === "" && !draft.manual
         ? [chipRow(chip(`do ${band.freeMinutes} min (zdarma)`, false, () => {
             draft.duration = durationInput.value = String(band.freeMinutes);
             update();
@@ -189,7 +190,7 @@ export function zapisPrototype(ctx: ScreenContext): HTMLElement {
               calc && band
                 ? h("div", {},
                     line("Energie", `${formatKwh(num(draft.kwh) ?? 0)} × ${price(band.pricePerKwh)} Kč`, formatCost(calc.energy)),
-                    line("Čas nad limit", calc.over ? `${calc.over} min × ${price(band.feePerMinute)} Kč (${band.freeMinutes} min zdarma)` : `vešlo se do ${band.freeMinutes} min zdarma`, formatCost(calc.fee)),
+                    line("Čas nad limit", calc.over ? `${calc.over} min × ${price(band.feePerMinute)} Kč (${band.freeMinutes} min zdarma)` : `${band.feePerMinute === 0 ? "poplatek neuvádí" : `vešlo se do ${band.freeMinutes} min zdarma`}`, formatCost(calc.fee)),
                     calc.idle ? line("Prostoj", "zadáno ručně", formatCost(calc.idle)) : null,
                     line("Celkem", "odhad podle ceníku", `≈ ${formatCost(calc.total)}`, "pl-line--total"))
                 : hint(r.missing),
@@ -211,7 +212,7 @@ export function zapisPrototype(ctx: ScreenContext): HTMLElement {
           h("div", { class: "field__label" }, list ? `Pásmo: ceník ${listName(list)}, platí ${validity(list)}` : "Cena"),
           h("div", { class: "pl-cards" },
             ...(list?.bands ?? []).map((b) => {
-              const c = kwhValue && seconds !== null ? calculate(b, kwhValue, seconds, num(draft.idle) ?? 0) : null;
+              const c = kwhValue && (seconds !== null || b.feePerMinute === 0) ? calculate(b, kwhValue, seconds ?? 0, num(draft.idle) ?? 0) : null;
               const card = button("", () => {
                 draft.manual = false;
                 draft.amount = amountInput.value = "";
@@ -258,7 +259,7 @@ export function zapisPrototype(ctx: ScreenContext): HTMLElement {
     const r = evaluate(draft);
     logged.unshift({
       date: draft.date, place: draft.details.place, operator: draft.details.operator, kwh: num(draft.kwh) ?? 0,
-      seconds: parseDuration(draft.duration), band: draft.manual ? null : r.band ?? null, list: r.list ? `${listName(r.list)}, ${validity(r.list)}` : "",
+      seconds: parseDuration(draft.duration) ?? (r.band?.feePerMinute === 0 ? 0 : null), band: draft.manual ? null : r.band ?? null, list: r.list ? `${listName(r.list)}, ${validity(r.list)}` : "",
       idle: draft.manual ? 0 : num(draft.idle) ?? 0, amount: draft.manual ? num(draft.amount) ?? 0 : r.calc?.total ?? 0, estimate: !draft.manual,
     });
     draft = blank();
