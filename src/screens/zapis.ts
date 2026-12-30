@@ -21,6 +21,7 @@ import { h } from "../app/dom.ts";
 import { field } from "../app/field.ts";
 import type { ScreenContext, TabScreen } from "../app/screen.ts";
 import { showToast } from "../app/toast.ts";
+import { zapisPrototype } from "./prototype/zapis-prototype.ts";
 import { publicDetailsView } from "./public-details.ts";
 import { MODE_FIELDS, PUBLIC_FIELDS, type ModeField, type PublicField } from "./session-modes.ts";
 import { sessionSwitches } from "./session-switches.ts";
@@ -38,8 +39,8 @@ export const zapisScreen: TabScreen = {
       { class: "screen" },
       h("h1", { class: "screen__title" }, "Zápis"),
       monthLine(ctx),
-      firstRunCard(ctx),
-      logForm(ctx),
+      // PROTOTYPE (#131): replaces the form on the dev server.
+      ...(import.meta.env.DEV ? [zapisPrototype(ctx)] : [firstRunCard(ctx), logForm(ctx)]),
     ),
 };
 

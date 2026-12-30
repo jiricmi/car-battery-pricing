@@ -1,0 +1,240 @@
+{
+  "note": "PROTOTYPE. CZK incl. VAT. kW limits are inclusive. validTo null = until further notice.",
+  "lists": [
+    {
+      "operator": "PRE",
+      "plan": "START",
+      "planNote": "bez smlouvy na energie s PRE",
+      "validFrom": "2025-12-01",
+      "validTo": null,
+      "source": "https://www.pre.cz/Files/emobilita/cenik/cenik-dobijeni-v-siti-pre-point-aktualne-platny/",
+      "idle": {
+        "includedInDuration": true
+      },
+      "bands": [
+        {
+          "name": "AC",
+          "current": "AC",
+          "minKw": null,
+          "maxKw": 49,
+          "pricePerKwh": 9,
+          "freeMinutes": 180,
+          "feePerMinute": 1
+        },
+        {
+          "name": "DC",
+          "current": "DC",
+          "minKw": null,
+          "maxKw": 149,
+          "pricePerKwh": 12,
+          "freeMinutes": 60,
+          "feePerMinute": 2
+        },
+        {
+          "name": "UFC",
+          "current": "DC",
+          "minKw": 149.1,
+          "maxKw": null,
+          "pricePerKwh": 14,
+          "freeMinutes": 30,
+          "feePerMinute": 2
+        }
+      ]
+    },
+    {
+      "operator": "PRE",
+      "plan": "SILVER",
+      "planNote": "pro zákazníky PRE (elektřina, plyn)",
+      "validFrom": "2025-12-01",
+      "validTo": null,
+      "source": "https://www.pre.cz/Files/emobilita/cenik/cenik-dobijeni-v-siti-pre-point-aktualne-platny/",
+      "idle": {
+        "includedInDuration": true
+      },
+      "bands": [
+        {
+          "name": "AC",
+          "current": "AC",
+          "minKw": null,
+          "maxKw": 49,
+          "pricePerKwh": 8,
+          "freeMinutes": 180,
+          "feePerMinute": 0.5
+        },
+        {
+          "name": "DC",
+          "current": "DC",
+          "minKw": null,
+          "maxKw": 149,
+          "pricePerKwh": 11,
+          "freeMinutes": 60,
+          "feePerMinute": 1
+        },
+        {
+          "name": "UFC",
+          "current": "DC",
+          "minKw": 149.1,
+          "maxKw": null,
+          "pricePerKwh": 13,
+          "freeMinutes": 30,
+          "feePerMinute": 2
+        }
+      ]
+    },
+    {
+      "operator": "E.ON",
+      "plan": "Drive",
+      "planNote": "registrovaný zákazník",
+      "validFrom": "2026-12-01",
+      "validTo": null,
+      "source": "https://www.eon-drive.cz/api/media/file/2612_Cenik-dobijeni-E.ON-Drive.pdf?prefix=media",
+      "idle": null,
+      "bands": [
+        {
+          "name": "AC do 100 kW",
+          "current": "AC",
+          "minKw": null,
+          "maxKw": 100,
+          "pricePerKwh": 9.5,
+          "freeMinutes": 480,
+          "feePerMinute": 2,
+          "night": {
+            "from": "20:00",
+            "to": "08:00",
+            "pricePerKwh": 8,
+            "feePerMinute": 0
+          }
+        },
+        {
+          "name": "DC do 100 kW",
+          "current": "DC",
+          "minKw": null,
+          "maxKw": 100,
+          "pricePerKwh": 9.5,
+          "freeMinutes": 120,
+          "feePerMinute": 2,
+          "night": {
+            "from": "20:00",
+            "to": "08:00",
+            "pricePerKwh": 8,
+            "feePerMinute": 0
+          }
+        },
+        {
+          "name": "101–200 kW",
+          "current": null,
+          "minKw": 100.1,
+          "maxKw": 200,
+          "pricePerKwh": 13,
+          "freeMinutes": 60,
+          "feePerMinute": 2,
+          "night": {
+            "from": "20:00",
+            "to": "08:00",
+            "pricePerKwh": 10,
+            "feePerMinute": 2
+          }
+        },
+        {
+          "name": "201–400 kW",
+          "current": null,
+          "minKw": 200.1,
+          "maxKw": 400,
+          "pricePerKwh": 16.9,
+          "freeMinutes": 30,
+          "feePerMinute": 2,
+          "night": {
+            "from": "20:00",
+            "to": "08:00",
+            "pricePerKwh": 12,
+            "feePerMinute": 2
+          }
+        }
+      ]
+    },
+    {
+      "operator": "ČEZ",
+      "plan": "Basic",
+      "planNote": "bez měsíčního poplatku",
+      "validFrom": "2026-11-01",
+      "validTo": "2026-12-31",
+      "source": "https://futurego.cz/webpublic/file/edee/futurego/prilohy/smlouvy/cenik_elektromobilita_10_2026_cz.pdf",
+      "idle": {
+        "includedInDuration": false,
+        "freeMinutes": 10,
+        "feePerMinute": 2
+      },
+      "bands": [
+        {
+          "name": "do 49 kW",
+          "current": null,
+          "minKw": null,
+          "maxKw": 49,
+          "pricePerKwh": 9.9,
+          "freeMinutes": 480,
+          "feePerMinute": 2
+        },
+        {
+          "name": "50–149 kW",
+          "current": null,
+          "minKw": 49.1,
+          "maxKw": 149,
+          "pricePerKwh": 12.9,
+          "freeMinutes": 90,
+          "feePerMinute": 2
+        },
+        {
+          "name": "od 150 kW",
+          "current": null,
+          "minKw": 149.1,
+          "maxKw": null,
+          "pricePerKwh": 15.9,
+          "freeMinutes": 45,
+          "feePerMinute": 2
+        }
+      ]
+    },
+    {
+      "operator": "ČEZ",
+      "plan": "Basic",
+      "planNote": "bez měsíčního poplatku",
+      "validFrom": "2027-01-01",
+      "validTo": null,
+      "source": "https://futurego.cz/webpublic/file/edee/futurego/prilohy/smlouvy/cenik_elektromobilita_1_2027_cz.pdf",
+      "idle": {
+        "includedInDuration": false,
+        "freeMinutes": 10,
+        "feePerMinute": 2
+      },
+      "bands": [
+        {
+          "name": "pod 49 kW",
+          "current": null,
+          "minKw": null,
+          "maxKw": 48.9,
+          "pricePerKwh": 11,
+          "freeMinutes": 480,
+          "feePerMinute": 2
+        },
+        {
+          "name": "49 až pod 149 kW",
+          "current": null,
+          "minKw": 49,
+          "maxKw": 148.9,
+          "pricePerKwh": 14,
+          "freeMinutes": 90,
+          "feePerMinute": 2
+        },
+        {
+          "name": "od 149 kW",
+          "current": null,
+          "minKw": 149,
+          "maxKw": null,
+          "pricePerKwh": 17,
+          "freeMinutes": 45,
+          "feePerMinute": 2
+        }
+      ]
+    }
+  ]
+}
