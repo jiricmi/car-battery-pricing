@@ -13,7 +13,7 @@ A Session on the home supply, recorded with the inputs entered and the Price per
 _Avoid_: Home charge, private Session
 
 **Public Session** (UI: _Veřejně_):
-A Session at a charger away from home, recorded with the kWh and the amount from the Receipt, and optionally its Operator, Rated power and Place. Its cost is that amount, which can be zero for free charging.
+A Session at a charger away from home, recorded with the kWh and the amount from the Receipt, and optionally its Operator, Rated power, Place and Duration. Its cost is that amount, which can be zero for free charging, or an Estimate when the Receipt shows none.
 _Avoid_: Public charge, external Session
 
 **Receipt** (UI: _Doklad_):
@@ -31,6 +31,30 @@ _Avoid_: Speed, max speed, charging power
 **Place** (UI: _Místo_):
 A short description of where a Public Session happened, typed by the user or taken from a Receipt (e.g. "Humpolec, Shell u D1"). Optional.
 _Avoid_: Location, station, address (all of which suggest a specific charger or address from a registry)
+
+**Duration** (UI: _Doba_):
+How long a Public Session took according to the Receipt. Decides the fee for minutes over the free ones. Optional.
+_Avoid_: Time, length
+
+**Price list** (UI: _Ceník_):
+What an Operator charges for a Public Session on one Plan, valid from one day to another. Made up of Price bands.
+_Avoid_: Tariff, rates, pricing
+
+**Plan** (UI: _Tarif_):
+The offer of an Operator the user charges on (e.g. PRE START), one per Operator. Its monthly fee, if any, isn't part of any Session's cost.
+_Avoid_: Subscription, tariff
+
+**Price band** (UI: _Pásmo_):
+The part of a Price list for one type of charger, by connector or Rated power (e.g. AC, UFC, "do 49 kW"): the price of 1 kWh, the free minutes and the fee for each started minute after them.
+_Avoid_: Tier, group, category
+
+**Idle amount** (UI: _Prostoj_):
+What the Operator charged on top for standing at the charger without charging, in CZK, entered by the user. Optional.
+_Avoid_: Blocking fee, penalty
+
+**Estimate** (UI: _Odhad_):
+A Public Session's amount worked out from the Price list instead of taken from a Receipt, until the user confirms it or replaces it with the invoiced amount. Counts in the Month total like any other amount.
+_Avoid_: Guess, provisional amount, calculation
 
 **Battery** (UI: _Baterie_):
 The car's usable battery capacity and Charging losses, needed only to work out a Home Session's kWh from battery percentages.
