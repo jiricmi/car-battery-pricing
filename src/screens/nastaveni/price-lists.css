@@ -63,3 +63,43 @@
   color: var(--muted);
   font-size: 0.8125rem;
 }
+
+.price-list__mark {
+  display: inline-block;
+  padding: 0 8px;
+  border: 1px solid var(--public);
+  border-radius: 999px;
+  color: var(--public);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.price-list__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.price-list__cells {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.price-list__cells .field {
+  margin: 0;
+}
+
+.price-list__cells .field__input {
+  width: 100%;
+  min-width: 0;
+}
+
+.price-list__error {
+  margin: 0 0 16px;
+}
+
+.price-lists__add {
+  width: 100%;
+}

@@ -15,6 +15,13 @@ function pad(value: number): string {
   return String(value).padStart(2, "0");
 }
 
+/** The day `days` after a "YYYY-MM-DD" date, before it when negative. */
+export function shiftDay(date: string, days: number): string {
+  const day = new Date(`${date}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + days);
+  return day.toISOString().slice(0, 10);
+}
+
 /** The "YYYY-MM" month a "YYYY-MM-DD" date belongs to. */
 export function monthOf(date: string): string {
   return date.slice(0, 7);
