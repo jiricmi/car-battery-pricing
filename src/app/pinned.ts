@@ -5,7 +5,9 @@ import { h, type Child } from "./dom.ts";
 
 const observer = new ResizeObserver(() => {
   const pinned = document.querySelector<HTMLElement>(".pinned");
-  document.documentElement.style.setProperty("--pinned-height", `${pinned?.offsetHeight ?? 0}px`);
+  // It may scroll with the form while the keyboard is open (pinned.css).
+  const height = pinned && getComputedStyle(pinned).position === "sticky" ? pinned.offsetHeight : 0;
+  document.documentElement.style.setProperty("--pinned-height", `${height}px`);
 });
 
 /** Pinned under the status bar as long as its parent is on screen; full width, its content within the screen margin. */

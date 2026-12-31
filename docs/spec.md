@@ -358,7 +358,8 @@ In Zápis and in the Session editor:
 
 - The tab bar hides and the pinned display is one line (amount and kWh), without the switch and the bar; what's wrong or missing stays readable in it. In the editor's dock only the error line and `Uložit` stay.
 - The focused field is scrolled between the display and the keyboard, never under them.
-- All of it returns when the keyboard closes.
+- All of it returns when the keyboard closes, also with the back button, which leaves the focus in the field.
+- Known from the height of the page, not from the focus: the activity is `adjustResize` and Capacitor's `SystemBars` pads the window by the keyboard, so the WebView shrinks (`src/app/keyboard.ts`).
 
 #### Estimate from a Price list
 

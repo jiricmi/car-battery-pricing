@@ -6,6 +6,7 @@ import { backUpAfterChange, checkBackupAtStart, loadBackupStatus } from "./app/a
 import { createController } from "./app/controller.ts";
 import { loadFonts } from "./app/fonts.ts";
 import { skipIntro, startIntro } from "./app/intro.ts";
+import { watchKeyboard } from "./app/keyboard.ts";
 import { startShell } from "./app/shell.ts";
 import { mesiceScreen } from "./screens/mesice.ts";
 import { nastaveniScreen } from "./screens/nastaveni.ts";
@@ -15,6 +16,7 @@ async function main(): Promise<void> {
   const root = document.querySelector<HTMLElement>("#app");
   if (!root) throw new Error("Missing #app element");
 
+  watchKeyboard();
   const fonts = loadFonts();
   const reading = readLastIntro();
   const app = await createController({ storage: preferencesStorage });

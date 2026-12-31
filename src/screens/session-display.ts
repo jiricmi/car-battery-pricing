@@ -61,7 +61,11 @@ export function sessionDisplay({ kindSwitch, onSetPrice }: SessionDisplayOptions
       // Only what's wrong is read then.
       if (texts.amount === null) cost.setAttribute("aria-hidden", "true");
       figure.replaceChildren(cost, ...(texts.estimate ? [estimateMark()] : []));
-      line.replaceChildren(...texts.line.flatMap((part, index) => [index === 0 ? "" : " · ", h("span", {}, part)]));
+      line.replaceChildren(
+        ...texts.line.map((part, index) =>
+          index === 0 ? h("span", {}, part) : h("span", { class: "display__more" }, " · ", h("span", {}, part)),
+        ),
+      );
       line.classList.toggle("display__line--problem", texts.amount === null);
     },
   };

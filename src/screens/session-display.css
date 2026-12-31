@@ -49,6 +49,11 @@
   white-space: nowrap;
 }
 
+/* It may break before the separator. */
+.display__line .display__more {
+  white-space: normal;
+}
+
 /* A sentence, unlike the numbers. */
 .display__line--problem span {
   white-space: normal;
@@ -58,4 +63,46 @@
   --fill: var(--on-kind);
   justify-self: start;
   color: var(--home);
+}
+
+/* One line while the keyboard is open (keyboard.ts): the amount and the kWh,
+   or what's wrong or missing. All of it returns with the keyboard closed. */
+:root[data-keyboard="open"] :is(.pinned > .kind-switch, .display > .cell-bar, .display > .button, .display__more) {
+  display: none;
+}
+
+:root[data-keyboard="open"] .display {
+  padding-block: var(--space-8);
+}
+
+:root[data-keyboard="open"] .display__result {
+  /* `odhad` moves under the amount, a huge number of kWh breaks before its unit. */
+  grid-template-columns: minmax(0, 1fr) fit-content(40%);
+  align-items: center;
+  gap: var(--space-12);
+}
+
+/* The sentence gets the rest of the width. */
+:root[data-keyboard="open"] .display__result:has(.display__line--problem) {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+/* Leaves room for the kWh next to it. */
+:root[data-keyboard="open"] .display__figure .amount {
+  --amount-size: min(var(--type-34), 55cqi / (var(--amount-length) * 0.5));
+}
+
+:root[data-keyboard="open"] .display__line {
+  text-align: end;
+}
+
+:root[data-keyboard="open"] .display__line span {
+  white-space: normal;
+}
+
+:root[data-keyboard="open"] .display__line--problem {
+  font-family: var(--font-text);
+  font-size: var(--type-16);
+  font-weight: 600;
+  text-align: start;
 }
