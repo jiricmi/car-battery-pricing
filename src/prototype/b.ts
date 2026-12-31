@@ -19,11 +19,11 @@ import type { Direction } from "./main.ts";
 const KIND_ICON = { home: homeSvg, public: evSvg };
 const TAB_ICON: Record<string, string> = { zapis: zapSvg, mesice: calSvg, nastaveni: setSvg };
 const cells = (count: number, cls: (at: number) => string) => h("span", { class: "cells", "aria-hidden": "true" }, ...Array.from({ length: count }, (_, i) => h("i", { class: cls((i + 0.5) / count) })));
-const split = (m: Month, count = 30) => cells(count, (at) => (at < homeShare(m) ? "home" : "public"));
+export const split = (m: Month, count = 30) => cells(count, (at) => (at < homeShare(m) ? "home" : "public"));
 const f = (name: Field, label: string, cls = "", hint = "") => h("label", { class: `tile ${cls}`, for: `f-${name}` }, h("span", {}, label), input(name), hint ? h("small", {}, hint) : null);
 const strip = (label: string, chips: (HTMLElement | null)[]) => h("div", { class: "strip" }, h("p", {}, label), h("div", {}, ...chips));
 
-function readout(): (Node | null)[] {
+export function readout(): (Node | null)[] {
   const p = preview();
   let bar: HTMLElement | null = null;
   if (S.kind === "home" && S.mode === "pct") {
@@ -45,6 +45,9 @@ function readout(): (Node | null)[] {
   ];
 }
 const legend = (m: Month) => h("span", { class: "legend" }, ...KINDS.map(([k, label]) => h("span", { class: k }, h("span", {}, icon(KIND_ICON[k]), label), h("b", {}, formatCost(m[k].cost)), h("small", {}, formatKwh(m[k].kwh)))));
+
+export const monthTiles = () => h("ul", { class: "months" }, ...OTHERS.map((m) => h("li", {}, btn("", () => open(m), h("span", { class: "when" }, m.name), h("span", { class: "total" }, money(m.total)), h("small", {}, formatKwh(m.kwh)), split(m, 14),
+      ...KINDS.map(([k, label]) => h("span", { class: `mini ${k}` }, h("span", {}, label), h("span", {}, formatCost(m[k].cost))))))));
 
 export const B: Direction = {
   name: "Palubka",
@@ -74,8 +77,7 @@ export const B: Direction = {
     btn("go", log, "Zapsat nabíjení")),
   mesice: () => h("main", { class: "b" }, h("div", { class: "topline" }, h("h1", {}, "Měsíce")),
     btn("panel open", () => open(CURRENT), h("span", { class: "when" }, `${CURRENT.name} · tento měsíc`), h("span", { class: "huge" }, money(CURRENT.total)), h("span", { class: "kwh" }, formatKwh(CURRENT.kwh)), split(CURRENT), legend(CURRENT)),
-    h("ul", { class: "months" }, ...OTHERS.map((m) => h("li", {}, btn("", () => open(m), h("span", { class: "when" }, m.name), h("span", { class: "total" }, money(m.total)), h("small", {}, formatKwh(m.kwh)), split(m, 14),
-      ...KINDS.map(([k, label]) => h("span", { class: `mini ${k}` }, h("span", {}, label), h("span", {}, formatCost(m[k].cost))))))))),
+    monthTiles()),
   detail: () => h("main", { class: "b detail" },
     h("header", {}, btn("back", () => set({ detail: false }, true), icon(backSvg)), h("h1", {}, CURRENT.name)),
     h("div", { class: "panel" }, h("span", { class: "when" }, "Celkem"), h("span", { class: "huge" }, money(CURRENT.total)), h("span", { class: "kwh" }, formatKwh(CURRENT.kwh)), split(CURRENT), legend(CURRENT)),
