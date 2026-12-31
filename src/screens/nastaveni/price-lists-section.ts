@@ -18,11 +18,12 @@ export function priceListsSection(ctx: ScreenContext): HTMLElement {
   );
 }
 
-function operatorRow(ctx: ScreenContext, { operator, name, terms, upcoming }: OperatorPriceListRow): HTMLElement {
+function operatorRow(ctx: ScreenContext, { operator, name, prices, validity, upcoming }: OperatorPriceListRow): HTMLElement {
   return rowButton(
     () => ctx.nav.push(operatorPriceListsPage(operator)),
     rowTitle(name),
-    rowText(terms),
+    prices && rowText(prices),
+    rowText(validity),
     upcoming && rowText(upcoming),
   );
 }

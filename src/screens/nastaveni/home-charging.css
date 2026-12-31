@@ -1,0 +1,8 @@
+/* Nastavení → Nabíjení doma: the Battery's fields side by side. */
+.home-charging__battery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* When only one label wraps, the inputs stay in line. */
+  align-items: end;
+  gap: var(--space-16);
+}
