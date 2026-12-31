@@ -1,9 +1,10 @@
 import "./mesice/mesice.css";
-import { formatCost, formatKwh, formatMonthTitle, listMonths, type MonthSummary } from "../core/index.ts";
+import { formatCost, formatKwh, formatMonthTitle, listMonths, SESSION_KINDS, type MonthSummary } from "../core/index.ts";
+import { amount } from "../app/amount.ts";
 import { h } from "../app/dom.ts";
 import type { ScreenContext, TabScreen } from "../app/screen.ts";
 import { monthDetailPage } from "./mesice/month-detail.ts";
-import { kindTable, splitBar } from "./mesice/month-sums-view.ts";
+import { monthSummary, splitBar } from "./mesice/month-sums-view.ts";
 
 export const mesiceScreen: TabScreen = {
   tab: "mesice",
@@ -15,44 +16,40 @@ export const mesiceScreen: TabScreen = {
       "section",
       { class: "screen" },
       h("h1", { class: "screen__title" }, "Měsíce"),
-      currentMonthCard(ctx, current),
-      others.length > 0 ? h("ul", { class: "month-list" }, ...others.map((month) => monthRow(ctx, month))) : null,
+      currentMonth(ctx, current),
+      others.length > 0 ? h("ul", { class: "month-tiles" }, ...others.map((month) => monthTile(ctx, month))) : null,
     );
   },
 };
 
-/** The current month as the big card on top, shown even without Sessions. */
-function currentMonthCard(ctx: ScreenContext, month: MonthSummary): HTMLElement {
-  const card = h(
-    "button",
-    { class: "current-month", type: "button" },
-    h("span", { class: "current-month__label" }, `${formatMonthTitle(month.month)} · tento měsíc`),
-    h("span", { class: "current-month__total" }, formatCost(month.total)),
-    h("span", { class: "current-month__kwh" }, formatKwh(month.kwh)),
-    splitBar(month),
-    // Every Session has kWh > 0, so 0 kWh means no Sessions yet.
-    month.kwh === 0
-      ? h("span", { class: "current-month__empty" }, "Zatím žádné nabíjení.")
-      : kindTable(month),
-  );
-  card.addEventListener("click", () => ctx.nav.push(monthDetailPage(month.month)));
-  return card;
-}
-
-/** Another month: name, kWh and Month total, split bar, Doma / Veřejně table. */
-function monthRow(ctx: ScreenContext, month: MonthSummary): HTMLElement {
+/** The current month large on top, shown even without Sessions. */
+function currentMonth(ctx: ScreenContext, month: MonthSummary): HTMLElement {
   const button = h(
     "button",
-    { class: "month-row", type: "button" },
-    h("span", { class: "month-row__name" }, formatMonthTitle(month.month)),
-    h(
-      "span",
-      { class: "month-row__sum" },
-      h("span", { class: "month-row__kwh" }, formatKwh(month.kwh)),
-      h("span", { class: "month-row__total" }, formatCost(month.total)),
+    { class: "current-month", type: "button" },
+    monthSummary(`${formatMonthTitle(month.month)} · tento měsíc`, month, "Zatím žádné nabíjení."),
+  );
+  button.addEventListener("click", () => ctx.nav.push(monthDetailPage(month.month)));
+  return button;
+}
+
+/** Another month: name, Month total, kWh, cell bar, a line each for Doma and Veřejně. */
+function monthTile(ctx: ScreenContext, month: MonthSummary): HTMLElement {
+  const button = h(
+    "button",
+    { class: "month-tile", type: "button" },
+    h("span", { class: "month-tile__name" }, formatMonthTitle(month.month)),
+    amount(formatCost(month.total)),
+    h("span", { class: "month-tile__kwh" }, formatKwh(month.kwh)),
+    splitBar(month, 14),
+    ...SESSION_KINDS.map(({ kind, label }) =>
+      h(
+        "span",
+        { class: "month-tile__kind" },
+        h("span", { class: `kind-label--${kind}` }, label),
+        h("span", { class: "month-tile__cost" }, formatCost(month[kind].cost)),
+      ),
     ),
-    splitBar(month),
-    kindTable(month),
   );
   button.addEventListener("click", () => ctx.nav.push(monthDetailPage(month.month)));
   return h("li", {}, button);

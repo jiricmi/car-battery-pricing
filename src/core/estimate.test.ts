@@ -421,7 +421,7 @@ describe("an Estimate on screen", () => {
     if (!both.ok) throw new Error(both.error);
     const detail = monthDetail(both.doc, "2026-12");
 
-    expect(detail.sessions[0]).toMatchObject({ costText: "≈ 545,60 Kč", detail: "38,40 kWh · 14,21 Kč/kWh · PRE · 150 kW · odhad" });
+    expect(detail.sessions[0]).toMatchObject({ costText: "≈ 545,60 Kč", estimate: true, detail: "38,40 kWh · 14,21 Kč/kWh · PRE · 150 kW" });
     expect(detail.sessions[1]).toMatchObject({ costText: "100,00 Kč", detail: "10,00 kWh · 10,00 Kč/kWh" });
     expect(detail.total).toBeCloseTo(645.6, 10);
   });
