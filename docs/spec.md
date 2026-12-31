@@ -291,7 +291,7 @@ Never a Place: another label (`EVSE ID`, `Číslo nabíječky`), what follows a 
 - The label may only have words for the whole Session (`Celková doba nabíjení`, `Duration`); `Průměrná doba`, `Doba zdarma`, `Max. doba` don't count. The value may also be right above its label (FordPass).
 - `1 h 02 m` is read too. `38:12` isn't (hours or minutes?), nor anything over 24 hours (a misread digit): the field stays empty.
 - Without one, the end minus the start of charging, when both have a date and time.
-- Missing, unclear or contradictory → empty. A labelled value more than a minute off the end minus the start is contradictory.
+- Missing, unclear or contradictory → empty. A labelled value more than a minute off the end minus the start is contradictory, and so is any with a start and end that contradict each other (the end first, several differing ones, over 24 hours apart). A date or time that just isn't there doesn't matter.
 
 **From history**: when the Place in the form equals an earlier one by Matching, an Operator and Rated power still empty are filled as after tapping a Place chip (Prefill from a Place, above).
 
