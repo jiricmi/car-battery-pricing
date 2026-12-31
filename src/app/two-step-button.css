@@ -1,12 +1,9 @@
-/* Two-step destructive button: outlined in red, filled while waiting for the second tap. */
-
-.two-step {
-  border-color: var(--danger);
-  color: var(--danger);
+/* Two-step destructive button: red text, filled red while waiting for the second tap. */
+.button.two-step:not(:disabled) {
+  color: var(--red);
 }
 
-.two-step[data-armed] {
-  background: var(--danger);
-  color: #ffffff;
-  font-weight: 600;
+.button.two-step[data-armed]:not(:disabled) {
+  --fill: var(--red);
+  color: var(--on-red);
 }

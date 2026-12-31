@@ -2,10 +2,16 @@
 // argument) lacks a strict Content-Security-Policy: the meta tag must come
 // before any script or stylesheet, set `default-src 'self'`, and allow no
 // source beyond 'self', 'none', data: and blob: (so no external origin).
+// Also fails on a data: URL in the page or any CSS or JS next to it: the
+// policy blocks it at runtime (e.g. an asset Vite inlined).
 // Run after `npm run build`. See ticket #30.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 const FILE = process.argv[2] ?? "dist/index.html";
+// After a quote, url( or an unquoted attribute, so an object key `{data:…}`
+// doesn't match; up to the comma, so a bare "data:" doesn't either.
+const DATA_URL = /["'`(=]\s*(data:[\w.+\-*/;=%]*,)/i;
 const ALLOWED_SOURCES = new Set(["'self'", "'none'", "data:", "blob:"]);
 
 function fail(message) {
@@ -65,4 +71,15 @@ function decodeEntities(text) {
 
 if (problems.length > 0) {
   fail(`${FILE} has no strict Content-Security-Policy:\n` + problems.join("\n"));
+}
+
+const inlined = readdirSync(dirname(FILE), { recursive: true })
+  .filter((name) => /\.(html|css|m?js)$/.test(name))
+  .map((name) => ({ name, url: DATA_URL.exec(readFileSync(join(dirname(FILE), name), "utf8"))?.[1] }))
+  .filter(({ url }) => url);
+if (inlined.length > 0) {
+  fail(
+    "The CSP blocks data: URLs, but the build has some (see build.assetsInlineLimit):\n" +
+      inlined.map(({ name, url }) => `${name}: ${url}…`).join("\n"),
+  );
 }

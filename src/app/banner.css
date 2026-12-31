@@ -1,0 +1,11 @@
+/* The error banner on top of the screen (storage-banner.ts). */
+.banner {
+  --control: var(--bg);
+  --focus: var(--on-red);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-12);
+  padding: var(--space-16);
+  background: var(--red);
+  color: var(--on-red);
+}

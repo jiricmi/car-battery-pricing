@@ -1,4 +1,6 @@
+import "./page-header.css";
 import { h } from "./dom.ts";
+import { icon } from "./icon.ts";
 import type { ScreenContext } from "./screen.ts";
 
 /**
@@ -6,7 +8,7 @@ import type { ScreenContext } from "./screen.ts";
  * changes), title and optional actions on the right (e.g. "Uložit").
  */
 export function pageHeader(ctx: ScreenContext, title: string, ...actions: HTMLElement[]): HTMLElement {
-  const backButton = h("button", { class: "page-header__back", type: "button", "aria-label": "Zpět" }, "←");
+  const backButton = h("button", { class: "page-header__back", type: "button", "aria-label": "Zpět" }, icon("arrow-left"));
   backButton.addEventListener("click", () => ctx.nav.back());
   return h(
     "header",

@@ -9,10 +9,13 @@ import {
   type PriceListDraft,
   type PriceListId,
 } from "../../core/index.ts";
+import { button } from "../../app/button.ts";
 import { h } from "../../app/dom.ts";
+import { errorLine } from "../../app/error-line.ts";
 import { field } from "../../app/field.ts";
 import { pageHeader } from "../../app/page-header.ts";
 import type { Page, ScreenContext } from "../../app/screen.ts";
+import { section } from "../../app/section.ts";
 import { showToast } from "../../app/toast.ts";
 
 const TERMS: { key: Exclude<keyof PriceBandDraft, "name">; label: string; inputmode: string }[] = [
@@ -67,14 +70,14 @@ function editorPage(options: EditorOptions): Page {
 
 /** The form; what is typed goes straight to `draft`. */
 function editor(ctx: ScreenContext, { title, withStart, command, toast }: EditorOptions, draft: PriceListDraft): HTMLElement {
-  const save = h("button", { class: "button button--primary", type: "button" }, "Uložit");
-  const error = h("p", { class: "field__error price-list__error", "aria-live": "polite" });
+  const save = button("Uložit", "primary");
+  const error = errorLine();
 
   /** Dry-runs the save: Uložit is enabled only for a valid form. */
   function update(): void {
     const result = command(ctx.app.doc, draft, ctx.app.context());
     save.disabled = !result.ok;
-    error.textContent = result.ok ? "" : result.error;
+    error.show(result.ok ? "" : result.error);
   }
 
   save.addEventListener("click", async () => {
@@ -96,31 +99,27 @@ function editor(ctx: ScreenContext, { title, withStart, command, toast }: Editor
     h(
       "div",
       { class: "screen" },
-      h("p", { class: "price-lists__note" }, priceListName(draft)),
-      withStart ? startCard(draft, update) : null,
-      ...draft.bands.map((band, index) => bandCard(band, index, update)),
-      error,
-      h("p", { class: "card__hint" }, "Změna neovlivní už zapsaná nabíjení."),
+      h("p", {}, priceListName(draft)),
+      withStart ? startField(draft, update) : null,
+      ...draft.bands.map((band, index) => bandSection(band, index, update)),
+      error.element,
+      h("p", { class: "hint" }, "Změna neovlivní už zapsaná nabíjení."),
     ),
   );
   update();
   return element;
 }
 
-function startCard(draft: PriceListDraft, onChange: () => void): HTMLElement {
+function startField(draft: PriceListDraft, onChange: () => void): HTMLElement {
   const input = h("input", { class: "field__input", id: "price-list-from", type: "date", value: draft.validFrom ?? "" });
   input.addEventListener("input", () => {
     draft.validFrom = input.value;
     onChange();
   });
-  return h(
-    "section",
-    { class: "card" },
-    field("price-list-from", "Platí od", input, h("p", { class: "field__hint" }, "Dosavadní ceník skončí den předtím.")),
-  );
+  return field("price-list-from", "Platí od", input, h("p", { class: "field__hint" }, "Dosavadní ceník skončí den předtím."));
 }
 
-function bandCard(band: PriceBandDraft, index: number, onChange: () => void): HTMLElement {
+function bandSection(band: PriceBandDraft, index: number, onChange: () => void): HTMLElement {
   const cells = TERMS.map(({ key, label, inputmode }) => {
     const id = `price-list-${index}-${key}`;
     const input = h("input", { class: "field__input", id, type: "text", inputmode, autocomplete: "off", value: band[key] });
@@ -130,10 +129,8 @@ function bandCard(band: PriceBandDraft, index: number, onChange: () => void): HT
     });
     return field(id, label, input);
   });
-  return h(
-    "section",
-    { class: "card", role: "group", "aria-label": band.name },
-    h("h2", { class: "card__title" }, band.name),
-    h("div", { class: "price-list__cells" }, ...cells),
-  );
+  const element = section(band.name, h("div", { class: "price-list__cells" }, ...cells));
+  element.setAttribute("role", "group");
+  element.setAttribute("aria-label", band.name);
+  return element;
 }

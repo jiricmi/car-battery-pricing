@@ -1,58 +1,51 @@
-/* The Price band cards (band-cards.ts) and the mark of an Estimate. */
-
+/* The Price band cards (band-cards.ts). */
 .band-cards__list {
   display: grid;
-  gap: 8px;
+  gap: var(--space-8);
 }
 
 .band-card {
+  --fill: var(--control);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 2px 12px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
+  align-items: baseline;
+  gap: 2px var(--space-12);
+  min-height: var(--touch);
+  padding: var(--space-12);
   text-align: start;
-  cursor: pointer;
-}
-
-.band-card:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
 }
 
 .band-card[aria-pressed="true"] {
-  border-color: var(--public);
-  box-shadow: inset 0 0 0 1px var(--public);
+  --fill: var(--text);
+  color: var(--on-selected);
 }
 
 .band-card__name,
 .band-card__amount {
-  font-weight: 600;
+  font-family: var(--font-condensed);
+  font-size: var(--type-21);
+  font-weight: 700;
+  line-height: 1.15;
 }
 
 .band-card__amount {
   white-space: nowrap;
-  font-variant-numeric: tabular-nums;
 }
 
 .band-card__terms {
   grid-column: 1 / -1;
+  font-size: var(--type-14);
+}
+
+.band-card:not([aria-pressed="true"]) .band-card__terms {
   color: var(--muted);
-  font-size: 0.8125rem;
 }
 
-.band-card__terms--over {
-  color: var(--public);
-}
-
-.estimate-mark {
-  display: inline-block;
-  padding: 0 8px;
-  border: 1px dashed var(--public);
-  border-radius: 999px;
-  color: var(--public);
-  font-size: 0.75rem;
+.band-card:not([aria-pressed="true"]) .band-card__terms--over {
+  color: var(--warn);
   font-weight: 600;
+}
+
+.band-card[aria-pressed="true"] .band-card__terms--over {
+  color: var(--warn-on-selected);
 }

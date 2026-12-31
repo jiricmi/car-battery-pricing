@@ -1,33 +1,46 @@
 /* Měsíce: the month list and the month detail. */
-
 .month-summary {
   text-align: center;
 }
 
-.month-summary__label {
-  margin: 0;
+.month-summary__label,
+.month-summary__kwh,
+.current-month__label,
+.current-month__kwh,
+.current-month__empty {
   color: var(--muted);
 }
 
-.month-list,
-.session-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.month-summary__total,
+.current-month__total {
+  font-family: var(--font-condensed);
+  font-size: var(--type-60);
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+/* An amount never breaks. */
+.month-row__sum > *,
+.session-row__cost,
+.current-month__total,
+.month-summary__total {
+  white-space: nowrap;
+}
+
+.month-list {
+  display: grid;
+  gap: var(--space-8);
 }
 
 .month-row {
+  --fill: var(--control);
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 2px 12px;
+  grid-template-columns: minmax(min-content, 1fr) minmax(0, auto);
+  align-items: baseline;
+  gap: 2px var(--space-12);
   width: 100%;
-  margin: 0 0 8px;
-  padding: 12px 16px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
+  padding: var(--space-12);
   text-align: start;
-  cursor: pointer;
 }
 
 .month-row__name {
@@ -36,20 +49,22 @@
 
 .month-row__sum {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 8px;
+  justify-content: end;
+  gap: 0 var(--space-8);
 }
 
 .month-row__total {
-  font-weight: 600;
-  text-align: end;
-  font-variant-numeric: tabular-nums;
+  font-family: var(--font-condensed);
+  font-size: var(--type-27);
+  font-weight: 700;
+  line-height: 1.15;
 }
 
 .month-row__kwh {
   color: var(--muted);
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
+  font-size: var(--type-14);
 }
 
 .month-row .split-bar,
@@ -61,56 +76,36 @@
   margin: 6px 0 2px;
 }
 
-/* The current month: the big card on top of Měsíce. */
+/* The current month on top of Měsíce. */
 .current-month {
   display: flex;
   flex-direction: column;
+  gap: var(--space-4);
   width: 100%;
+  padding-bottom: var(--space-20);
+  border-bottom: 5px solid var(--text);
   text-align: center;
-  cursor: pointer;
 }
 
-.current-month__label {
-  color: var(--muted);
+.current-month .split-bar,
+.month-summary .split-bar {
+  margin: var(--space-8) 0;
 }
 
-.current-month__total {
-  margin-top: 4px;
-  font-size: 2rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.current-month__kwh {
-  margin-bottom: 12px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.current-month__empty {
-  margin-top: 10px;
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-
-.current-month .kind-table {
-  margin-top: 10px;
-}
-
-/* Home / Public split bar (by Kč), grey when the month is empty. */
+/* Home / Public split bar (by Kč), unlit when the month is empty. */
 .split-bar {
   display: flex;
-  height: 8px;
-  overflow: hidden;
-  border-radius: 4px;
-  background: var(--border);
+  height: 12px;
+  background: var(--line);
 }
 
-.split-bar__home {
-  background: var(--accent);
+.split-bar__home,
+.kind-dot--home {
+  background: var(--home);
 }
 
-.split-bar__public {
+.split-bar__public,
+.kind-dot--public {
   background: var(--public);
 }
 
@@ -118,11 +113,13 @@
 .kind-table {
   display: grid;
   grid-template-columns: 1fr auto auto;
-  gap: 2px 16px;
-  margin-top: 6px;
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
+  gap: 2px var(--space-12);
+  font-size: var(--type-14);
   text-align: start;
+}
+
+.kind-table > * {
+  white-space: nowrap;
 }
 
 .kind-table__kwh,
@@ -136,74 +133,27 @@
 
 .kind-dot {
   display: inline-block;
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
   margin-inline-end: 6px;
-  border-radius: 50%;
-}
-
-.kind-dot--home {
-  background: var(--accent);
-}
-
-.kind-dot--public {
-  background: var(--public);
 }
 
 /* Month detail */
-.month-detail__body {
-  padding: 16px;
-}
-
-.month-summary .split-bar {
-  margin: 12px 0 8px;
-}
-
-.month-detail__statement {
-  position: sticky;
-  bottom: var(--inset-bottom);
-  padding: 8px 16px;
-  background: var(--bg);
-}
-
-.statement-button {
-  width: 100%;
-}
-
-.month-summary__total {
-  margin: 4px 0 0;
-  font-size: 2rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.month-summary__kwh {
-  margin: 0;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
 .session-row {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin: 0 0 8px;
-  padding: 12px 16px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-}
-
-.session-row--button {
   width: 100%;
+  padding: var(--space-12);
+  border-bottom: 1px solid var(--line);
   text-align: start;
-  cursor: pointer;
 }
 
 .session-row__head {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  align-items: baseline;
+  gap: var(--space-4) var(--space-12);
   font-weight: 600;
 }
 
@@ -213,34 +163,25 @@
   overflow-wrap: anywhere;
 }
 
-.session-row__edited {
-  color: var(--muted);
-  font-size: 0.8125rem;
-  font-weight: 400;
-  font-style: italic;
-}
-
 .session-row__detail,
 .session-row__note {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--type-14);
 }
 
 .session-row__cost {
   margin-inline-start: auto;
-  font-variant-numeric: tabular-nums;
+  font-family: var(--font-condensed);
+  font-size: var(--type-27);
+  font-weight: 700;
+  line-height: 1.15;
 }
 
-/* The kind as a coloured left stripe: Home = accent, Public = second colour. */
-.session-row--home,
-.session-row--public {
-  border-inline-start-width: 5px;
-}
-
+/* The kind as a coloured left stripe. */
 .session-row--home {
-  border-inline-start-color: var(--accent);
+  border-inline-start: 5px solid var(--home);
 }
 
 .session-row--public {
-  border-inline-start-color: var(--public);
+  border-inline-start: 5px solid var(--public);
 }

@@ -1,4 +1,5 @@
 import type { AppController } from "./controller.ts";
+import type { IconName } from "./icon.ts";
 import type { Tab } from "./navigation.ts";
 
 /** What every screen gets to move around the app. */
@@ -23,6 +24,7 @@ export type TabScreen = {
   tab: Tab;
   /** Label in the tab bar (Czech). */
   label: string;
+  icon: IconName;
   render(ctx: ScreenContext): HTMLElement;
 };
 

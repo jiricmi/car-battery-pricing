@@ -2,7 +2,9 @@
 // them after reading a Receipt (docs/spec.md §5.1).
 import "./receipt.css";
 import type { AppController } from "../../app/controller.ts";
+import { button } from "../../app/button.ts";
 import { h } from "../../app/dom.ts";
+import { errorLine } from "../../app/error-line.ts";
 import { pickFile } from "../../app/pick-file.ts";
 import type { ReceiptField, ReceiptNote } from "../../core/index.ts";
 import { dropReceipt, isReadingReceipt, receiptError, startReadingReceipt } from "./receipt-reading.ts";
@@ -20,19 +22,19 @@ export type ReceiptSection = {
 
 export function receiptSection(app: AppController): ReceiptSection {
   const pickButton = (label: string, accept: string): HTMLButtonElement => {
-    const button = h("button", { class: "button", type: "button" }, label);
-    button.addEventListener("click", async () => {
+    const pick = button(label);
+    pick.addEventListener("click", async () => {
       const file = await pickFile(accept);
       if (file) await startReadingReceipt(app, file);
     });
-    return button;
+    return pick;
   };
 
   const image = pickButton("Snímek nebo fotka", "image/*");
   const pdf = pickButton("PDF", "application/pdf");
   const buttons = h("div", { class: "receipt__buttons" }, image, pdf);
 
-  const cancel = h("button", { class: "button", type: "button" }, "Zrušit");
+  const cancel = button("Zrušit");
   cancel.addEventListener("click", dropReceipt);
   const progress = h(
     "div",
@@ -41,12 +43,12 @@ export function receiptSection(app: AppController): ReceiptSection {
     cancel,
   );
 
-  const error = h("div", { role: "alert" });
+  const error = errorLine("alert");
   const status = h("p", { class: "receipt__status", role: "status" });
   const element = h(
     "div",
     { class: "receipt" },
-    error,
+    error.element,
     status,
     buttons,
     progress,
@@ -62,7 +64,7 @@ export function receiptSection(app: AppController): ReceiptSection {
     // The focused button may have just been hidden.
     if (hadFocus && swapped) (reading ? cancel : image).focus({ preventScroll: true });
 
-    setText(error, receiptError());
+    error.show(receiptError());
     setText(status, reading ? "Čtu doklad…" : filled ? "Zkontrolujte hodnoty podle dokladu." : "Vyplnit z dokladu:");
   }
 
@@ -81,7 +83,8 @@ export function receiptNoteView(field: ReceiptField, onTake: () => void): Receip
   const id = `zapis-${field}-receipt`;
   const text = h("span", { id });
   // The text describes which value it takes; all of them read just "Použít".
-  const take = h("button", { class: "receipt-note__take", type: "button", "aria-describedby": id }, "Použít");
+  const take = button("Použít", "link");
+  take.setAttribute("aria-describedby", id);
   const element = h("p", { class: "receipt-note", tabindex: "-1" }, text, " ", take);
   take.addEventListener("click", () => {
     onTake();

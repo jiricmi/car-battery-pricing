@@ -29,5 +29,7 @@ export default defineConfig({
   build: {
     outDir: "dist",
     emptyOutDir: true,
+    // Vite would turn small assets into data: URLs, which the CSP blocks.
+    assetsInlineLimit: 0,
   },
 });
