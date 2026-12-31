@@ -233,12 +233,14 @@ describe("the Price bands in the Session editor", () => {
     }
   });
 
-  it("keep the band picked back then when only the date changes, as saving does", () => {
+  it("have none selected after a date change without a Rated power, until one is tapped or the date is back", () => {
     const { doc, draft } = logged({ power: "", band: "UFC" });
     const moved = withDraftEdit(draft, { date: "2026-12-16" });
 
-    expect(card(doc, moved, "UFC")).toMatchObject({ selected: true });
-    expect(saved(doc, moved)).toMatchObject({ pricing: { band: "UFC" } });
+    expect(bandCards(doc, moved)!.cards.map(({ selected }) => selected)).toEqual([false, false, false]);
+    expect(bandCards(doc, moved)!.hint).toBe("Vyberte pásmo ceníku, nebo zadejte částku.");
+    expect(card(doc, withDraftEdit(moved, { band: "DC" }), "DC")).toMatchObject({ selected: true });
+    expect(card(doc, withDraftEdit(moved, { date: "2026-12-15" }), "UFC")).toMatchObject({ selected: true });
   });
 
   it("drop a band picked in this edit with another Rated power", () => {

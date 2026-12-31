@@ -522,10 +522,14 @@ describe("an Estimate in the Session editor", () => {
     });
   });
 
-  it("keeps a picked band when only the date changes", () => {
-    const { doc, draft } = estimated({ kwh: "10", power: "", band: "UFC" });
+  it("selects the band again when the date changes, as in Zápis", () => {
+    const byPower = estimated({ kwh: "10", band: "AC" });
+    expect(saved(byPower.doc, { ...byPower.draft, date: "2026-12-16" })).toMatchObject({ amount: 148, pricing: { band: "UFC" } });
 
-    expect(saved(doc, { ...draft, date: "2026-12-16" })).toMatchObject({ date: "2026-12-16", amount: 148, pricing: { band: "UFC" } });
+    const { doc, draft } = estimated({ kwh: "10", power: "", band: "UFC" });
+    const moved = { ...draft, date: "2026-12-16" };
+    expect(editSession(doc, editSessionInput(moved), testContext())).toEqual({ ok: false, error: PICK_BAND });
+    expect(saved(doc, { ...moved, band: "UFC" })).toMatchObject({ date: "2026-12-16", amount: 148, pricing: { band: "UFC" } });
   });
 
   it("takes a band picked in the editor", () => {

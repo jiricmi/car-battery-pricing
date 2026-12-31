@@ -62,14 +62,14 @@ export function bandCards(doc: Doc, draft: PublicForm): BandCards | null {
   const power = checkedPower.ok ? checkedPower.power : null;
   const list = priceListOn(doc.settings, operator, draft.date);
   const kept = keptTerms(edited, draft.date, { operator, power });
-  const own = kept.pricing && !isIn(list, kept.pricing) ? kept.pricing : null;
+  const own = kept && !isIn(list, kept) ? kept : null;
   if (list === null && own === null) {
     if (entered) return null;
     return { title: null, cards: [], hint: missingPriceListText(doc.settings, operator, draft.date), freeMinutes: null };
   }
 
   const bands = offeredBands(list, own);
-  const picked = draft.band || kept.band;
+  const picked = draft.band || kept?.band;
   let chosen: OfferedBand | null = null;
   if (!entered) {
     chosen =

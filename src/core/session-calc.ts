@@ -180,11 +180,6 @@ export function calculatePublic(
   return { ok: true, kwh: kwh.kwh, ...estimated.estimate, estimate: !(edited && inputs.confirmed), details };
 }
 
-/** The Operator, Rated power and date, which pick the Price list and band, are still the edited Session's. */
-function samePick(edited: PublicSession, date: string, { operator, power }: Pick<PublicDetails, "operator" | "power">): boolean {
-  return edited.date === date && edited.operator === operator && edited.power === power;
-}
-
 function checkAmount(raw: string): { ok: true; amount: number } | { ok: false; error: string } {
   const amount = parseDecimal(raw);
   if (amount === null) return rejected("Částka musí být číslo, např. 380.");
@@ -193,22 +188,14 @@ function checkAmount(raw: string): { ok: true; amount: number } | { ok: false; e
   return { ok: true, amount };
 }
 
-/** What an edited Estimate holds on to while the form still has what picked its Price list and band. */
-export type KeptTerms = {
-  /** Its own terms, until the Operator, Rated power or date changes; `null` = the Price list valid on the date. */
-  pricing: PublicPricing | null;
-  /** The band picked back then, which another date alone doesn't undo. */
-  band: string | null;
-};
-
+/** An edited Estimate's own terms, until what picks the Price list and band changes: the Operator, Rated power or date. */
 export function keptTerms(
   edited: PublicSession | undefined,
   date: string,
-  details: Pick<PublicDetails, "operator" | "power">,
-): KeptTerms {
-  // With the date left out of the comparison.
-  if (!edited?.pricing || !samePick(edited, edited.date, details)) return { pricing: null, band: null };
-  return { pricing: edited.date === date ? edited.pricing : null, band: edited.pricing.band };
+  { operator, power }: Pick<PublicDetails, "operator" | "power">,
+): PublicPricing | null {
+  const samePick = edited?.date === date && edited.operator === operator && edited.power === power;
+  return samePick ? edited.pricing : null;
 }
 
 /** What an Estimate is worked out from: the terms kept, unless the user picked another band, else the valid Price list. */
@@ -220,8 +207,8 @@ function publicPricing(
   edited: PublicSession | undefined,
 ): ReturnType<typeof pricingFor> {
   const kept = keptTerms(edited, date, { operator, power });
-  const picked = band || kept.band;
-  if (kept.pricing && picked === kept.pricing.band) return { ok: true, pricing: kept.pricing };
+  const picked = band || kept?.band;
+  if (kept && picked === kept.band) return { ok: true, pricing: kept };
   return pricingFor(settings, { operator, date, power, band: picked, current });
 }
 
