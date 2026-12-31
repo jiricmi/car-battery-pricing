@@ -5,18 +5,17 @@ import "@fontsource/barlow/600.css";
 import "@fontsource/barlow-condensed/700.css";
 import "./icon.css";
 import { h } from "../app/dom.ts";
-import { film, FILM_S } from "./film.ts";
+import { film, FILMS } from "./films.ts";
 import { INKS, mark, MARKS, type Ink } from "./marks.ts";
 
 const SPLASHES: Record<string, string> = { znak: "Znak na pozadí aplikace", kruh: "Ikona v kruhu", plna: "Celá v barvě ikony", nic: "Jen pozadí aplikace" };
-// Only what an AnimatedVectorDrawable can do on Android 12+: paths scaled and revealed by a clip, within 1 s.
-const ANIMS: Record<string, string> = { film: "Filmové intro", uder: "Úder blesku", nabiti: "Nabití odspodu", zadna: "Bez animace" };
+const ANIMS: Record<string, string> = { ...Object.fromEntries(Object.entries(FILMS).map(([k, { name }]) => [k, name])), zadna: "Bez animace" };
 const MASKS: Record<string, string> = { kruh: "Kruh", squircle: "Zaoblený čtverec" };
 const VIEWS: Record<string, string> = { home: "Plocha", splash: "Splash", app: "Aplikace" };
 type Scheme = "dark" | "light";
 const q = new URLSearchParams(location.search);
 const from = (key: string, of: object, or: string) => (Object.hasOwn(of, q.get(key) ?? "") ? q.get(key)! : or);
-const st = { v: from("v", MARKS, "A"), ink: from("ink", INKS, "zelena"), splash: from("splash", SPLASHES, "znak"), anim: from("anim", ANIMS, "film"), mask: from("mask", MASKS, "kruh"), view: from("view", VIEWS, "home"), themed: q.get("themed") === "1", scheme: (q.get("scheme") ?? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")) as Scheme };
+const st = { v: from("v", MARKS, "A"), ink: from("ink", INKS, "zelena"), splash: from("splash", SPLASHES, "znak"), anim: from("anim", ANIMS, "uder"), mask: from("mask", MASKS, "kruh"), view: from("view", VIEWS, "home"), themed: q.get("themed") === "1", scheme: (q.get("scheme") ?? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")) as Scheme };
 
 const svg = (code: string, cls = "") => { const el = h("span", { class: `svg ${cls}` }); el.innerHTML = code; return el; };
 const button = (label: string, on: boolean, tap: () => void) => { const b = h("button", { class: "o", type: "button", "aria-pressed": String(on) }, label); b.addEventListener("click", tap); return b; };
@@ -43,12 +42,9 @@ function home(scheme: Scheme): HTMLElement {
   return h("div", { class: "home" }, h("b", {}, "9:41"), h("div", { class: "grid" }, ...OTHERS.slice(0, 5).map(other), ours, ...OTHERS.slice(5).map(other)));
 }
 function splash(scheme: Scheme): HTMLElement {
-  if (st.anim === "film") return h("div", { class: "splash" }, film(scheme));
+  if (st.anim !== "zadna") return h("div", { class: "splash" }, film(st.anim, scheme, () => frames[scheme].el.querySelector("iframe")!.contentDocument?.querySelector(".readout")?.getBoundingClientRect() ?? null));
   const [app, ink] = [APP[scheme], INKS[st.ink]!];
   const el = h("div", { class: "splash" }, st.splash === "nic" ? "" : st.splash === "kruh" ? svg(mark(st.v, ink, 160), "mask kruh") : svg(mark(st.v, st.splash === "plna" ? ink : app, 288, 108)));
-  el.classList.add(st.anim);
-  const icon = el.querySelector(".svg");
-  if (icon && st.anim === "nabiti") icon.append(icon.firstElementChild!.cloneNode(true));
   el.style.background = st.splash === "plna" ? ink.bg : app.bg;
   return el;
 }
@@ -68,7 +64,7 @@ function set(next: Partial<typeof st>): void {
 }
 function play(): void {
   set({ view: "splash" });
-  timer = window.setTimeout(() => set({ view: "app" }), st.anim === "film" ? FILM_S * 1000 + 100 : st.anim === "zadna" ? 700 : 1000);
+  timer = window.setTimeout(() => set({ view: "app" }), (FILMS[st.anim]?.s ?? 0.7) * 1000 + 50);
 }
 const step = (by: number) => { const keys = Object.keys(MARKS); set({ v: keys[(keys.indexOf(st.v) + by + keys.length) % keys.length]! }); };
 onkeydown = (e) => { if (e.key === "ArrowLeft") step(-1); if (e.key === "ArrowRight") step(1); };
@@ -82,10 +78,11 @@ function draw(): void {
     frames[scheme].layer.hidden = st.view === "app";
   }
   const m = MARKS[st.v]!;
-  const group = (title: string, of: Record<string, string>, key: "splash" | "anim" | "mask" | "view") => h("section", {}, h("h2", {}, title), ...Object.entries(of).map(([k, name]) => button(name, st[key] === k, () => set({ [key]: k }))));
+  const group = (title: string, of: Record<string, string>, key: "splash" | "mask" | "view") => h("section", {}, h("h2", {}, title), ...Object.entries(of).map(([k, name]) => button(name, st[key] === k, () => set({ [key]: k }))));
   const y = panel.scrollTop;
   panel.replaceChildren(
     h("h1", {}, "Ikona a splash"),
+    h("section", {}, h("h2", {}, "Animace spuštění (klepnutím přehraj)"), ...Object.entries(ANIMS).map(([k, name]) => button(name, st.anim === k, () => { st.anim = k; play(); })), h("small", {}, FILMS[st.anim]?.note ?? "Jen splash podle volby níže")),
     h("section", {}, h("h2", {}, "Tvar × barva (klepnutím vyber)"), h("div", { class: "matrix" }, ...Object.entries(MARKS).flatMap(([v, { name, note }]) => [
       h("div", {}, h("b", {}, `${v} ${name}`), h("small", {}, note)),
       ...Object.entries(INKS).map(([ink, i]) => {
@@ -94,7 +91,7 @@ function draw(): void {
         return b;
       })]))),
     h("section", {}, h("h2", {}, "Barva"), ...Object.entries(INKS).map(([k, { name }]) => button(name, st.ink === k, () => set({ ink: k })))),
-    group("Ukázat", VIEWS, "view"), group("Splash", SPLASHES, "splash"), group("Animace splashe", ANIMS, "anim"), h("section", {}, button("▶ Přehrát spuštění", false, play)), group("Maska launcheru", MASKS, "mask"),
+    group("Ukázat", VIEWS, "view"), group("Splash bez animace", SPLASHES, "splash"), group("Maska launcheru", MASKS, "mask"),
     h("section", {}, h("h2", {}, "Tematické ikony (jednobarevné)"), button("Vypnuté", !st.themed, () => set({ themed: false })), button("Zapnuté", st.themed, () => set({ themed: true }))),
     h("section", {}, h("h2", {}, `${st.v} ${m.name}: velikosti a bezpečný kruh`), h("div", { class: "sizes" },
       svg(mark(st.v, INKS[st.ink]!, 144, 108).replace("</svg>", '<circle cx="54" cy="54" r="33" fill="none" stroke="#f0f" stroke-width=".6"/><circle cx="54" cy="54" r="36" fill="none" stroke="#888" stroke-width=".6"/></svg>')),
