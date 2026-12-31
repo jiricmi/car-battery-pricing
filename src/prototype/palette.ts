@@ -4,6 +4,7 @@ export type Pair = readonly [light: string, dark: string];
 export const NEUTRAL = {
   bg: ["#f3ede0", "#1b1b1a"], raised: ["#e6dece", "#2d2d2b"], line: ["#c9bfab", "#474743"],
   text: ["#1c1a16", "#f4eee1"], muted: ["#625c50", "#aaa598"], inv: ["#fff8ec", "#1b1b1a"],
+  danger: ["#a3152f", "#ff8d8d"], "on-danger": ["#fff8ec", "#2b0408"],
 } satisfies Record<string, Pair>;
 /** `fill` with `on` on top of it; `ink`: the colour as text on the background; `warn`: minutes over the limit on `fill`. */
 export type Colour = { name: string; fill: Pair; on: Pair; ink: Pair; warn: Pair };

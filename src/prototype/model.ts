@@ -1,9 +1,11 @@
-// PROTOTYPE (#148), throwaway, never merge. Made-up data and the form's state, in memory only.
+// PROTOTYPE (#148, #149), throwaway, never merge. Made-up data and the form's state, in memory only.
 // Shared by the three directions; each one draws it with its own layout.
 import { formatCost, formatDecimal, formatKwh, formatPower, RATED_POWER_PICKS } from "../core/index.ts";
+import alertSvg from "lucide-static/icons/circle-alert.svg?raw";
+import checkSvg from "lucide-static/icons/check.svg?raw";
 import { h } from "../app/dom.ts";
 import { GREEN_KEYS, PUB_KEYS } from "./palette.ts";
-import { bandFor, bandTerms, calculate, listFor, listName, num, parseDuration, price, validity, type Band } from "./price-lists.ts";
+import { bandFor, bandTerms, calcText, calculate, listFor, listName, num, parseDuration, price, validity, type Band } from "./price-lists.ts";
 
 const q = new URLSearchParams(location.search);
 const pick = <T extends string>(name: string, all: readonly T[], fallback: T): T => all.find((x) => x === q.get(name)) ?? fallback;
@@ -15,7 +17,14 @@ export const S = {
   tab: pick("tab", ["zapis", "mesice", "nastaveni"], "zapis"),
   kind: pick("kind", ["home", "public"], "home"),
   mode: "pct" as "pct" | "kwh" | "meter",
-  detail: q.get("detail") === "1",
+  page: "" as "" | "detail" | "editor" | "operator" | "prices",
+  /** What the scene shows; see scenes.ts. */
+  first: false, empty: false, broken: false, armed: false, startEmpty: false,
+  receipt: "" as "" | "reading" | "filled" | "error",
+  backup: "ok" as "ok" | "phone" | "unavailable" | "failed",
+  restore: "" as "" | "preview" | "rejected",
+  toast: "" as "" | "ok" | "error",
+  op: "PRE",
   allOperators: false,
   idleOpen: false,
   band: null as string | null,
@@ -23,7 +32,10 @@ export const S = {
 export const F = {
   date: "2026-12-31", note: "", p1: "20", p2: "80", kwh: "12,5", start: "1250,5", end: "1268,9",
   place: "Zelený park", operator: "PRE", power: "150", pkwh: "38,4", duration: "0:34:00", amount: "", idle: "",
+  price: "4,03", cap: "77", loss: "12", ePrice: "4,03", eCap: "77", eLoss: "12",
 };
+export const S0 = { ...S, kind: "home" as "home" | "public", tab: "zapis" as "zapis" | "mesice" | "nastaveni" };
+export const F0 = { ...F };
 export type Field = keyof typeof F;
 
 let draw = (): void => {};
@@ -31,15 +43,10 @@ export const onDraw = (fn: () => void): void => void (draw = fn);
 /** Changes the state and redraws the whole screen, scroll kept. */
 export function set(next: Partial<typeof S>, top = false, tell = true): void {
   Object.assign(S, next);
-  const url = new URL(location.href);
-  for (const k of ["green", "pub", "scheme", "tab", "kind"] as const) url.searchParams.set(k, S[k]);
-  if (S.detail) url.searchParams.set("detail", "1");
-  else url.searchParams.delete("detail");
-  history.replaceState(null, "", url);
   draw();
   if (top) scrollTo(0, 0);
   // The page with the visual language keeps its phones on the same screen.
-  if (tell && parent !== window) parent.postMessage({ tab: S.tab, kind: S.kind, detail: S.detail }, location.origin);
+  if (tell && parent !== window) parent.postMessage({ S: { ...S, scheme: undefined }, F: { ...F } }, location.origin);
 }
 export function fill(next: Partial<typeof F>): void {
   Object.assign(F, next);
@@ -88,24 +95,65 @@ export function money(cost: number): HTMLElement {
   const [whole, rest] = formatCost(cost).split(",");
   return h("span", { class: "money" }, whole, h("small", {}, `,${rest}`));
 }
-export function toast(text: string): void {
+export function toast(text: string, error = false, stay = false): void {
   document.querySelector(".p-toast")?.remove();
-  const t = h("div", { class: "p-toast", role: "status" }, text);
+  const t = h("div", { class: `p-toast ${error ? "bad" : ""}`, role: "status" }, icon(error ? alertSvg : checkSvg), h("span", {}, text));
   document.querySelector(".proto")!.append(t);
-  setTimeout(() => t.remove(), 2500);
+  if (!stay) setTimeout(() => t.remove(), 3500);
 }
-export const log = (): void => toast("Zapsáno (jen v prototypu)");
+export function log(): void {
+  const p = preview();
+  if (p) toast(`Zapsáno ${S.kind === "home" ? "doma" : "veřejně"}: ${previewText(p)}${p.estimate ? " (odhad)" : ""}`);
+}
+export const later = (): void => toast("V prototypu nic nedělá");
 
 const PRICE = 4.03;
 const round = (x: number): number => Math.round(x * 100) / 100;
 export type Preview = { kwh: number; cost: number; estimate: boolean };
 
 export function homePreview(): Preview | null {
-  const a = num(S.mode === "meter" ? F.start : F.p1);
-  const b = num(S.mode === "meter" ? F.end : F.p2);
-  const kwh = S.mode === "kwh" ? num(F.kwh) : a === null || b === null ? null : S.mode === "meter" ? b - a : ((b - a) / 100) * 77 * 1.12;
-  return kwh !== null && kwh > 0 ? { kwh: round(kwh), cost: round(round(kwh) * PRICE), estimate: false } : null;
+  if (homeError() || (S.first && S.page !== "editor")) return null;
+  const editor = S.page === "editor";
+  const [unit, cap, loss] = editor ? [num(F.ePrice)!, num(F.eCap)!, num(F.eLoss)!] : [PRICE, 77, 12];
+  const kwh = S.mode === "kwh" ? num(F.kwh)! : S.mode === "meter" ? num(F.end)! - num(F.start)! : ((num(F.p2)! - num(F.p1)!) / 100) * cap * (1 + loss / 100);
+  return { kwh: round(kwh), cost: round(round(kwh) * unit), estimate: false };
 }
+/** What's wrong and at which fields; the texts are the core's. */
+export type Wrong = { text: string; at: Field[] } | null;
+export function settingsError(price: Field = "price", cap: Field = "cap", loss: Field = "loss", battery = true): Wrong {
+  const [p, c, l] = [num(F[price]), num(F[cap]), num(F[loss])];
+  if (!F[price].trim()) return { text: "Zadejte cenu za kWh.", at: [price] };
+  if (p === null) return { text: "Cena musí být číslo, např. 4,03.", at: [price] };
+  if (p <= 0) return { text: "Cena musí být větší než 0.", at: [price] };
+  if (!battery) return null;
+  if (c === null) return { text: "Kapacita musí být číslo, např. 52,5.", at: [cap] };
+  if (c < 1 || c > 200) return { text: "Kapacita musí být od 1 do 200 kWh.", at: [cap] };
+  if (l === null) return { text: "Ztráty musí být číslo, např. 12.", at: [loss] };
+  return l < 0 || l > 50 ? { text: "Ztráty musí být od 0 do 50 %.", at: [loss] } : null;
+}
+export function homeError(): Wrong {
+  const names = MODE_FIELDS[S.mode].map(([n]) => n);
+  const [a, b] = names.map((n) => num(F[n]));
+  if (S.mode === "kwh") {
+    if (a == null) return { text: F.kwh.trim() ? "Množství musí být číslo, např. 12,5." : "Zadejte množství v kWh.", at: names };
+    if (a <= 0) return { text: "Množství musí být větší než 0 kWh.", at: names };
+  } else {
+    const pct = S.mode === "pct";
+    if (names.some((n) => !F[n].trim())) return { text: pct ? "Zadejte procenta baterie před i po nabití." : "Zadejte stav elektroměru od i do.", at: names.filter((n) => !F[n].trim()) };
+    if (a == null || b == null) return { text: pct ? "Procenta musí být číslo, např. 20." : "Stav elektroměru musí být číslo, např. 1250,5.", at: names.filter((n) => num(F[n]) === null) };
+    if (pct && (a < 0 || b > 100)) return { text: "Procenta musí být od 0 do 100.", at: [a < 0 ? names[0]! : names[1]!] };
+    if (b <= a) return { text: pct ? "Konečná procenta musí být větší než počáteční." : "Stav „do“ musí být větší než stav „od“.", at: [names[1]!] };
+  }
+  return S.page === "editor" ? settingsError("ePrice", "eCap", "eLoss", S.mode === "pct") : null;
+}
+export function publicError(): Wrong {
+  const [kwh, amount] = [num(F.pkwh), num(F.amount)];
+  if (F.pkwh.trim() && kwh === null) return { text: "Množství musí být číslo, např. 12,5.", at: ["pkwh"] };
+  if (kwh !== null && kwh <= 0) return { text: "Množství musí být větší než 0 kWh.", at: ["pkwh"] };
+  if (F.amount.trim() && amount === null) return { text: "Částka musí být číslo, např. 380.", at: ["amount"] };
+  return null;
+}
+export const wrong = (): Wrong => (S.kind === "home" ? homeError() : publicError());
 
 export type BandCard = { name: string; sum: string; terms: string; over: string; selected: boolean; pick: () => void };
 export function publicForm() {
@@ -136,6 +184,8 @@ export function publicForm() {
   const preview: Preview | null = kwh && total !== null ? { kwh, cost: total, estimate: own === null } : null;
   return {
     cards, preview, missing: own === null ? missing : "",
+    calc: calc && kwh && band ? calcText(band, kwh, calc) : "", from: list && band ? `Ceník ${listName(list)}, pásmo ${band.name}` : "",
+    freeChip: own === null && list && band && !calc && kwh && band.feePerMinute > 0 ? band.freeMinutes : null,
     title: list ? `Pásmo: ceník ${listName(list)}, platí ${validity(list)}` : "Cena",
     minutes: seconds === null ? null : seconds / 60,
     freeMinutes: band && band.feePerMinute > 0 ? band.freeMinutes : null,
@@ -185,7 +235,7 @@ export const OTHERS = [
   month("Září 2026", 155.22, 625.54, 31.5, 409.5),
   month("Srpen 2026", 51.74, 208.51, 176.9, 2476.6),
 ];
-export const open = (m: Month): void => (m === CURRENT ? set({ detail: true }, true) : toast("V prototypu jde otevřít jen prosinec"));
+export const open = (m: Month): void => (m === CURRENT ? set({ page: "detail" }, true) : toast("V prototypu jde otevřít jen prosinec"));
 export const homeShare = (m: Month): number => (m.total ? m.home.cost / m.total : 0);
 export function splitBar(m: Month): HTMLElement {
   const a = h("i", { class: "home" });
@@ -195,10 +245,38 @@ export function splitBar(m: Month): HTMLElement {
   return h("span", { class: "split", "aria-hidden": "true" }, homeShare(m) ? a : null, homeShare(m) < 1 ? b : null);
 }
 export const share = (): void => toast("Vyúčtování se v prototypu nesdílí");
-export const ML_KIT = "Text čte Google ML Kit v telefonu";
 export const MODE_FIELDS: Record<typeof S.mode, [Field, string][]> = {
   pct: [["p1", "Baterie před nabitím (%)"], ["p2", "Baterie po nabití (%)"]],
   kwh: [["kwh", "Odečteno (kWh)"]],
   meter: [["start", "Elektroměr od (kWh)"], ["end", "Elektroměr do (kWh)"]],
 };
 export const BATTERY = "Baterie 77 kWh, ztráty 12 % · ";
+
+// The Session editor works on the same form as Zápis; what was typed there waits in `kept`.
+export let editing: Row = ROWS[2]!;
+let kept: { F: typeof F; S: Partial<typeof S> } | null = null;
+export function loadRow(r: Row): void {
+  editing = r;
+  const [, a, b] = /^(\d+) → (\d+) %/.exec(r.detail) ?? [];
+  const [, operator = "", power = ""] = /([^·]+) · (\d+) kW$/.exec(r.detail) ?? [];
+  Object.assign(F, F0, { date: `2026-12-${String(r.day).padStart(2, "0")}`, note: r.note, p1: a ?? "", p2: b ?? "", kwh: formatDecimal(r.kwh, 2), pkwh: formatDecimal(r.kwh, 2), place: r.place, operator: operator.trim(), power, amount: r.kind === "home" || r.estimate ? "" : String(r.cost).replace(".", ","), duration: r.estimate ? "0:34:00" : "" });
+  Object.assign(S, { page: "editor", tab: "mesice", kind: r.kind, mode: a ? "pct" : "kwh", band: null, idleOpen: false });
+}
+export function openEditor(r: Row): void {
+  kept = { F: { ...F }, S: { kind: S.kind, mode: S.mode, band: S.band, idleOpen: S.idleOpen } };
+  loadRow(r);
+  set({}, true);
+}
+export function closeEditor(): void {
+  Object.assign(F, kept?.F ?? F0);
+  const back = kept?.S ?? {};
+  kept = null;
+  set({ ...back, page: "detail", armed: false }, true);
+}
+/** What saving does to December, one entry per sum that changes, then Celkem. */
+export function impact(): [string, number, number][] {
+  const p = preview();
+  if (!p) return [];
+  const sums = KINDS.map(([k, label]): [string, number, number] => [label, CURRENT[k].cost, round(CURRENT[k].cost - (editing.kind === k ? editing.cost : 0) + (S.kind === k ? p.cost : 0))]);
+  return [...sums.filter(([, a, b]) => Math.abs(a - b) > 0.004), ["Celkem", round(CURRENT.total), round(sums.reduce((x, y) => x + y[2], 0))]];
+}

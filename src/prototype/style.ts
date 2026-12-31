@@ -7,27 +7,25 @@ import "@fontsource/barlow-condensed/700.css";
 import "./style-page.css";
 import { h } from "../app/dom.ts";
 import { applyColours, contrast, GREEN_KEYS, GREENS, NEUTRAL, PUB_KEYS, PUBS, type GreenKey, type Pair, type PubKey } from "./palette.ts";
+import { SCENES } from "./scenes.ts";
 import { LOGOS, logo } from "./logos.ts";
 
 const q = new URLSearchParams(location.search);
 const st = {
   green: GREEN_KEYS.find((k) => k === q.get("green")) ?? "zelena" as GreenKey, pub: PUB_KEYS.find((k) => k === q.get("pub")) ?? "modra" as PubKey,
-  tab: "zapis", kind: "public", detail: false,
+  scene: q.get("scene") ?? "zapis-doma",
 };
-const SCREENS: [string, Partial<typeof st>][] = [["Zápis: Doma", { tab: "zapis", kind: "home", detail: false }], ["Zápis: Veřejně", { tab: "zapis", kind: "public", detail: false }], ["Měsíce", { tab: "mesice", detail: false }], ["Detail měsíce", { tab: "mesice", detail: true }]];
-const phones = (["dark", "light"] as const).map((scheme) => h("iframe", { title: scheme === "dark" ? "Tmavý" : "Světlý", src: `./?bare=1&scheme=${scheme}&green=${st.green}&pub=${st.pub}&tab=${st.tab}&kind=${st.kind}` }));
-const send = (to: HTMLIFrameElement[]) => to.forEach((p) => p.contentWindow?.postMessage({ ...st }, location.origin));
+const phones = (["dark", "light"] as const).map((scheme) => h("iframe", { title: scheme === "dark" ? "Tmavý" : "Světlý", src: `./?bare=1&scheme=${scheme}&green=${st.green}&pub=${st.pub}&scene=${st.scene}` }));
+const send = (to: HTMLIFrameElement[], data: unknown) => to.forEach((p) => p.contentWindow?.postMessage(data, location.origin));
 function set(next: Partial<typeof st>): void {
   Object.assign(st, next);
-  history.replaceState(null, "", `?green=${st.green}&pub=${st.pub}`);
-  send(phones);
+  history.replaceState(null, "", `?green=${st.green}&pub=${st.pub}&scene=${st.scene}`);
+  send(phones, { ...st });
   draw();
 }
 addEventListener("message", (e) => {
   if (e.origin !== location.origin || !phones.some((p) => p.contentWindow === e.source)) return;
-  Object.assign(st, { tab: e.data.tab, kind: e.data.kind, detail: e.data.detail });
-  send(phones.filter((p) => p.contentWindow !== e.source));
-  draw();
+  send(phones.filter((p) => p.contentWindow !== e.source), e.data);
 });
 
 const html = (cls: string, code: string) => { const el = h("div", { class: cls }); el.innerHTML = code; return el; };
@@ -45,13 +43,13 @@ function combo(green: GreenKey, pub: PubKey): HTMLElement {
 function swatches(): HTMLElement {
   const rows: [string, Pair, Pair][] = [
     ["Pozadí", NEUTRAL.bg, NEUTRAL.text], ["Plocha", NEUTRAL.raised, NEUTRAL.text], ["Linka", NEUTRAL.line, NEUTRAL.text], ["Text, vybrané", NEUTRAL.text, NEUTRAL.inv], ["Tlumený text", NEUTRAL.muted, NEUTRAL.bg],
-    ["Doma, tlačítka", GREENS[st.green].fill, GREENS[st.green].on], ["Veřejně", PUBS[st.pub].fill, PUBS[st.pub].on],
+    ["Doma, tlačítka", GREENS[st.green].fill, GREENS[st.green].on], ["Veřejně", PUBS[st.pub].fill, PUBS[st.pub].on], ["Chyba, mazání", NEUTRAL.danger, NEUTRAL["on-danger"]],
   ];
   return h("div", { class: "swatches" }, ...rows.flatMap(([name, bg, on]) => [h("span", {}, name), ...[1, 0].map((i) => { const s = h("code", {}, bg[i]!); s.style.background = bg[i]!; s.style.color = on[i]!; return s; })]));
 }
 function contrasts(): HTMLElement {
   const [g, p] = [GREENS[st.green], PUBS[st.pub]];
-  const rows: [string, Pair, Pair][] = [["Text na pozadí", NEUTRAL.text, NEUTRAL.bg], ["Tlumený na ploše", NEUTRAL.muted, NEUTRAL.raised], ["Doma: displej, tlačítko", g.on, g.fill], ["Doma jako text", g.ink, NEUTRAL.bg], ["Doma jako text na ploše", g.ink, NEUTRAL.raised], ["Veřejně: displej", p.on, p.fill], ["Veřejně jako text", p.ink, NEUTRAL.bg], ["Veřejně jako text na ploše", p.ink, NEUTRAL.raised], ["Minuty navíc na displeji", p.warn, p.fill]];
+  const rows: [string, Pair, Pair][] = [["Text na pozadí", NEUTRAL.text, NEUTRAL.bg], ["Tlumený na ploše", NEUTRAL.muted, NEUTRAL.raised], ["Doma: displej, tlačítko", g.on, g.fill], ["Doma jako text", g.ink, NEUTRAL.bg], ["Doma jako text na ploše", g.ink, NEUTRAL.raised], ["Veřejně: displej", p.on, p.fill], ["Veřejně jako text", p.ink, NEUTRAL.bg], ["Veřejně jako text na ploše", p.ink, NEUTRAL.raised], ["Minuty navíc na displeji", p.warn, p.fill], ["Chyba jako text", NEUTRAL.danger, NEUTRAL.bg], ["Chyba na ploše", NEUTRAL.danger, NEUTRAL.raised], ["Chyba jako výplň", NEUTRAL["on-danger"], NEUTRAL.danger]];
   return h("table", {}, h("tr", {}, h("th", {}), h("th", {}, "tmavý"), h("th", {}, "světlý")), ...rows.map(([name, a, b]) => h("tr", {}, h("td", {}, name), ...[1, 0].map((i) => {
     const c = contrast(a[i]!, b[i]!);
     const aa = h("i", {}, "Aa"); aa.style.background = b[i]!; aa.style.color = a[i]!;
@@ -73,6 +71,7 @@ const RULES: [string, string][] = [
   ["Číslo je hlavní.", "Částka je největší věc na obrazovce, haléře poloviční."],
   ["Jeden pruh z článků.", "Baterie, minuty zdarma, poměr Doma / Veřejně."],
   ["Ostré rohy, žádné obrysy ani stíny.", "Plochy dělí barva, řádky tenká linka, části tlustá linka."],
+  ["Červená je jen chyba a mazání.", "Výplň: nečitelná data, chybový toast, druhé klepnutí na Smazat. Jinak text a podtržení pole."],
   ["Odhad", "má ≈ před částkou a rámeček „odhad“."],
 ];
 const panel = h("aside", {});
@@ -80,7 +79,7 @@ function draw(): void {
   const y = panel.scrollTop;
   panel.replaceChildren(
     h("h1", {}, "Nabito: vizuální jazyk"),
-    part("Obrazovka", h("div", {}, ...SCREENS.map(([label, to]) => pick(label, st.tab === to.tab && (to.tab === "mesice" ? st.detail === to.detail : st.kind === to.kind), () => set(to))))),
+    part("Obrazovka", h("div", {}, ...Object.entries(SCENES).map(([key, { name }]) => pick(name, st.scene === key, () => set({ scene: key }))))),
     part("Druhá barva: Veřejně", h("div", { class: "combos" }, ...PUB_KEYS.map((pub) => combo(st.green, pub)))),
     part("Odstín zelené", h("div", {}, ...GREEN_KEYS.map((k) => pick(GREENS[k].name, st.green === k, () => set({ green: k }))))),
     part("Barvy (tmavý, světlý režim)", swatches()),
