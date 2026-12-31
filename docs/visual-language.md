@@ -94,12 +94,14 @@ Only as feedback: colours 150 ms, cells 200 ms, toast 150 ms, the running bar wh
   - Public with a Duration and a Price band with a minute fee: free minutes used, minutes over in warn, `30 min zdarma` / `4 min navíc` under it
   - a month: the Home / Public split by Kč
   - otherwise there's no bar
+
+  While a Receipt is read, a light runs through 30 cells; with animations off they stay unlit.
 - **Home / Public switch**: two halves with icon and label, joined to the display; the selected half opens into it.
 - **Mode switch, chips, Price band cards**: raised surface, inverted when selected.
 - **Field**: label above, value, 2 px underline; hint, note or error text below. Large variant (34) for the values that make the result.
 - **Buttons**: primary filled with the action colour, full width; secondary on the raised surface; two-step delete in red text, filled red once armed; text link in the action colour.
 - **Row** with a thin line under it. **Section** with a 27 px title and a thick line above it. No cards around content.
-- **Panel**: a raised block for first run, Restore, the pick flow and warnings.
+- **Panel**: a raised block for first run, the Receipt block, Restore, the pick flow and warnings.
 - **Bottom dock**: actions pinned to the bottom of full-screen pages.
 - **Error banner**: red, full width, on top of the screen. **Error line**: red text with an icon.
 - **Toast**: inverted (error: red), full width with the screen margin, above the tab bar or the dock, with an icon.

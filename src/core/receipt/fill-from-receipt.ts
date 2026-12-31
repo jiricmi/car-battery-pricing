@@ -18,7 +18,7 @@ import { withoutBeatenAmount, withoutStaleBand } from "../session-draft.ts";
 import type { ReceiptText } from "./layout.ts";
 import { readReceipt, RECEIPT_FIELDS, type EmptyReason, type ReceiptField, type ReceiptFields } from "./read-receipt.ts";
 
-/** The note under a field after reading a Receipt; `text` is what it shows. */
+/** The note under a field after reading a Receipt: `text` is what it says, `kind` picks its icon. */
 export type ReceiptNote =
   /** The value is the Receipt's; `typed` when the user had typed the same one. */
   | { kind: "receipt"; text: string; typed: boolean }
@@ -54,27 +54,27 @@ export function receiptFailureText(failure: ReceiptFailure): string {
   return FAILURE_TEXTS[failure];
 }
 
-const FROM_RECEIPT = "✓ Z dokladu";
-const FROM_HISTORY = "↺ Podle posledního nabíjení na tomto místě";
+const FROM_RECEIPT = "Z dokladu";
+const FROM_HISTORY = "Podle posledního nabíjení na tomto místě";
 
 const MISSING_TEXTS: Record<ReceiptField, string> = {
-  date: "○ Datum na dokladu není.",
-  publicKwh: "○ Nabité kWh na dokladu nejsou.",
-  duration: "○ Doba na dokladu není.",
-  amount: "○ Částka na dokladu není.",
-  place: "○ Název stanice se nepodařilo poznat.",
-  operator: "○ Provozovatel na dokladu není.",
-  power: "○ Výkon stanice na dokladu není.",
+  date: "Datum na dokladu není.",
+  publicKwh: "Nabité kWh na dokladu nejsou.",
+  duration: "Doba na dokladu není.",
+  amount: "Částka na dokladu není.",
+  place: "Název stanice se nepodařilo poznat.",
+  operator: "Provozovatel na dokladu není.",
+  power: "Výkon stanice na dokladu není.",
 };
 
 const UNCLEAR_TEXTS: Record<ReceiptField, string> = {
-  date: "○ Na dokladu je víc různých dat.",
-  publicKwh: "○ Na dokladu je víc různých hodnot kWh.",
-  duration: "○ Doba na dokladu není jednoznačná.",
-  amount: "○ Na dokladu je víc různých částek.",
+  date: "Na dokladu je víc různých dat.",
+  publicKwh: "Na dokladu je víc různých hodnot kWh.",
+  duration: "Doba na dokladu není jednoznačná.",
+  amount: "Na dokladu je víc různých částek.",
   place: MISSING_TEXTS.place,
-  operator: "○ Na dokladu je víc různých provozovatelů.",
-  power: "○ Na dokladu je víc různých výkonů stanice.",
+  operator: "Na dokladu je víc různých provozovatelů.",
+  power: "Na dokladu je víc různých výkonů stanice.",
 };
 
 function emptyText(field: ReceiptField, reason: EmptyReason): string {
@@ -84,11 +84,11 @@ function emptyText(field: ReceiptField, reason: EmptyReason): string {
     case "unclear":
       return UNCLEAR_TEXTS[field];
     case "unreadable":
-      return `○ ${field === "amount" ? "Částku" : field === "duration" ? "Dobu" : "Hodnotu kWh"} se nepodařilo spolehlivě přečíst.`;
+      return `${field === "amount" ? "Částku" : field === "duration" ? "Dobu" : "Hodnotu kWh"} se nepodařilo spolehlivě přečíst.`;
     case "otherCurrency":
-      return "○ Částka na dokladu není v Kč.";
+      return "Částka na dokladu není v Kč.";
     case "future":
-      return "○ Datum na dokladu je v budoucnosti.";
+      return "Datum na dokladu je v budoucnosti.";
   }
 }
 
