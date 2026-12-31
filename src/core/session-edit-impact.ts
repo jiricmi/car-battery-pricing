@@ -2,6 +2,7 @@
 // what saving the form would do to the Session's cost and to its month's
 // Home / Public sums and total. It dry-runs `editSession`, so the panel
 // always matches what "Uložit" would store.
+import type { Rejection } from "./command.ts";
 import type { CommandContext } from "./context.ts";
 import { editSession, type EditSessionInput } from "./commands/edit-session.ts";
 import type { Doc, Session } from "./doc.ts";
@@ -37,7 +38,7 @@ export type SessionEditImpact =
       toast: string;
     }
   /** The form can't be saved: the Session as it is now, and why. */
-  | { ok: false; session: string; error: string };
+  | (Rejection & { session: string });
 
 /** What saving `input` would change, or why it can't be saved. */
 export function sessionEditImpact(doc: Doc, input: EditSessionInput, ctx: CommandContext): SessionEditImpact {
@@ -47,9 +48,8 @@ export function sessionEditImpact(doc: Doc, input: EditSessionInput, ctx: Comman
   const result = editSession(doc, input, ctx);
   if (!result.ok) {
     return {
-      ok: false,
+      ...result,
       session: `Nabíjení: ${panelCost(before)} (${formatKwh(before.kwh)})`,
-      error: result.error,
     };
   }
 

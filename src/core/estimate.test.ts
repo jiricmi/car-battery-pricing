@@ -123,7 +123,7 @@ describe("the amount worked out from a Price list (spec case 52)", () => {
   });
 
   it("needs a Duration, unless the band has no minute fee", () => {
-    expect(log({ operator: "PRE", power: "150", duration: "" })).toEqual({ ok: false, error: "Zadejte dobu: po 30 min se platí 2 Kč/min." });
+    expect(log({ operator: "PRE", power: "150", duration: "" })).toEqual({ ok: false, error: "Zadejte dobu: po 30 min se platí 2 Kč/min.", onCards: true });
     expect(logged({ operator: "Shell", kwh: "30", duration: "" })).toMatchObject({ amount: 450, duration: null, estimate: true });
     expect(logged({ operator: "Shell", kwh: "30", duration: "5:00" })).toMatchObject({ amount: 450, duration: 18000 });
   });
@@ -150,6 +150,7 @@ describe("the Price list used (spec case 53)", () => {
     expect(log({ operator: "ČEZ", power: "150", date: "2026-10-01" })).toEqual({
       ok: false,
       error: "Pro 1. 10. 2026 ceník ČEZ nemám. Zadejte částku.",
+      onCards: true,
     });
   });
 
@@ -166,7 +167,7 @@ describe("the Price list used (spec case 53)", () => {
   it.each(["Ionity", "constructor"])("is none for the Operator %s, so the amount has to be entered", (operator) => {
     const error = `Ceník ${operator} nemám. Zadejte částku.`;
 
-    expect(log({ operator, power: "350" })).toEqual({ ok: false, error });
+    expect(log({ operator, power: "350" })).toEqual({ ok: false, error, onCards: true });
     expect(logged({ operator, power: "350", amount: "300" })).toMatchObject({ amount: 300, estimate: false });
   });
 
@@ -505,6 +506,7 @@ describe("an Estimate in the Session editor", () => {
     expect(editSession(doc, editSessionInput(withDetails(draft, { duration: "" })), testContext())).toEqual({
       ok: false,
       error: "Zadejte dobu: po 30 min se platí 2 Kč/min.",
+      onCards: true,
     });
   });
 
@@ -519,6 +521,7 @@ describe("an Estimate in the Session editor", () => {
     expect(editSession(doc, editSessionInput(withDetails(draft, { operator: "Ionity" })), testContext())).toEqual({
       ok: false,
       error: "Ceník Ionity nemám. Zadejte částku.",
+      onCards: true,
     });
   });
 
@@ -528,7 +531,7 @@ describe("an Estimate in the Session editor", () => {
 
     const { doc, draft } = estimated({ kwh: "10", power: "", band: "UFC" });
     const moved = { ...draft, date: "2026-12-16" };
-    expect(editSession(doc, editSessionInput(moved), testContext())).toEqual({ ok: false, error: PICK_BAND });
+    expect(editSession(doc, editSessionInput(moved), testContext())).toEqual({ ok: false, error: PICK_BAND, onCards: true });
     expect(saved(doc, { ...moved, band: "UFC" })).toMatchObject({ date: "2026-12-16", amount: 148, pricing: { band: "UFC" } });
   });
 

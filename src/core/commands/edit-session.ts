@@ -43,7 +43,7 @@ export const editSession: Command<EditSessionInput> = (doc, input, ctx) => {
   let session: Session;
   if (isPublicInputs(input.inputs)) {
     const calc = calculatePublic(doc.settings, input.date, input.inputs, existing.kind === "public" ? existing : undefined);
-    if (!calc.ok) return rejected(calc.error);
+    if (!calc.ok) return calc;
     session = publicSession(common, calc);
   } else {
     const price = checkPrice(input.price);

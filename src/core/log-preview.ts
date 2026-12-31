@@ -1,6 +1,5 @@
 // The live preview under the Zápis form (docs/spec.md §5.1): what logging
 // the draft as typed would store, and whether it can be logged yet.
-import { bandCards } from "./band-cards.ts";
 import { logSession, type LogSessionInput } from "./commands/log-session.ts";
 import type { CommandResult } from "./command.ts";
 import type { CommandContext } from "./context.ts";
@@ -75,8 +74,8 @@ function homePreview(doc: Doc, draft: LogDraft, dryRun: CommandResult): LogPrevi
 
 function publicPreview(doc: Doc, draft: LogDraft, dryRun: CommandResult): LogPreview {
   const calc = calculatePublic(doc.settings, draft.date, publicDraftInputs(draft));
-  const quiet = (error: string): boolean => (!calc.ok && isUntouched(draft)) || error === bandCards(doc, draft)?.hint;
-  const error = dryRun.ok || quiet(dryRun.error) ? "" : dryRun.error;
+  const quiet = !calc.ok && isUntouched(draft);
+  const error = dryRun.ok || dryRun.onCards || quiet ? "" : dryRun.error;
   if (!calc.ok) return { canLog: false, kwh: null, price: null, cost: null, text: "", estimate: false, error };
   return {
     canLog: dryRun.ok,

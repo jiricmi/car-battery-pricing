@@ -3,7 +3,7 @@
 // raw field strings plus what it is priced with (Price per kWh, and the
 // capacity and losses for pct mode); Public passes its kWh and
 // amount, or what the amount is worked out from (estimate.ts).
-import { rejected } from "./command.ts";
+import { rejected, rejectedOnCards, type Rejection } from "./command.ts";
 import type { PriceList, PublicDetails, PublicPricing, PublicSession, Session, Settings } from "./doc.ts";
 import { checkIdle, chosenBand, estimateBy, missingPriceListText, PICK_BAND, pricingBy, type CurrentKind } from "./estimate.ts";
 import { round2 } from "./money.ts";
@@ -128,6 +128,8 @@ export function checkKwh(raw: string): { ok: true; kwh: number } | { ok: false; 
   return { ok: true, kwh };
 }
 
+const AMOUNT_MISSING = "Zadejte zaplacenou částku.";
+
 export type PublicCalculation =
   | {
       ok: true;
@@ -142,7 +144,7 @@ export type PublicCalculation =
       /** Place, Operator, Rated power, Duration as stored; not part of the cost. */
       details: PublicDetails;
     }
-  | { ok: false; error: string };
+  | Rejection;
 
 /**
  * Validates a Public Session's kWh, amount and details. An entered amount
@@ -171,12 +173,13 @@ export function calculatePublic(
     const { idle, pricing } = edited && !edited.estimate && edited.amount === amount ? edited : { idle: null, pricing: null };
     return { ok: true, kwh: kwh.kwh, amount, idle, pricing, estimate: false, details };
   }
-  if (edited && !edited.estimate) return rejected("Zadejte zaplacenou částku.");
+  if (edited && !edited.estimate) return rejected(AMOUNT_MISSING);
   const idle = checkIdle(inputs.idle ?? "");
   if (!idle.ok) return idle;
   const { operator, power } = details;
+  if (operator === "") return rejected(AMOUNT_MISSING);
   const { list, pricing } = pickPricing(settings, date, { operator, power, band: inputs.band, current: inputs.current }, edited);
-  if (pricing === null) return rejected(list ? PICK_BAND : missingPriceListText(settings, operator, date));
+  if (pricing === null) return rejectedOnCards(list ? PICK_BAND : missingPriceListText(settings, operator, date));
   const estimated = estimateBy(pricing, { kwh: kwh.kwh, duration: details.duration, idle: idle.idle });
   if (!estimated.ok) return estimated;
   return { ok: true, kwh: kwh.kwh, ...estimated.estimate, estimate: !(edited && inputs.confirmed), details };

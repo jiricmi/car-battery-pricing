@@ -201,10 +201,9 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
     const impact = sessionEditImpact(ctx.app.doc, editSessionInput(draft), ctx.app.context());
     save.disabled = !impact.ok;
     const { doc } = ctx.app;
-    const bands = bandCards(doc, draft);
     // What the cards already say isn't repeated.
-    error.textContent = impact.ok || impact.error === bands?.hint ? "" : impact.error;
-    cards.show(bands);
+    error.textContent = impact.ok || impact.onCards ? "" : impact.error;
+    cards.show(bandCards(doc, draft));
     idle.show(idleField(doc, draft), draft.idle ?? "");
     const worked = estimateCalculation(doc, draft);
     calculation.hidden = worked === null;
