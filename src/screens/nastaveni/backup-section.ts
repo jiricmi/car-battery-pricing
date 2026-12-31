@@ -1,14 +1,15 @@
 import { shareFile } from "../../adapters/files.ts";
 import { backupFolder, backupStatus } from "../../app/auto-backup.ts";
-import { button, buttonRow } from "../../app/button.ts";
+import { button, buttonStack } from "../../app/button.ts";
 import { h } from "../../app/dom.ts";
-import { panel } from "../../app/panel.ts";
+import { facts, type Fact } from "../../app/facts.ts";
+import { panel, warningTitle } from "../../app/panel.ts";
 import { pickBackupFolder } from "../../app/pick-backup-folder.ts";
 import { restoreFromBackup } from "../../app/restore.ts";
 import type { ScreenContext } from "../../app/screen.ts";
 import { section } from "../../app/section.ts";
 import { showToast } from "../../app/toast.ts";
-import { backupFolderView, backupStatusView, serializeDocument, sharedBackupFile } from "../../core/index.ts";
+import { backupFolderView, backupStatusView, formatDateTime, serializeDocument, sharedBackupFile } from "../../core/index.ts";
 
 /**
  * "Záloha" section (docs/spec.md §5.5): automatic Backup status (or the
@@ -41,6 +42,7 @@ export function backupSection(ctx: ScreenContext): HTMLElement {
 
   const folder = backupFolderView(backupFolder());
   const status = backupStatusView(backupStatus(), backupFolder());
+  const lastSuccess = backupStatus().lastSuccessAt;
   // In the failing states that need a pick, the pick button sits in the warning panel.
   const fix = status.kind === "warning" ? status.pickLabel : null;
   const pick = pickBackupFolder(ctx.app, {
@@ -49,26 +51,25 @@ export function backupSection(ctx: ScreenContext): HTMLElement {
     onChange: () => ctx.nav.refresh(),
   });
   const restore = restoreFromBackup(ctx.app);
+  const folderFact: Fact = [
+    "Složka pro zálohy",
+    folder.where ? `${folder.name} (${folder.where})` : folder.name,
+  ];
 
   return section(
     "Záloha",
     status.kind === "status"
-      ? h("p", {}, status.text)
+      ? facts(["Poslední záloha", lastSuccess ? formatDateTime(lastSuccess) : status.text], folderFact)
       : panel(
           { role: "alert" },
-          h("p", {}, h("strong", {}, status.title), " ", status.text),
+          warningTitle("h3", status.title),
+          h("p", {}, status.text),
           fix ? pick.button : null,
         ),
-    h(
-      "p",
-      {},
-      "Složka pro zálohy: ",
-      h("strong", {}, folder.name),
-      folder.where ? ` (${folder.where})` : null,
-    ),
-    buttonRow(fix ? null : pick.button, share, restore.button),
+    status.kind === "warning" ? facts(folderFact) : null,
+    h("p", { class: "hint" }, folder.hint),
+    buttonStack(fix ? null : pick.button, share, restore.button),
     pick.panel,
     restore.panel,
-    h("p", { class: "hint" }, folder.hint),
   );
 }

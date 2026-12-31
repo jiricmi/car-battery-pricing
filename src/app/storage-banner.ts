@@ -1,7 +1,8 @@
 import "./banner.css";
-import { buttonRow } from "./button.ts";
+import { buttonStack } from "./button.ts";
 import type { AppController } from "./controller.ts";
 import { h } from "./dom.ts";
+import { warningTitle } from "./panel.ts";
 import { restoreFromBackup, startEmptyAction } from "./restore.ts";
 
 /**
@@ -17,13 +18,13 @@ export function storageBanner(app: AppController): HTMLElement | null {
   return h(
     "div",
     { class: "banner", role: "alert" },
+    warningTitle("h2", status.message),
     h(
       "p",
       {},
-      h("strong", {}, status.message),
-      " Data v telefonu zůstávají beze změny a nic se neukládá, dokud je neobnovíte ze zálohy nebo nezačnete s prázdnými daty.",
+      "Data v telefonu zůstávají beze změny a nic se neukládá, dokud je neobnovíte ze zálohy nebo nezačnete s prázdnými daty.",
     ),
-    buttonRow(restore.button, startEmpty.button),
+    buttonStack(restore.button, startEmpty.button),
     restore.panel,
     startEmpty.panel,
   );
