@@ -9,7 +9,7 @@ import { INKS, mark, MARKS, type Ink } from "./marks.ts";
 
 const SPLASHES: Record<string, string> = { znak: "Znak na pozadí aplikace", kruh: "Ikona v kruhu", plna: "Celá v barvě ikony", nic: "Jen pozadí aplikace" };
 // Only what an AnimatedVectorDrawable can do on Android 12+: paths scaled and revealed by a clip, within 1 s.
-const ANIMS: Record<string, string> = { uder: "Úder blesku", nabiti: "Nabití odspodu", zadna: "Bez animace" };
+const ANIMS: Record<string, string> = { uder: "Úder blesku", nabiti: "Nabití odspodu", blazen: "Úplně šílená", zadna: "Bez animace" };
 const MASKS: Record<string, string> = { kruh: "Kruh", squircle: "Zaoblený čtverec" };
 const VIEWS: Record<string, string> = { home: "Plocha", splash: "Splash", app: "Aplikace" };
 type Scheme = "dark" | "light";
@@ -41,11 +41,18 @@ function home(scheme: Scheme): HTMLElement {
   const ours = app("Nabito", mark(st.v, st.themed ? MONO[scheme] : INKS[st.ink]!, 56), play);
   return h("div", { class: "home" }, h("b", {}, "9:41"), h("div", { class: "grid" }, ...OTHERS.slice(0, 5).map(other), ours, ...OTHERS.slice(5).map(other)));
 }
+/** The mad one, mark A only: the stems fall in, the bolt drills in, N gets a shock, somersaults and lands. */
+function mad(ink: Ink, size: number, box: number): string {
+  const sparks = Array.from({ length: 10 }, (_, i) => `<path transform="rotate(${i * 36 + 18} 54 54)" d="M54 29l3-4-5-2 3-5" fill="none" stroke="${ink.bolt}" stroke-width="2.2"/>`).join("");
+  const part = (cls: string, d: string) => `<path class="${cls}" fill="${ink.bolt}" d="${d}"/>`;
+  return `<svg width="${size}" height="${size}" viewBox="${54 - box / 2} ${54 - box / 2} ${box} ${box}" style="background:${ink.bg}" aria-hidden="true"><g class="z-sparks">${sparks}</g><g class="z-jump"><g class="z-jolt"><g transform="translate(54 54) scale(.86) translate(-54 -54)">${part("z-l", "M32 30h10v48h-10z")}${part("z-r", "M66 30h10v48h-10z")}${part("z-bolt", "M36.7 30H46L62.5 56H57L71 78H62L45.5 52H51Z")}</g></g></g></svg>`;
+}
 function splash(scheme: Scheme): HTMLElement {
   const [app, ink] = [APP[scheme], INKS[st.ink]!];
   const el = h("div", { class: "splash" }, st.splash === "nic" ? "" : st.splash === "kruh" ? svg(mark(st.v, ink, 160), "mask kruh") : svg(mark(st.v, st.splash === "plna" ? ink : app, 288, 108)));
   el.classList.add(st.anim);
   const icon = el.querySelector(".svg");
+  if (icon && st.anim === "blazen") icon.innerHTML = st.splash === "kruh" ? mad(ink, 160, 72) : mad(st.splash === "plna" ? ink : app, 288, 108);
   if (icon && st.anim === "nabiti") icon.append(icon.firstElementChild!.cloneNode(true));
   el.style.background = st.splash === "plna" ? ink.bg : app.bg;
   return el;
@@ -66,7 +73,7 @@ function set(next: Partial<typeof st>): void {
 }
 function play(): void {
   set({ view: "splash" });
-  timer = window.setTimeout(() => set({ view: "app" }), st.anim === "zadna" ? 700 : 1000);
+  timer = window.setTimeout(() => set({ view: "app" }), st.anim === "zadna" ? 700 : st.anim === "blazen" ? 1900 : 1000);
 }
 const step = (by: number) => { const keys = Object.keys(MARKS); set({ v: keys[(keys.indexOf(st.v) + by + keys.length) % keys.length]! }); };
 onkeydown = (e) => { if (e.key === "ArrowLeft") step(-1); if (e.key === "ArrowRight") step(1); };
