@@ -19,3 +19,8 @@ export function button(label: string, look: ButtonLook = "secondary"): HTMLButto
 export function buttonRow(...buttons: (HTMLElement | null)[]): HTMLElement {
   return h("div", { class: "button-row" }, ...buttons);
 }
+
+/** Buttons under each other, all full width. */
+export function buttonStack(...buttons: (HTMLElement | null)[]): HTMLElement {
+  return h("div", { class: "button-stack" }, ...buttons);
+}

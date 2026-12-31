@@ -36,6 +36,13 @@
   text-align: start;
 }
 
+/* Buttons under each other, all full width. */
+.button-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+}
+
 /* Buttons next to each other, as they fit. */
 .button-row {
   display: flex;

@@ -5,30 +5,27 @@
   display: none;
 }
 
-.restore__summary {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--space-4) var(--space-16);
-}
-
-.restore__summary dt {
-  color: var(--muted);
-}
-
-.restore__summary dd {
-  font-weight: 600;
-}
-
-/* Pick flow: the folder's Backup next to the app's data */
+/* Pick flow: the folder's Backup next to the app's data. In rem, so with a
+   larger system font they go under each other. */
 .pick-choice {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--space-16);
+  grid-template-columns: repeat(auto-fit, minmax(min(8.25rem, 100%), 1fr));
+  gap: var(--space-8) var(--space-16);
 }
 
+/* Title, saved at, and the two facts: on the same lines on both sides. */
 .pick-choice__side {
   display: grid;
+  grid-row: span 4;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: subgrid;
   align-content: start;
   gap: var(--space-8);
-  min-width: 0;
+  padding-top: var(--space-8);
+  border-top: 1px solid var(--line);
+}
+
+.pick-choice__side > .facts {
+  grid-row: span 2;
+  grid-template-rows: subgrid;
 }

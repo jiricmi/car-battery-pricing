@@ -1,4 +1,4 @@
-import { buttonRow } from "../../app/button.ts";
+import { buttonStack } from "../../app/button.ts";
 import { h } from "../../app/dom.ts";
 import { panel } from "../../app/panel.ts";
 import { pickBackupFolder } from "../../app/pick-backup-folder.ts";
@@ -30,7 +30,7 @@ export function firstRunCard(ctx: ScreenContext): HTMLElement | null {
       "Pokud jste aplikaci už používali, vyberte složku se zálohami (např. na Disku Google nebo Dokumenty/Nabijeni). " +
         "Data se z ní obnoví a zálohy se budou dál ukládat tam.",
     ),
-    buttonRow(pick.button, restore.button),
+    buttonStack(pick.button, restore.button),
     pick.panel,
     restore.panel,
   );

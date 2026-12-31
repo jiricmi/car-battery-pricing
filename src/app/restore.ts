@@ -1,6 +1,6 @@
 // "Obnovit ze zálohy" (docs/spec.md §6): pick a Backup file, preview it,
 // confirm, save the current data to a pre-import copy, then replace
-// everything. Used by Nastavení, the first-run card on Zápis and the
+// everything. Used by Nastavení, the first-run panel in Zápis and the
 // unreadable-storage banner, which also offers starting empty.
 import "./restore.css";
 import { backupFolder, backupFolderUnavailable, FOLDER_UNAVAILABLE, writeToBackupFolder } from "./auto-backup.ts";
@@ -20,9 +20,10 @@ import {
   type Doc,
 } from "../core/index.ts";
 import type { AppController, KeepCopy } from "./controller.ts";
-import { button as plainButton, buttonRow } from "./button.ts";
+import { button as plainButton, buttonStack } from "./button.ts";
 import { h } from "./dom.ts";
 import { errorLine } from "./error-line.ts";
+import { factPart, facts } from "./facts.ts";
 import { panel as raisedPanel } from "./panel.ts";
 import { pickFile } from "./pick-file.ts";
 import { showToast } from "./toast.ts";
@@ -54,7 +55,7 @@ function preImportNote(app: AppController, subject = "Předtím se uloží"): st
 export type ActionWithPanel = { button: HTMLButtonElement; panel: HTMLElement };
 
 /**
- * "Obnovit ze zálohy" ("Obnovit ze souboru" on the first-run card): the
+ * "Obnovit ze zálohy" ("Obnovit ze souboru" on the first-run panel): the
  * panel shows the picked file's preview (with Obnovit / Zrušit) or why it
  * was rejected.
  */
@@ -152,7 +153,7 @@ function preview(app: AppController, fileName: string, text: string, backup: Doc
 
   return raisedPanel(
     { role: "group", "aria-label": "Náhled zálohy" },
-    h("p", {}, h("strong", {}, fileName)),
+    h("h3", {}, fileName),
     h("p", { class: "hint" }, `Uloženo ${savedAt(backup.savedAt)}`),
     summaryList(backupSummary(backup)),
     h(
@@ -161,20 +162,18 @@ function preview(app: AppController, fileName: string, text: string, backup: Doc
       "Všechna současná data se nahradí obsahem zálohy, nic se neslučuje.",
       note && ` ${note}`,
     ),
-    buttonRow(confirm, cancel),
+    buttonStack(confirm, cancel),
   );
 }
 
 /** Today's preview list: Nabíjení (Home / Public split) and Období. */
 export function summaryList({ sessions, home, public: publicCount, from, to }: BackupSummary): HTMLElement {
-  return h(
-    "dl",
-    { class: "restore__summary" },
-    h("dt", {}, "Nabíjení"),
+  return facts(
     // "42 (doma 30, veřejně 12)"
-    h("dd", {}, sessions > 0 ? `${sessions} (${SESSION_KIND_IN_TEXT.home} ${home}, ${SESSION_KIND_IN_TEXT.public} ${publicCount})` : "0"),
-    h("dt", {}, "Období"),
-    h("dd", {}, from && to ? `${formatDay(from)} – ${formatDay(to)}` : "bez nabíjení"),
+    sessions > 0
+      ? ["Nabíjení", `${sessions} (${SESSION_KIND_IN_TEXT.home} ${home}, `, factPart(`${SESSION_KIND_IN_TEXT.public} ${publicCount})`)]
+      : ["Nabíjení", "0"],
+    from && to ? ["Období", factPart(`${formatDay(from)} –`), " ", factPart(formatDay(to))] : ["Období", "bez nabíjení"],
   );
 }
 

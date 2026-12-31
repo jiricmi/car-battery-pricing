@@ -18,6 +18,17 @@
   background: var(--bg);
 }
 
+/* What went wrong (warningTitle), in the text colour: red is for errors only. */
+.warning-title {
+  display: flex;
+  gap: var(--space-8);
+}
+
+/* Centred on the first line. */
+.warning-title > .icon {
+  height: 1lh;
+}
+
 .panel h2 {
   font-size: var(--type-21);
 }
