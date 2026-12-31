@@ -1,7 +1,7 @@
 // Working out the amount of a Public Session from a Price list
 // (docs/spec.md §4): the Price band, the amount, and why there's no
 // Estimate. When in doubt the Estimate errs high.
-import { rejected, rejectedOnCards, type Rejection } from "./command.ts";
+import { rejected, type Rejection } from "./command.ts";
 import type { PriceBand, PriceList, PublicPricing, Settings } from "./doc.ts";
 import { formatDay, formatPriceListPrice } from "./format.ts";
 import { round2 } from "./money.ts";
@@ -48,11 +48,15 @@ export type WorkedOut = {
   fee: number;
 };
 
+/** The started minutes over the free ones, of a Duration in seconds; none without a minute fee. */
+export function minutesOver({ freeMinutes, feePerMinute }: Terms, duration: number): number {
+  return feePerMinute === 0 ? 0 : Math.max(0, Math.ceil((duration - freeMinutes * 60) / 60));
+}
+
 /** The amount by the terms, or `null` when they need a Duration and there's none. */
 export function workOutAmount(terms: Terms, { kwh, duration, idle }: Charged): WorkedOut | null {
   if (terms.feePerMinute !== 0 && duration === null) return null;
-  const over =
-    duration === null || terms.feePerMinute === 0 ? 0 : Math.max(0, Math.ceil((duration - terms.freeMinutes * 60) / 60));
+  const over = duration === null ? 0 : minutesOver(terms, duration);
   const fee = over * terms.feePerMinute;
   return { amount: round2(kwh * terms.pricePerKwh + fee + (idle ?? 0)), over, fee };
 }
@@ -66,7 +70,7 @@ export function estimateBy(
   charged: Charged,
 ): { ok: true; estimate: Estimate } | Rejection {
   const workedOut = workOutAmount(pricing, charged);
-  if (workedOut === null) return rejectedOnCards(missingDurationText(pricing));
+  if (workedOut === null) return rejected(missingDurationText(pricing));
   return { ok: true, estimate: { amount: workedOut.amount, idle: charged.idle, pricing } };
 }
 

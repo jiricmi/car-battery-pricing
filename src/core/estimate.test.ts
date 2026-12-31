@@ -12,8 +12,10 @@ import {
   monthDetail,
   serializeDocument,
   sessionEditDraft,
+  previousCostText,
   sessionEditImpact,
   statement,
+  withDraftEdit,
   withDraftField,
   withDraftKind,
   withReceiptDraftEdit,
@@ -123,7 +125,7 @@ describe("the amount worked out from a Price list (spec case 52)", () => {
   });
 
   it("needs a Duration, unless the band has no minute fee", () => {
-    expect(log({ operator: "PRE", power: "150", duration: "" })).toEqual({ ok: false, error: "Zadejte dobu: po 30 min se platí 2 Kč/min.", onCards: true });
+    expect(log({ operator: "PRE", power: "150", duration: "" })).toEqual({ ok: false, error: "Zadejte dobu: po 30 min se platí 2 Kč/min." });
     expect(logged({ operator: "Shell", kwh: "30", duration: "" })).toMatchObject({ amount: 450, duration: null, estimate: true });
     expect(logged({ operator: "Shell", kwh: "30", duration: "5:00" })).toMatchObject({ amount: 450, duration: 18000 });
   });
@@ -150,7 +152,6 @@ describe("the Price list used (spec case 53)", () => {
     expect(log({ operator: "ČEZ", power: "150", date: "2026-10-01" })).toEqual({
       ok: false,
       error: "Pro 1. 10. 2026 ceník ČEZ nemám. Zadejte částku.",
-      onCards: true,
     });
   });
 
@@ -167,7 +168,7 @@ describe("the Price list used (spec case 53)", () => {
   it.each(["Ionity", "constructor"])("is none for the Operator %s, so the amount has to be entered", (operator) => {
     const error = `Ceník ${operator} nemám. Zadejte částku.`;
 
-    expect(log({ operator, power: "350" })).toEqual({ ok: false, error, onCards: true });
+    expect(log({ operator, power: "350" })).toEqual({ ok: false, error });
     expect(logged({ operator, power: "350", amount: "300" })).toMatchObject({ amount: 300, estimate: false });
   });
 
@@ -386,24 +387,97 @@ describe("a picked Price band", () => {
   });
 });
 
+describe("the bar of free minutes", () => {
+  const minutes = (details: Partial<PublicDetailsDraft>, fields: Partial<ReceiptDraft> = {}) =>
+    logPreview(emptyDoc(), draft({ publicKwh: "38,4", ...fields, details: { ...PRE_UFC, ...details } }), testContext()).minutes;
+
+  it("ends with the free minutes while there are some left", () => {
+    expect(minutes({ duration: "15" })).toEqual({
+      segments: [{ to: 0.5, look: "lit" }],
+      labels: [{ text: "30 min zdarma", at: 1 }],
+    });
+  });
+
+  it("is full with the free minutes used up", () => {
+    expect(minutes({ duration: "30" })).toEqual({
+      segments: [{ to: 1, look: "lit" }],
+      labels: [{ text: "30 min zdarma", at: 1 }],
+    });
+  });
+
+  it("goes on with the minutes over, every started one counted", () => {
+    expect(minutes({ duration: "0:39:10" })).toEqual({
+      segments: [{ to: 0.75, look: "lit" }, { to: 1, look: "over" }],
+      labels: [{ text: "30 min zdarma", at: 0.75 }, { text: "10 min navíc", at: 1, over: true }],
+    });
+  });
+
+  it("is by the picked Price band", () => {
+    expect(minutes({ duration: "90" }, { band: "AC" })).toEqual({
+      segments: [{ to: 0.5, look: "lit" }],
+      labels: [{ text: "180 min zdarma", at: 1 }],
+    });
+  });
+
+  it("doesn't wait for the kWh", () => {
+    expect(minutes({ duration: "15" }, { publicKwh: "" })).toMatchObject({ segments: [{ to: 0.5, look: "lit" }] });
+  });
+
+  it("shows only the minutes over when none are free", () => {
+    const band: PriceBand = { name: "DC", current: null, minKw: null, maxKw: null, pricePerKwh: 10, freeMinutes: 0, feePerMinute: 2 };
+    const list: PriceList = { operator: "PRE", plan: "START", monthlyFee: 0, planNote: "", validFrom: "2026-01-01", validTo: null, source: null, bands: [band] };
+    const typed = draft({ details: { ...PRE_UFC, duration: "4" } });
+
+    expect(logPreview(emptyDoc({ priceLists: [list] }), typed, testContext()).minutes).toEqual({
+      segments: [{ to: 1, look: "over" }],
+      labels: [{ text: "4 min navíc", at: 1, over: true }],
+    });
+  });
+
+  it.each([
+    ["a Duration", { duration: "" }, {}],
+    ["a valid Duration", { duration: "abc" }, {}],
+    ["a Price band", { power: "" }, {}],
+    ["a minute fee", { operator: "Shell" }, {}],
+    ["a Price list", { operator: "Ionity" }, {}],
+    ["an Estimate, the amount entered", {}, { amount: "500" }],
+    ["Veřejně", {}, { kind: "home" }],
+  ] as const)("isn't there without %s", (_case, details, fields) => {
+    expect(minutes(details, fields)).toBeNull();
+  });
+});
+
 describe("an Estimate on screen", () => {
   it("is marked in the preview", () => {
     expect(logPreview(emptyDoc(), draft({ publicKwh: "38,4", details: PRE_UFC }), testContext())).toEqual({
       canLog: true,
       kwh: 38.4,
-      price: null,
+      price: 545.6 / 38.4,
       cost: 545.6,
-      text: "38,40 kWh za ≈ 545,60 Kč",
       estimate: true,
-      error: "",
+      battery: null,
+      minutes: { segments: [{ to: 30 / 34, look: "lit" }, { to: 1, look: "over" }], labels: [{ text: "30 min zdarma", at: 30 / 34 }, { text: "4 min navíc", at: 1, over: true }] },
+      problem: null,
+      invalid: [],
     });
   });
 
-  it("missing something isn't explained twice: the cards say it", () => {
-    for (const details of [{ operator: "Ionity" }, { operator: "PRE" }, { ...PRE_UFC, duration: "" }]) {
-      expect(logPreview(emptyDoc(), draft({ publicKwh: "10", details }), testContext())).toMatchObject({ canLog: false, text: "", error: "" });
-    }
-    expect(logPreview(emptyDoc(), draft({ publicKwh: "10", details: { ...PRE_UFC, duration: "abc" } }), testContext()).error).toMatch(/^Dobu zadejte/);
+  it.each([
+    ["a Price list", { operator: "Ionity" }, "Ceník Ionity nemám. Zadejte částku."],
+    ["a Price band", { operator: "PRE" }, "Vyberte pásmo ceníku, nebo zadejte částku."],
+    ["the Duration", { ...PRE_UFC, duration: "" }, "Zadejte dobu: po 30 min se platí 2 Kč/min."],
+    ["a valid Duration", { ...PRE_UFC, duration: "abc" }, "Dobu zadejte v minutách (34) nebo jako 1:55 či 0:34:10."],
+  ])("says what it needs: %s", (_case, details, problem) => {
+    expect(logPreview(emptyDoc(), draft({ publicKwh: "10", details }), testContext())).toMatchObject({ canLog: false, cost: null, estimate: false, problem });
+  });
+
+  it.each([
+    ["Duration and Rated power", { details: { ...PRE_UFC, duration: "abc", power: "0" } }, ["power", "duration"]],
+    ["Idle amount", { idle: "-1", details: PRE_UFC }, ["idle"]],
+    ["Idle amount, but it isn't used with an amount entered", { idle: "-1", amount: "500", details: PRE_UFC }, []],
+    ["nothing, only missing", { idle: "", details: { operator: "PRE" } }, []],
+  ])("says which of its fields are invalid: %s", (_case, fields, invalid) => {
+    expect(logPreview(emptyDoc(), draft({ publicKwh: "10", ...fields }), testContext()).invalid).toEqual(invalid);
   });
 
   it("is marked in the toast, an entered amount isn't", () => {
@@ -418,7 +492,7 @@ describe("an Estimate on screen", () => {
     if (!both.ok) throw new Error(both.error);
     const detail = monthDetail(both.doc, "2026-12");
 
-    expect(detail.sessions[0]).toMatchObject({ costText: "≈ 545,60 Kč", detail: "38,40 kWh · 14,21 Kč/kWh · PRE · 150 kW · odhad" });
+    expect(detail.sessions[0]).toMatchObject({ costText: "≈ 545,60 Kč", estimate: true, detail: "38,40 kWh · 14,21 Kč/kWh · PRE · 150 kW" });
     expect(detail.sessions[1]).toMatchObject({ costText: "100,00 Kč", detail: "10,00 kWh · 10,00 Kč/kWh" });
     expect(detail.total).toBeCloseTo(645.6, 10);
   });
@@ -506,7 +580,6 @@ describe("an Estimate in the Session editor", () => {
     expect(editSession(doc, editSessionInput(withDetails(draft, { duration: "" })), testContext())).toEqual({
       ok: false,
       error: "Zadejte dobu: po 30 min se platí 2 Kč/min.",
-      onCards: true,
     });
   });
 
@@ -521,7 +594,6 @@ describe("an Estimate in the Session editor", () => {
     expect(editSession(doc, editSessionInput(withDetails(draft, { operator: "Ionity" })), testContext())).toEqual({
       ok: false,
       error: "Ceník Ionity nemám. Zadejte částku.",
-      onCards: true,
     });
   });
 
@@ -531,7 +603,7 @@ describe("an Estimate in the Session editor", () => {
 
     const { doc, draft } = estimated({ kwh: "10", power: "", band: "UFC" });
     const moved = { ...draft, date: "2026-12-16" };
-    expect(editSession(doc, editSessionInput(moved), testContext())).toEqual({ ok: false, error: PICK_BAND, onCards: true });
+    expect(editSession(doc, editSessionInput(moved), testContext())).toEqual({ ok: false, error: PICK_BAND });
     expect(saved(doc, { ...moved, band: "UFC" })).toMatchObject({ date: "2026-12-16", amount: 148, pricing: { band: "UFC" } });
   });
 
@@ -541,17 +613,27 @@ describe("an Estimate in the Session editor", () => {
     expect(saved(doc, { ...draft, band: "AC" })).toMatchObject({ amount: 90, pricing: { band: "AC" }, estimate: true });
   });
 
-  it("is marked in the impact panel, only on the side that is an Estimate", () => {
+  it("is marked in the impact, only on the side that is an Estimate", () => {
     const { doc, draft } = estimated();
-    const line = (changed: SessionEditDraft, from = doc) => sessionEditImpact(from, editSessionInput(changed), testContext()).session;
+    const impact = (changed: SessionEditDraft, from = doc) => sessionEditImpact(from, editSessionInput(changed), testContext());
+    const before = { kind: "public", cost: 545.6, estimate: true };
 
-    expect(line(withDraftField(draft, "publicKwh", "10"))).toBe("Nabíjení: ≈ 545,60 Kč odhad → ≈ 148,00 Kč odhad (10,00 kWh)");
-    expect(line(withDraftField(draft, "amount", "512,3"))).toBe("Nabíjení: ≈ 545,60 Kč odhad → 512,30 Kč (38,40 kWh)");
-    expect(line(withDraftField(draft, "amount", "0"))).toBe("Nabíjení: ≈ 545,60 Kč odhad → zdarma (38,40 kWh)");
-    expect(line(withDraftField(draft, "publicKwh", ""))).toBe("Nabíjení: ≈ 545,60 Kč odhad (38,40 kWh)");
+    expect(impact(withDraftField(draft, "publicKwh", "10"))).toMatchObject({ before, after: { cost: 148, estimate: true } });
+    expect(impact(withDraftField(draft, "amount", "512,3"))).toMatchObject({ before, after: { cost: 512.3, estimate: false } });
+    expect(impact(withDraftField(draft, "amount", "0"))).toMatchObject({ before, after: { cost: 0, estimate: false } });
+    expect(impact(withDraftField(draft, "publicKwh", ""))).toMatchObject({ ok: false, before });
 
     const priced = { ...doc, settings: { ...doc.settings, price: 4 } };
-    expect(line(withDraftKind(priced, draft, "home"), priced)).toBe("Nabíjení: Veřejně ≈ 545,60 Kč odhad → Doma 153,60 Kč (38,40 kWh)");
+    expect(impact(withDraftKind(priced, draft, "home"), priced)).toMatchObject({ before, after: { kind: "home", cost: 153.6, estimate: false } });
+  });
+
+  it("is marked in the cost before the edit", () => {
+    const { doc, draft } = estimated();
+    const previous = (changed: SessionEditDraft) => previousCostText(sessionEditImpact(doc, editSessionInput(changed), testContext()), changed.kind);
+
+    expect(previous(withDraftField(draft, "publicKwh", "10"))).toBe("předtím ≈ 545,60 Kč");
+    expect(previous(withDraftKind(doc, draft, "home"))).toBe("předtím Veřejně ≈ 545,60 Kč");
+    expect(previous(withDraftEdit(draft, { confirmed: true }))).toBe("beze změny");
   });
 
   it("survives Public → Home → Public", () => {

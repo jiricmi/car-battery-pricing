@@ -1,5 +1,5 @@
 import "./two-step-button.css";
-import { h } from "./dom.ts";
+import { button as plainButton } from "./button.ts";
 
 export type TwoStepButtonOptions = {
   /** The resting label, e.g. "Smazat nabíjení". */
@@ -8,8 +8,6 @@ export type TwoStepButtonOptions = {
   onConfirm(): void | Promise<void>;
   /** Shown after the first tap. */
   confirmLabel?: string;
-  /** Extra classes, e.g. to stretch the button full width. */
-  className?: string;
 };
 
 /** How long the button waits for the second tap before reverting. */
@@ -24,9 +22,9 @@ export function twoStepButton({
   label,
   onConfirm,
   confirmLabel = "Opravdu smazat?",
-  className,
 }: TwoStepButtonOptions): HTMLButtonElement {
-  const button = h("button", { class: ["button", "two-step", className].filter(Boolean).join(" "), type: "button" }, label);
+  const button = plainButton(label);
+  button.classList.add("two-step");
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   function disarm(): void {

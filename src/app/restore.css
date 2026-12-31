@@ -1,93 +1,31 @@
 /* Restore from a Backup / start empty (Nastavení, Zápis first run, error banner) */
 
-.restore__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
+/* Where a panel opens. */
 .restore__slot:empty {
   display: none;
 }
 
-.restore__slot {
-  margin-top: 12px;
-}
-
-/* Surface colours so it also reads well inside the red error banner. */
-.restore__panel {
-  padding: 12px 16px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--text);
-}
-
-.restore__panel p {
-  margin: 0 0 8px;
-  overflow-wrap: anywhere;
-}
-
-.restore__meta {
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-
-.restore__summary {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 4px 16px;
-  margin: 0 0 12px;
-  font-variant-numeric: tabular-nums;
-}
-
-.restore__summary dt {
-  color: var(--muted);
-}
-
-.restore__summary dd {
-  margin: 0;
-  font-weight: 600;
-}
-
-.restore__warning {
-  font-size: 0.875rem;
-}
-
-.restore__error {
-  margin: 0;
-  padding: 8px 12px;
-  border-left: 4px solid var(--danger);
-  border-radius: 4px;
-  background: var(--surface);
-  color: var(--danger);
-}
-
-/* Inside the red error banner */
-.banner__actions {
-  margin-top: 12px;
-}
-
-.banner .button:not(.two-step, .button--primary) {
-  color: var(--text);
-}
-
-/* Pick flow: the folder's Backup next to the app's data */
+/* Pick flow: the folder's Backup next to the app's data. In rem, so with a
+   larger system font they go under each other. */
 .pick-choice {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(8.25rem, 100%), 1fr));
+  gap: var(--space-8) var(--space-16);
 }
 
+/* Title, saved at, and the two facts: on the same lines on both sides. */
 .pick-choice__side {
-  min-width: 0;
+  display: grid;
+  grid-row: span 4;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: subgrid;
+  align-content: start;
+  gap: var(--space-8);
+  padding-top: var(--space-8);
+  border-top: 1px solid var(--line);
 }
 
-.pick-choice__tag {
-  margin-left: 6px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--accent-text);
-  font-size: 0.7rem;
+.pick-choice__side > .facts {
+  grid-row: span 2;
+  grid-template-rows: subgrid;
 }

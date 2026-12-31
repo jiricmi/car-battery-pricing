@@ -20,8 +20,8 @@ import { plain } from "./receipt/receipt-fixtures.ts";
 
 const NOW = new Date(2026, 11, 23, 12, 0);
 const TODAY = "2026-12-23";
-const FROM_RECEIPT = "✓ Z dokladu";
-const FROM_HISTORY = "↺ Podle posledního nabíjení na tomto místě";
+const FROM_RECEIPT = "receipt: Z dokladu";
+const FROM_HISTORY = "history: Podle posledního nabíjení na tomto místě";
 
 /** A document with Public Sessions with these details, logged in this order. */
 function docWith(...sessions: Partial<PublicDetailsDraft>[]): Doc {
@@ -64,9 +64,9 @@ function fill(draft: ReceiptDraft, receipt: ReceiptText, doc: Doc = docWith()): 
   return filled.draft;
 }
 
-/** Each field's note as shown. */
+/** Each field's note: its kind, shown as an icon, and its text. */
 const notes = (draft: ReceiptDraft) =>
-  Object.fromEntries(Object.entries(draft.receiptNotes).map(([field, note]) => [field, note.text]));
+  Object.fromEntries(Object.entries(draft.receiptNotes).map(([field, note]) => [field, `${note.kind}: ${note.text}`]));
 
 describe("Filling the draft from a Receipt (spec case 50)", () => {
   it("fills in every field found, with a note under each", () => {
@@ -81,11 +81,11 @@ describe("Filling the draft from a Receipt (spec case 50)", () => {
     expect(notes(draft)).toEqual({
       date: FROM_RECEIPT,
       publicKwh: FROM_RECEIPT,
-      duration: "○ Doba na dokladu není.",
+      duration: "empty: Doba na dokladu není.",
       amount: FROM_RECEIPT,
       place: FROM_RECEIPT,
       operator: FROM_RECEIPT,
-      power: "○ Výkon stanice na dokladu není.",
+      power: "empty: Výkon stanice na dokladu není.",
     });
     expect(logPreview(docWith(), draft, { now: NOW, newId: () => "id" }).canLog).toBe(true);
   });
@@ -107,22 +107,22 @@ describe("Filling the draft from a Receipt (spec case 50)", () => {
     );
     expect(notes(draft)).toEqual({
       date: FROM_RECEIPT,
-      publicKwh: "○ Na dokladu je víc různých hodnot kWh.",
-      duration: "○ Doba na dokladu není.",
-      amount: "○ Částka na dokladu není v Kč.",
-      place: "○ Název stanice se nepodařilo poznat.",
-      operator: "○ Provozovatel na dokladu není.",
-      power: "○ Na dokladu je víc různých výkonů stanice.",
+      publicKwh: "empty: Na dokladu je víc různých hodnot kWh.",
+      duration: "empty: Doba na dokladu není.",
+      amount: "empty: Částka na dokladu není v Kč.",
+      place: "empty: Název stanice se nepodařilo poznat.",
+      operator: "empty: Provozovatel na dokladu není.",
+      power: "empty: Na dokladu je víc různých výkonů stanice.",
     });
     expect(notes(fill(emptyDraft(), plain("Start 24.12.2026\nEnergie 3096 kWh\nCelkem 120 Kč")))).toMatchObject({
-      date: "○ Datum na dokladu je v budoucnosti.",
-      publicKwh: "○ Hodnotu kWh se nepodařilo spolehlivě přečíst.",
+      date: "empty: Datum na dokladu je v budoucnosti.",
+      publicKwh: "empty: Hodnotu kWh se nepodařilo spolehlivě přečíst.",
     });
   });
 
   it("says when the digits can't be trusted", () => {
     const receipt = plain("Start 20.12.2026\nCelková částka 40947 CZK\nEnergie 40,95 kWh");
-    expect(notes(fill(emptyDraft(), receipt)).amount).toBe("○ Částku se nepodařilo spolehlivě přečíst.");
+    expect(notes(fill(emptyDraft(), receipt)).amount).toBe("empty: Částku se nepodařilo spolehlivě přečíst.");
   });
 
   it("leaves the kind, the Home inputs and the note alone", () => {
@@ -141,13 +141,13 @@ describe("Filling the draft from a Receipt (spec case 50)", () => {
 
     expect({ ...draft, receiptNotes: {} }).toEqual({ ...typed, current: "AC" });
     expect(notes(draft)).toEqual({
-      date: "Na dokladu je 21. 12. 2026.",
-      publicKwh: "Na dokladu je 40,95 kWh.",
-      duration: "Na dokladu je 1:55.",
-      amount: "Na dokladu je 409,47 Kč.",
-      place: "Na dokladu je „Zelený park“.",
-      operator: "Na dokladu je PRE.",
-      power: "Na dokladu je 22 kW.",
+      date: "offered: Na dokladu je 21. 12. 2026.",
+      publicKwh: "offered: Na dokladu je 40,95 kWh.",
+      duration: "offered: Na dokladu je 1:55.",
+      amount: "offered: Na dokladu je 409,47 Kč.",
+      place: "offered: Na dokladu je „Zelený park“.",
+      operator: "offered: Na dokladu je PRE.",
+      power: "offered: Na dokladu je 22 kW.",
     });
     expect(draft.receiptNotes.amount).toMatchObject({ kind: "offered" });
   });
@@ -198,14 +198,14 @@ describe("A second Receipt (spec case 50)", () => {
   it("clears the values of the first, also those it doesn't have", () => {
     const draft = fill(fill(emptyDraft(), sample.EON_APP), second);
     expect({ ...draft, receiptNotes: {} }).toEqual(emptyDraft({ publicKwh: "12", current: null }));
-    expect(notes(draft)).toMatchObject({ date: "○ Datum na dokladu není.", amount: "○ Částka na dokladu není." });
+    expect(notes(draft)).toMatchObject({ date: "empty: Datum na dokladu není.", amount: "empty: Částka na dokladu není." });
   });
 
   it("keeps edited and typed values, also typed ones equal to the first Receipt's", () => {
     const first = fill(emptyDraft({ amount: "409,47", details: details({ place: "Lhota" }) }), sample.EON_APP);
     const draft = fill(withReceiptDraftEdit(first, { publicKwh: "41" }), second);
     expect(draft).toMatchObject({ publicKwh: "41", amount: "409,47", date: TODAY, details: { place: "Lhota", operator: "" } });
-    expect(notes(draft).publicKwh).toBe("Na dokladu je 12,00 kWh.");
+    expect(notes(draft).publicKwh).toBe("offered: Na dokladu je 12,00 kWh.");
   });
 
   it("clears a taken value and the values from history", () => {
@@ -230,7 +230,7 @@ describe("From history (spec case 49)", () => {
   it("never replaces what the Receipt or the user filled in", () => {
     const draft = fill(emptyDraft({ details: details({ power: "50" }) }), plain("Energie 30,00 kWh\nZelený park\nCZ*PRE*E1234"), doc);
     expect(draft.details).toMatchObject({ operator: "PRE", power: "50" });
-    expect(notes(draft)).toMatchObject({ operator: FROM_RECEIPT, power: "○ Výkon stanice na dokladu není." });
+    expect(notes(draft)).toMatchObject({ operator: FROM_RECEIPT, power: "empty: Výkon stanice na dokladu není." });
   });
 
   it("goes by the Place in the form, not the Receipt's", () => {
@@ -247,7 +247,7 @@ describe("From history (spec case 49)", () => {
     it("clears the values and notes from history", () => {
       const edited = edit(filled, { place: "Zelený park 2" });
       expect(edited.details).toEqual(details({ place: "Zelený park 2" }));
-      expect(notes(edited)).toMatchObject({ operator: "○ Provozovatel na dokladu není.", power: "○ Výkon stanice na dokladu není." });
+      expect(notes(edited)).toMatchObject({ operator: "empty: Provozovatel na dokladu není.", power: "empty: Výkon stanice na dokladu není." });
       expect(edit(filled, { place: "" }).details).toEqual(emptyPublicDetails());
       // Typing it back doesn't prefill.
       expect(edit(edited, { place: PLACE }).details).toEqual(details({ place: PLACE }));
@@ -273,7 +273,7 @@ describe("From history (spec case 49)", () => {
 
     const taken = takeOffered(known, kept, "place");
     expect(taken.details).toEqual(details({ place: PLACE, operator: "Shell" }));
-    expect(notes(taken)).toMatchObject({ place: FROM_RECEIPT, operator: FROM_HISTORY, power: "○ Výkon stanice na dokladu není." });
+    expect(notes(taken)).toMatchObject({ place: FROM_RECEIPT, operator: FROM_HISTORY, power: "empty: Výkon stanice na dokladu není." });
   });
 });
 
@@ -306,21 +306,20 @@ describe("The Duration and AC / DC from a Receipt (spec case 62)", () => {
     expect(notes(draft).duration).toBe(FROM_RECEIPT);
     expect(selected(draft)).toBe("AC");
     // 19,24 × 9, within the 180 free minutes.
-    expect(logPreview(docWith(), draft, { now: NOW, newId: () => "id" })).toMatchObject({ canLog: true, estimate: true });
-    expect(logPreview(docWith(), draft, { now: NOW, newId: () => "id" }).text).toContain("173,16");
+    expect(logPreview(docWith(), draft, { now: NOW, newId: () => "id" })).toMatchObject({ canLog: true, estimate: true, cost: 173.16 });
   });
 
   it("says why Doba is empty", () => {
     const note = (lines: string) => notes(fill(emptyDraft(), plain(`Energie 10,00 kWh\n${lines}`))).duration;
-    expect(note("Doba 50 min\nTrvání 55 min")).toBe("○ Doba na dokladu není jednoznačná.");
-    expect(note("Doba 38:12")).toBe("○ Dobu se nepodařilo spolehlivě přečíst.");
+    expect(note("Doba 50 min\nTrvání 55 min")).toBe("empty: Doba na dokladu není jednoznačná.");
+    expect(note("Doba 38:12")).toBe("empty: Dobu se nepodařilo spolehlivě přečíst.");
   });
 
   it("keeps a typed Doba and offers the Receipt's, unless it's the same", () => {
     const typed = (duration: string) => fill(emptyDraft({ details: details({ duration }) }), DC_22);
     expect(notes(typed("0:50")).duration).toBe(FROM_RECEIPT);
     expect(typed("0:50").details.duration).toBe("0:50");
-    expect(notes(typed("45")).duration).toBe("Na dokladu je 50 min.");
+    expect(notes(typed("45")).duration).toBe("offered: Na dokladu je 50 min.");
     expect(takeOffered(docWith(), typed("45"), "duration").details.duration).toBe("50");
   });
 

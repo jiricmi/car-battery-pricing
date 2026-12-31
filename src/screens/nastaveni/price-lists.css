@@ -1,105 +1,42 @@
-/* Nastavení → Ceníky veřejného nabíjení: the card and the Operator's page. */
-
-.price-list-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 2px 12px;
-  width: 100%;
-  padding: 12px 0;
-  border: 0;
-  border-top: 1px solid var(--border);
-  background: none;
-  text-align: start;
-  cursor: pointer;
+/* Nastavení → the Operator's page: a Price list's validity with its tags. */
+.price-list__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-8);
 }
 
-.price-list-row:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+.price-list__tags {
+  display: flex;
+  gap: var(--space-8);
 }
 
-.price-list-row__name {
-  font-weight: 600;
+/* A Price band's name, its price on the right. */
+.price-list__band {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-12);
 }
 
-.price-list-row__go {
-  color: var(--muted);
+.price-list__price {
+  flex: none;
+  font-family: var(--font-condensed);
+  font-size: var(--type-27);
+  font-weight: 700;
+  line-height: 1.15;
 }
 
-.price-list-row__terms {
-  grid-column: 1 / -1;
-  color: var(--muted);
-  font-size: 0.8125rem;
-}
-
-.price-list-row__terms--upcoming {
-  color: var(--public);
-}
-
-.price-lists__hint {
-  margin-top: 0;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-}
-
-.price-lists__note {
-  margin: 0 0 12px;
-}
-
-.price-list__state {
-  color: var(--muted);
-  font-size: 0.875rem;
+.price-list__unit {
+  font-family: var(--font-text);
+  font-size: var(--type-16);
   font-weight: 400;
 }
 
-.price-list__band {
-  display: grid;
-  gap: 2px;
-  padding: 8px 0;
-  border-top: 1px solid var(--border);
-}
-
-.price-list__terms {
-  color: var(--muted);
-  font-size: 0.8125rem;
-}
-
-.price-list__mark {
-  display: inline-block;
-  padding: 0 8px;
-  border: 1px solid var(--public);
-  border-radius: 999px;
-  color: var(--public);
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.price-list__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
-}
-
+/* Upravit / Nový ceník: the terms of a Price band side by side. */
 .price-list__cells {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.price-list__cells .field {
-  margin: 0;
-}
-
-.price-list__cells .field__input {
-  width: 100%;
-  min-width: 0;
-}
-
-.price-list__error {
-  margin: 0 0 16px;
-}
-
-.price-lists__add {
-  width: 100%;
+  align-items: end;
+  gap: var(--space-12);
 }

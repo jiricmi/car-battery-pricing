@@ -1,0 +1,15 @@
+/* A titled part of a screen (section.ts) with a thick line above it. */
+.section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-16);
+  padding-top: var(--space-16);
+  border-top: 5px solid var(--text);
+}
+
+/* Right under the screen's title or header there's nothing to divide. */
+h1 + .section,
+.screen > .section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}

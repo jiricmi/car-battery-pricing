@@ -2,7 +2,7 @@
 // rows and its totals.
 import type { Doc, Session, SessionKind } from "./doc.ts";
 import { formatDay, formatKwh, formatPower, formatPricePerKwh } from "./format.ts";
-import { ESTIMATE_MARK, formatMarkedCost, formatSessionInputs, SESSION_KIND_IN_TEXT } from "./month-format.ts";
+import { formatMarkedCost, formatSessionInputs, isEstimate, SESSION_KIND_IN_TEXT } from "./month-format.ts";
 import { monthSums, type MonthSums } from "./month-sums.ts";
 import { sessionsInMonth } from "./months.ts";
 import { effectivePrice, sessionCost } from "./session-calc.ts";
@@ -12,18 +12,17 @@ export type MonthSessionRow = {
   id: string;
   /** "YYYY-MM-DD". */
   date: string;
-  /**
-   * The date line: Home "5. 12. 2026"; Public with its Place
-   * "5. 12. 2026 · Humpolec, Shell u D1", without one "5. 12. 2026 · veřejně".
-   */
-  dateLine: string;
+  /** The date line is "5. 12. 2026" and "doma" / "veřejně". */
+  day: string;
+  kindText: string;
   kind: SessionKind;
+  /** "" for Home and when not filled in. */
+  place: string;
   /**
    * The detail line: Home "20 → 80 % · 51,74 kWh · 4,03 Kč/kWh" (meter
    * readings, or just kWh and price in kwh mode); Public "38,40 kWh ·
    * 9,50 Kč/kWh · Shell · 150 kW", without the price when free and
-   * without the Operator or Rated power when not filled in; an Estimate
-   * ends with "odhad".
+   * without the Operator or Rated power when not filled in.
    */
   detail: string;
   /** Session cost, unrounded. */
@@ -33,8 +32,8 @@ export type MonthSessionRow = {
   note: string;
   /** Edited after logging ("upraveno"). */
   edited: boolean;
-  /** The stored Session, e.g. to open it in the Session editor. */
-  session: Session;
+  /** The cost is an Estimate ("odhad"). */
+  estimate: boolean;
 };
 
 /** The month's Sessions and its sums (total, Home, Public). */
@@ -69,21 +68,17 @@ function sessionRow(session: Session): MonthSessionRow {
   return {
     id: session.id,
     date: session.date,
-    dateLine: dateLine(session),
+    day: formatDay(session.date),
+    kindText: SESSION_KIND_IN_TEXT[session.kind],
     kind: session.kind,
+    place: session.kind === "public" ? session.place : "",
     detail: detailLine(session),
     cost: sessionCost(session),
     costText: formatMarkedCost(session),
     note: session.note,
     edited: session.updated !== undefined,
-    session,
+    estimate: isEstimate(session),
   };
-}
-
-function dateLine(session: Session): string {
-  const day = formatDay(session.date);
-  if (session.kind === "home") return day;
-  return joinDetail(day, session.place === "" ? SESSION_KIND_IN_TEXT.public : session.place);
 }
 
 function detailLine(session: Session): string {
@@ -94,7 +89,6 @@ function detailLine(session: Session): string {
       effective === null ? "" : formatPricePerKwh(effective),
       session.operator,
       session.power === null ? "" : formatPower(session.power),
-      session.estimate ? ESTIMATE_MARK : "",
     );
   }
   return joinDetail(formatSessionInputs(session), formatKwh(session.kwh), formatPricePerKwh(session.price));

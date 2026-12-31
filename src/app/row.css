@@ -1,0 +1,35 @@
+/* A row of a list (row.ts) with a thin line under it. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  width: 100%;
+  min-height: var(--touch);
+  padding: var(--space-12) 0;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+}
+
+.row__body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.row > .icon {
+  color: var(--muted);
+}
+
+.row__title {
+  font-family: var(--font-condensed);
+  font-size: var(--type-21);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.row__text {
+  color: var(--muted);
+  font-size: var(--type-14);
+}

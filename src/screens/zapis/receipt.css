@@ -1,76 +1,57 @@
-/* Zápis → Veřejně: reading a Receipt and the notes under the inputs. */
-
-.receipt {
-  margin: 0 0 16px;
-}
-
-.receipt[hidden],
-.receipt__buttons[hidden],
-.receipt__progress[hidden] {
-  display: none;
-}
-
-.receipt [role="alert"] {
-  color: var(--danger);
+/* Zápis → Veřejně: reading a Receipt (a panel) and the notes under the inputs. */
+.receipt__status {
+  display: flex;
+  gap: var(--space-8);
   font-weight: 600;
 }
 
-.receipt [role="alert"]:not(:empty) {
-  margin: 0 0 8px;
+/* Centred on the first line. */
+.receipt__status > .icon,
+.receipt-note__text > .icon {
+  height: 1lh;
 }
 
-.receipt__status {
-  margin: 0 0 8px;
-  color: var(--muted);
-}
-
+/* "PDF" takes what the longer label leaves. */
 .receipt__buttons {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-8);
 }
 
 .receipt__buttons .button {
-  flex: 1;
+  flex: 1 1 auto;
 }
 
+/* The bar in place of the buttons, "Zrušit" under it. */
 .receipt__progress {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.receipt__bar {
-  flex: 1;
-  min-width: 0;
-  accent-color: var(--accent);
+  display: grid;
+  gap: var(--space-12);
 }
 
 .receipt__ml-kit {
-  margin: 8px 0 0;
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--type-14);
 }
 
 .receipt__ml-kit summary {
-  padding: 4px 0;
+  min-height: var(--touch);
+  padding: var(--space-12) 0;
   cursor: pointer;
 }
 
+/* Where the field's value came from; "Použít" goes under it when it doesn't fit. */
 .receipt-note {
-  margin: 0;
-  font-size: 0.8125rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-12);
+  font-size: var(--type-14);
 }
 
-.receipt-note--filled {
-  color: var(--accent);
+.receipt-note__text {
+  display: flex;
+  gap: var(--space-4);
 }
 
-.receipt-note__take {
-  padding: 8px 4px;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  text-decoration: underline;
-  cursor: pointer;
+.receipt-note--empty {
+  color: var(--muted);
 }

@@ -1,8 +1,11 @@
 import type { CommandContext } from "./context.ts";
 import type { Doc } from "./doc.ts";
 
-/** A Czech user-facing validation error; `onCards`: it is also the Price band cards' hint. */
-export type Rejection = { ok: false; error: string; onCards?: true };
+/** A Czech user-facing validation error. */
+export type Rejection = { ok: false; error: string };
+
+/** A number as typed, checked. */
+export type CheckedNumber = { ok: true; value: number } | Rejection;
 
 /** Either the new document, or what is wrong with the input. */
 export type CommandResult = { ok: true; doc: Doc } | Rejection;
@@ -20,9 +23,4 @@ export type Command<Input> = (doc: Doc, input: Input, ctx: CommandContext) => Co
 /** A failed command or field check with its Czech error. */
 export function rejected(error: string): Rejection {
   return { ok: false, error };
-}
-
-/** What an Estimate still needs, which the Price band cards ask for. */
-export function rejectedOnCards(error: string): Rejection {
-  return { ok: false, error, onCards: true };
 }

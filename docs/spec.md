@@ -2,7 +2,9 @@
 
 Offline Android app for logging EV charging **Sessions**, at home (priced at the night-tariff **Price per kWh**) and at public chargers (amount from the **Receipt**, or an **Estimate** from the Operator's **Price list**), and showing what charging cost per month. Single user, one phone, no backend; data never leaves the phone except as a file the user shares or the Backup written to a **Backup folder** the user picked. Who pays whom happens outside the app; the app only shows what charging cost.
 
-Terms in **bold** are defined in [`GLOSSARY.md`](../GLOSSARY.md). Decisions behind this spec: [Map: charging cost tracker](https://github.com/jiricmi/car-battery-pricing/issues/1) (v1) and [Map: charging cost overview, Home vs Public](https://github.com/jiricmi/car-battery-pricing/issues/49) (v2, spec [#57](https://github.com/jiricmi/car-battery-pricing/issues/57)), [Map: Operator and Rated power for Public Sessions](https://github.com/jiricmi/car-battery-pricing/issues/68) (v3, spec [#81](https://github.com/jiricmi/car-battery-pricing/issues/81)), [Map: automatic Backup that survives losing the phone](https://github.com/jiricmi/car-battery-pricing/issues/88) (Backup folder, spec [#100](https://github.com/jiricmi/car-battery-pricing/issues/100)), [Map: prefill a Public Session from a Receipt](https://github.com/jiricmi/car-battery-pricing/issues/107) (Receipt, spec [#118](https://github.com/jiricmi/car-battery-pricing/issues/118)) and [Map: work out the amount from the Operator's price list](https://github.com/jiricmi/car-battery-pricing/issues/126) (Price lists, spec [#135](https://github.com/jiricmi/car-battery-pricing/issues/135)). v2 drops Payments and extra Cars: [ADR 0004](adr/0004-cost-overview-only-v2-drops-payments.md). This spec supersedes the original brief and v1 wherever they differ ([Superseded parts of the brief and v1](#superseded-parts-of-the-brief-and-v1)).
+Terms in **bold** are defined in [`GLOSSARY.md`](../GLOSSARY.md). Decisions behind this spec: [Map: charging cost tracker](https://github.com/jiricmi/car-battery-pricing/issues/1) (v1) and [Map: charging cost overview, Home vs Public](https://github.com/jiricmi/car-battery-pricing/issues/49) (v2, spec [#57](https://github.com/jiricmi/car-battery-pricing/issues/57)), [Map: Operator and Rated power for Public Sessions](https://github.com/jiricmi/car-battery-pricing/issues/68) (v3, spec [#81](https://github.com/jiricmi/car-battery-pricing/issues/81)), [Map: automatic Backup that survives losing the phone](https://github.com/jiricmi/car-battery-pricing/issues/88) (Backup folder, spec [#100](https://github.com/jiricmi/car-battery-pricing/issues/100)), [Map: prefill a Public Session from a Receipt](https://github.com/jiricmi/car-battery-pricing/issues/107) (Receipt, spec [#118](https://github.com/jiricmi/car-battery-pricing/issues/118)), [Map: work out the amount from the Operator's price list](https://github.com/jiricmi/car-battery-pricing/issues/126) (Price lists, spec [#135](https://github.com/jiricmi/car-battery-pricing/issues/135)) and [Map: visual language of the app](https://github.com/jiricmi/car-battery-pricing/issues/146) (redesign, spec [#157](https://github.com/jiricmi/car-battery-pricing/issues/157)). v2 drops Payments and extra Cars: [ADR 0004](adr/0004-cost-overview-only-v2-drops-payments.md). This spec supersedes the original brief and v1 wherever they differ ([Superseded parts of the brief and v1](#superseded-parts-of-the-brief-and-v1)).
+
+How the app looks (colours, type, icons, states, the shared components named here) is in [`visual-language.md`](visual-language.md).
 
 ## 1. Platform and toolchain
 
@@ -10,8 +12,9 @@ Terms in **bold** are defined in [`GLOSSARY.md`](../GLOSSARY.md). Decisions behi
 - Signed with our own **release keystore**, kept outside the repo and backed up. Never the debug keystore.
 - **TypeScript** (`strict: true`) + **Vite** (`vanilla-ts`, no UI framework, no PWA plugin). `dist/` = Capacitor `webDir`. `npm run build` = `tsc --noEmit && vite build`. [ADR 0002](adr/0002-typescript-vite-instead-of-no-build.md)
 - **Dev environment**: `flake.nix` devShell with Node 24, JDK 21 (Capacitor 9 compiles with Java 21), Android SDK (nixpkgs `androidenv`; fallback: manual `cmdline-tools`), `adb`, TS language server. No ESLint; Prettier optional.
-- **Tests**: Vitest, pure domain logic only (no DOM, no Capacitor imports in tested modules). UI and Android build verified by hand ([§10](#10-verify-on-device)).
-- **CI**: GitHub Actions (`.github/workflows/ci.yml`, hardened per spec [#28](https://github.com/jiricmi/car-battery-pricing/issues/28)): job `web` builds, checks the CSP and runs Vitest; job `android` builds an unsigned debug APK and checks it requests no permissions ([ADR 0003](adr/0003-no-network-access-apk-requests-no-permissions.md)). The signed release APK is built only locally (signing key stays off CI); `npm run release` uploads it as a draft GitHub Release ([ADR 0005](adr/0005-apk-on-github-releases.md)).
+- **Tests**: Vitest in plain Node, no DOM and no Capacitor imports in tested modules: the domain core, the keyboard detection (`src/app/keyboard-state.ts`) and the CSP check (`scripts/check-csp.mjs`). UI and Android build verified by hand ([§10](#10-verify-on-device)).
+- **CI**: GitHub Actions (`.github/workflows/ci.yml`, hardened per spec [#28](https://github.com/jiricmi/car-battery-pricing/issues/28)): job `web` builds, checks the CSP (`check:csp` also fails on a `data:` URL in the built CSS or JS) and runs Vitest; job `android` builds an unsigned debug APK and checks it requests no permissions ([ADR 0003](adr/0003-no-network-access-apk-requests-no-permissions.md)). The signed release APK is built only locally (signing key stays off CI); `npm run release` uploads it as a draft GitHub Release ([ADR 0005](adr/0005-apk-on-github-releases.md)).
+- **Fonts and icons** are bundled: `@fontsource/barlow`, `@fontsource/barlow-condensed`, `lucide-static`, all in `dependencies` so that `npm run notices` covers them. [ADR 0006](adr/0006-own-colours-and-bundled-fonts.md), [`visual-language.md`](visual-language.md)
 - Capacitor plugins: `@capacitor/preferences`, `@capacitor/filesystem`, `@capacitor/share`, `@capacitor/app` (back button).
 - A small **local Capacitor plugin** (Java, in `android/app/src/main/java/…`) for the Storage Access Framework, used for the **Backup folder** ([§6](#6-backup-and-import)):
   - `pick()`: opens `ACTION_OPEN_DOCUMENT_TREE` and takes a persistable read + write grant. Returns the tree URI, the folder's display name and where it is (`phone` for `com.android.externalstorage.documents`, otherwise the provider app's label, e.g. `Disk Google`; omitted when unknown), or `cancelled`.
@@ -37,13 +40,15 @@ Terms in **bold** are defined in [`GLOSSARY.md`](../GLOSSARY.md). Decisions behi
 
 - Whole UI in Czech. Numbers via `Intl.NumberFormat("cs-CZ")`.
 - Number inputs accept a decimal comma or a dot (`inputmode="decimal"`), stored as numbers.
-- Light/dark mode follows the system (`prefers-color-scheme`). Responsive from 360 px width.
+- The look follows [`visual-language.md`](visual-language.md): own fixed colours, green for **Home** and blue for **Public**, never by colour alone. [ADR 0006](adr/0006-own-colours-and-bundled-fonts.md)
+- Light/dark mode follows the system (`prefers-color-scheme`), without a manual switch. Usable from 360 px width and with the system font enlarged to 130 %.
+- Accessibility: labels, `role="alert"` / `role="status"`, `aria-pressed`, `aria-current`, `aria-describedby`; every control can be reached and seen focused with a keyboard.
 - No `confirm()` / `alert()`. Destructive actions use a **two-step button**: first tap changes the text to "Opravdu smazat?", second tap deletes, it reverts after 4 s.
-- Feedback via short toasts.
+- Feedback via short toasts, above the tab bar or the dock.
 - Money display: **everything with 2 decimals** (Session cost, **Month total**, Home / Public sums): `208,51 Kč`. No whole-CZK amounts.
   - kWh: 2 decimals. **Price per kWh** and effective price: 2 decimals (`4,03 Kč/kWh`).
   - A **Public Session** with amount 0 shows its cost as `zdarma`.
-  - An **Estimate** shows `≈` before the amount and the mark `odhad`: `≈ 545,60 Kč`.
+  - An **Estimate** shows `≈` before the amount and the mark `odhad` next to it, or under it when it doesn't fit: `≈ 545,60 Kč`. In a month's list of Sessions the mark is next to the date.
   - Price list prices and fees: no decimals when whole, otherwise 2: `14 Kč/kWh`, `0,50 Kč/min`.
 - **Rated power** display: `cs-CZ` number without trailing zeros + ` kW`: `150 kW`, `7,4 kW`.
 
@@ -297,51 +302,75 @@ Never a Place: another label (`EVSE ID`, `Číslo nabíječky`), what follows a 
 
 ## 5. Screens and navigation
 
-Bottom tab bar: **`Zápis | Měsíce | Nastavení`**. App opens on **Zápis**. The tab bar is hidden in the Session editor and the month detail, which are full screen with a back arrow.
+Bottom tab bar: **`Zápis | Měsíce | Nastavení`**. App opens on **Zápis**. The tab bar is hidden on full-screen pages (month detail, Session editor, Operator's page and its Price list editor), which have a back arrow and, for their main actions, a **dock** pinned to the bottom. It is also hidden while the keyboard is open in Zápis ([below](#keyboard-open)).
 
-**Android back button**: editor/detail → one level up, unsaved changes discarded (= Zrušit); another tab → Zápis; on Zápis → exits the app.
+**Android back button**: editor/detail → one level up, unsaved changes discarded (= Zrušit); another tab → Zápis; on Zápis → exits the app. During the charging intro it only ends the intro ([§5.6](#56-launcher-icon-and-start)).
 
 ### 5.1 Zápis
 
-- Top line: `Tento měsíc: 105,26 kWh · 1 251,24 Kč` (current month's kWh and Month total only, 2 dp).
-- Form (one card), **Doma / Veřejně** segmented switch on top:
-  - **Doma**: mode switch **Procenta baterie** (default) / **Odečet** / **Elektroměr od–do**, Datum (default today), the mode's inputs, Poznámka.
-    - In pct mode a quiet line under the percentage inputs: `Baterie 77 kWh, ztráty 12 % · Změnit` ("Změnit" → Nastavení).
-  - **Veřejně**: Datum (default today), three optional inputs (Místo, Provozovatel, Výkon stanice), `Nabito (kWh)` and `Doba` side by side, the Price bands and the Idle amount ([Estimate from a Price list](#estimate-from-a-price-list)), `Zaplaceno (Kč)` with the hint `0 = zdarma`, Poznámka:
-    - **`Místo (nepovinné)`**: a text field, placeholder `např. Humpolec, Shell u D1`. Under it up to 3 Place chips ([§4](#4-calculations-domain-rules) Place suggestions): with nothing typed the 3 most used, while typing the matching ones. Tapping a chip fills the Place and prefills ([§4](#4-calculations-domain-rules)).
-    - **`Provozovatel`**: chips, one tap selects, tapping the selected chip again clears it.
-      - Collapsed: the first 6 of **Česko** (in [§4](#4-calculations-domain-rules) order) and a chip **`Další… (N)`**, N = number of hidden options (rest of Česko + Vlastní + Zahraničí + Jiný…).
-      - Expanded: the rest of Česko, then **Vlastní** (only when non-empty), **Zahraničí** (labels with countries, e.g. `GreenWay (SK, PL)`), and **`＋ Jiný…`**, each group with a small title. Group order on screen is Česko → Vlastní → Zahraničí → Jiný…, so nothing jumps when expanding.
+Top to bottom:
+
+1. The title and `Tento měsíc: 105,26 kWh · 1 251,24 Kč` (current month's kWh and Month total only, 2 dp); on the first run the `Máte zálohu?` panel under it.
+2. **Pinned**, on top while the form scrolls: the **Doma / Veřejně** switch and the [display](#display).
+3. The form of the selected kind.
+4. `Zapsat nabíjení` at the end of the form, disabled until the input is valid.
+
+- Forms:
+  - **Doma**: mode switch **Procenta baterie** (default) / **Odečet** / **Elektroměr od–do**, the mode's inputs (large), Datum (default today), Poznámka.
+    - In pct mode a quiet line at the end: `Baterie 77 kWh, ztráty 12 % · Změnit` ("Změnit" → Nastavení).
+  - **Veřejně**: the Receipt block ([Filling in from a Receipt](#filling-in-from-a-receipt)), Datum (default today), three optional inputs (Místo, Provozovatel, Výkon stanice), `Nabito (kWh)` and `Doba` side by side, the Price bands and the Idle amount ([Estimate from a Price list](#estimate-from-a-price-list)), `Zaplaceno (Kč)` with the hint `0 = zdarma`, Poznámka:
+    - **`Místo (nepovinné)`**: a text field, placeholder `např. Humpolec, Shell u D1`. Under it up to 3 Place chips, wrapping ([§4](#4-calculations-domain-rules) Place suggestions): with nothing typed the 3 most used, while typing the matching ones. Tapping a chip fills the Place and prefills ([§4](#4-calculations-domain-rules)).
+    - **`Provozovatel`**: chips, one tap selects, tapping the selected chip again clears it. A selected chip is scrolled into view.
+      - Collapsed: one row scrolling sideways, the first 6 of **Česko** (in [§4](#4-calculations-domain-rules) order) and last a chip **`Další… (N)`**, N = number of hidden options (rest of Česko + Vlastní + Zahraničí + Jiný…).
+      - Expanded: groups of wrapping chips, all of **Česko**, then **Vlastní** (only when non-empty), **Zahraničí** (labels with countries, e.g. `GreenWay (SK, PL)`), and **`＋ Jiný…`**, each group with a small title. Group order on screen is Česko → Vlastní → Zahraničí → Jiný….
       - `＋ Jiný…` shows a text field, placeholder `název provozovatele`; its text is the Operator.
       - When the selected Operator isn't among the 6 visible when collapsed (e.g. prefilled EnBW, or a custom one), the list shows expanded.
-    - **`Výkon stanice`**: quick-pick chips `22 kW`, `50 kW`, `75 kW`, `150 kW`, `350 kW` and `jiný`; `jiný` shows a kW number field (placeholder `např. 150`, decimal keyboard). Tapping a selected chip again clears it. `jiný` with an empty field = not filled in.
-    - Above Datum, `Vyplnit z dokladu:` reads a Receipt ([Filling in from a Receipt](#filling-in-from-a-receipt)).
-  - "Zapsat nabíjení" button, disabled until the input is valid.
+    - **`Výkon stanice`**: one row of quick-pick chips scrolling sideways, `22 kW`, `50 kW`, `75 kW`, `150 kW`, `350 kW` and `jiný`; `jiný` shows a kW number field (placeholder `např. 150`, decimal keyboard). Tapping a selected chip again clears it. `jiný` with an empty field = not filled in.
 - Switching kind keeps date and note; each kind's inputs (Place, Operator, Rated power, Duration and Idle amount included) survive switching back and forth; no kWh prefill between kinds.
-- Live preview:
-  - Home: `51,74 kWh × 4,03 Kč/kWh = 208,51 Kč`
-  - Public: `51,74 kWh za 494,95 Kč (9,57 Kč/kWh)`; free: `20,00 kWh zdarma`
-  - Public, an Estimate: `51,74 kWh za ≈ 545,60 Kč` with the mark `odhad`. Operator, Rated power and Duration change the preview and the button only through an Estimate; Place never does.
-- Price not set:
-  - Doma: the button is disabled, with the hint `Nejdřív nastavte cenu za kWh` linking to Nastavení.
-  - Veřejně: no hint, logging works.
 - After logging: stay on Zápis, inputs cleared (Place, Operator, Rated power, Duration and Idle amount too; `Další…` collapses; the Receipt notes disappear), date back to today, **kind and Home mode kept** for the app run (a fresh app start opens on Doma + Procenta baterie). No undo; corrections go through Měsíce. Toasts:
   - `Zapsáno doma: 51,74 kWh · 208,51 Kč`
   - `Zapsáno veřejně: 51,74 kWh · 494,95 Kč`; free: `Zapsáno veřejně: 20,00 kWh · zdarma`; an Estimate: `Zapsáno veřejně: 38,40 kWh · ≈ 545,60 Kč (odhad)`
-- **First run**: a card shown while the stored data is readable and there are no Sessions; gone after the first Session or a restore.
+- **First run**: a panel shown while the stored data is readable and there are no Sessions; gone after the first Session or a restore.
   - Title `Máte zálohu?`, text: `Pokud jste aplikaci už používali, vyberte složku se zálohami (např. na Disku Google nebo Dokumenty/Nabijeni). Data se z ní obnoví a zálohy se budou dál ukládat tam.`
-  - **`Vybrat složku pro zálohy`** (primary) runs the pick flow ([§6](#6-backup-and-import)); its panel opens inside the card.
+  - **`Vybrat složku pro zálohy`** (primary) runs the pick flow ([§6](#6-backup-and-import)); its panel opens inside this one.
   - `Obnovit ze souboru`: file picker → import preview ([§6](#6-backup-and-import)).
+
+#### Display
+
+The live result, filled with the kind's colour: the amount, a line under it and a cell bar ([components](visual-language.md#components)).
+
+- Amount and line:
+  - Home: `208,51 Kč`, `51,74 kWh · 4,03 Kč/kWh`
+  - Public: `494,95 Kč`, `51,74 kWh · 9,57 Kč/kWh`; free: `zdarma`, `20,00 kWh`
+  - an Estimate: `≈ 545,60 Kč` with the mark `odhad`. Operator, Rated power and Duration change the display and the button only through an Estimate; Place never does.
+- Invalid or incomplete: `–,– Kč`, and what's wrong or missing in place of the line (the validation messages of [§4](#4-calculations-domain-rules)).
+- **Price not set**:
+  - Doma: `Nejdřív nastavte cenu za kWh` and a button `Nastavit cenu` to Nastavení; `Zapsat nabíjení` is disabled.
+  - Veřejně: no hint, logging works.
+- Cell bar:
+  - Doma in pct mode: the battery before → after, with both percentages under it.
+  - Veřejně with a Duration and a Price band with a minute fee: the free minutes used and the minutes over, `30 min zdarma` / `4 min navíc` under it. It ends with the free minutes, or with the last started minute over; a band without free minutes has only `4 min navíc`. It doesn't wait for the kWh. An entered amount has no bar.
+  - Otherwise there's no bar.
+
+#### Keyboard open
+
+In Zápis and in the Session editor:
+
+- The tab bar hides and the pinned display is one line (amount and kWh), without the switch and the bar; what's wrong or missing stays readable in it. In the editor's dock only the error line and `Uložit` stay.
+- The focused field is scrolled between the display and the keyboard, never under them.
+- All of it returns when the keyboard closes, also with the back button, which leaves the focus in the field.
+- Known from the height of the page, not from the focus: the activity is `adjustResize` and Capacitor's `SystemBars` pads the window by the keyboard, so the WebView shrinks (`src/app/keyboard.ts`).
 
 #### Estimate from a Price list
 
 On Veřejně, once the Operator has a Price list valid on the date ([§4](#working-out-the-amount)). Prototype variant C, with Rated power kept in the form.
 
 - **Cards**, one per Price band, under `Pásmo: ceník PRE START, platí od 1. 12. 2025`. One tap selects. Each shows:
-  - its name and the resulting amount (`≈ 545,60 Kč`, `–` until known);
-  - its terms: `14 Kč/kWh · 30 min zdarma, pak 2 Kč/min`; without a minute fee `15 Kč/kWh · poplatek za minuty neuvádí`;
+  - its name and the resulting amount on one line (`≈ 545,60 Kč`, `–` until known);
+  - below, its terms: `14 Kč/kWh · 30 min zdarma, pak 2 Kč/min`; without a minute fee `15 Kč/kWh · poplatek za minuty neuvádí`;
   - over the free minutes also `z toho 4 min navíc = 8,00 Kč`.
 - **No Duration yet**: `Zadejte dobu: po 30 min se platí 2 Kč/min.` and a chip `do 30 min (zdarma)` that fills in the free minutes. Neither for a band without a minute fee.
+- **What's missing** (Duration, Price band, Price list) is said in the display. Under the cards it shows only while the display says something else, e.g. that the kWh are missing.
 - **`＋ Přidat prostoj (Kč)`** opens `Prostoj (Kč, nepovinné)`. Hints: PRE counts standing in its duration already, so only what the invoice adds on top; ČEZ charges 2 Kč/min from the 11th minute after charging ends. Not shown while an amount is entered or without a Price list.
 - **`Zaplaceno (Kč)`** may stay empty when there is an Estimate. An amount typed or read from a Receipt wins: no card is selected and the Session isn't an Estimate. Tapping a card clears it.
 - **No Price list**: `Ceník Ionity nemám. Zadejte částku.`; none valid on the date: `Pro 1. 10. 2026 ceník ČEZ nemám. Zadejte částku.`
@@ -350,29 +379,29 @@ On Veřejně, once the Operator has a Price list valid on the date ([§4](#worki
 
 Only on Veřejně in Zápis, not in the Session editor. Values are read by the rules in [§4](#reading-a-receipt).
 
-- `Vyplnit z dokladu:` and two buttons: **`Snímek nebo fotka`** (`accept="image/*"`) and **`PDF`** (`accept="application/pdf"`).
+- On top of the form, `Vyplnit z dokladu:` and two buttons side by side: **`Snímek nebo fotka`** (`accept="image/*"`) and **`PDF`** (`accept="application/pdf"`).
 - **ML Kit note** under them, collapsed: `Text čte Google ML Kit v telefonu`. Expanded: `Text čte Google ML Kit přímo v telefonu, doklad se nikam neodesílá. Služby Google Play při tom Googlu posílají anonymní statistiky použití.`
-- **While reading**: `Čtu doklad…`, an indeterminate progress bar and `Zrušit` in place of the buttons. Cancelling changes nothing in the form; a result that arrives later is dropped. Switching to Doma doesn't cancel; the values go into the Veřejně inputs.
-- **After reading**: `Zkontrolujte hodnoty podle dokladu.` above the buttons, and a note under each field. The wording of the "not on the Receipt" and "unclear" notes for the other fields is up to the implementation.
+- **While reading**: `Čtu doklad…`, a running cell bar and `Zrušit` in place of the buttons. Cancelling changes nothing in the form; a result that arrives later is dropped. Switching to Doma doesn't cancel; the values go into the Veřejně inputs.
+- **After reading**: `Zkontrolujte hodnoty podle dokladu.` above the buttons, and a note with an icon under each field ([icons](visual-language.md#icons)). The wording of the "not on the Receipt" and "unclear" notes for the other fields is up to the implementation.
 
   | Case | Text |
   |---|---|
-  | From the Receipt (Doba too) | `✓ Z dokladu` |
-  | From history | `↺ Podle posledního nabíjení na tomto místě` |
+  | From the Receipt (Doba too) | `Z dokladu` |
+  | From history | `Podle posledního nabíjení na tomto místě` |
   | The user typed something else | `Na dokladu je 409,47 Kč.` + `Použít` |
-  | Not on the Receipt | `○ Částka na dokladu není.`, and likewise for the other fields |
-  | Unclear | `○ Na dokladu je víc různých hodnot kWh.`, and likewise; `○ Doba na dokladu není jednoznačná.` |
-  | Amount in another currency | `○ Částka na dokladu není v Kč.` |
-  | Station not recognised | `○ Název stanice se nepodařilo poznat.` |
-  | Date in the future | `○ Datum na dokladu je v budoucnosti.` |
-  | kWh, Duration or amount with digits that can't be trusted | `○ Hodnotu kWh se nepodařilo spolehlivě přečíst.`, `○ Dobu se…`, `○ Částku se nepodařilo spolehlivě přečíst.` |
+  | Not on the Receipt | `Částka na dokladu není.`, and likewise for the other fields |
+  | Unclear | `Na dokladu je víc různých hodnot kWh.`, and likewise; `Doba na dokladu není jednoznačná.` |
+  | Amount in another currency | `Částka na dokladu není v Kč.` |
+  | Station not recognised | `Název stanice se nepodařilo poznat.` |
+  | Date in the future | `Datum na dokladu je v budoucnosti.` |
+  | kWh, Duration or amount with digits that can't be trusted | `Hodnotu kWh se nepodařilo spolehlivě přečíst.`, `Dobu se…`, `Částku se nepodařilo spolehlivě přečíst.` |
 
   - A note disappears once the user edits its field, and all of them after logging.
   - kWh goes into the form rounded to 2 dp (`18,9610` → `18,96`). A Rated power that isn't a quick pick selects `jiný` with the value.
 - **Typed values are kept**; `Použít` takes the Receipt's. A date still on today, or on the day the form was started, counts as not typed.
 - **Editing the Place** to one that doesn't match clears the Operator and Rated power filled in from history and not edited since, with their notes; typing a Place still never prefills.
 - **A second Receipt** first clears every value filled in by the previous one and not edited since, including those the new Receipt doesn't have. Typed and edited values stay. AC / DC is always the last Receipt's; editing the Operator or Rated power keeps it, as it may decide the band for a typed one.
-- **Failures** (`role="alert"`, the buttons stay). The form isn't changed:
+- **Failures**: an error line above the buttons (`role="alert"`), which stay. The form isn't changed:
 
   | Failure | Text |
   |---|---|
@@ -383,58 +412,58 @@ Only on Veřejně in Zápis, not in the Session editor. Values are read by the r
 
 ### 5.2 Měsíce
 
-- On top a big **current month card**:
+- On top the **current month**, with a thick line under it:
   - `<Měsíc RRRR> · tento měsíc`, Month total Kč large, total kWh under it.
-  - A Home / Public split bar (proportion by Kč).
-  - A table `Doma | kWh | Kč`, `Veřejně | kWh | Kč`.
+  - A cell bar with the Home / Public split (proportion by Kč).
+  - **Doma** and **Veřejně** side by side, each with its icon, amount and kWh.
   - Tap → month detail.
-  - Empty current month: `0,00 Kč`, `0,00 kWh`, grey empty bar, `Zatím žádné nabíjení.` instead of the table. When the month ends it moves into the list.
-- Below, other months with Sessions, newest first. Each row: month name; total kWh (muted) + Month total on the right; split bar; the same Doma / Veřejně table. A month with only one kind still shows both rows (`0,00`). Tap → month detail.
+  - Empty current month: `0,00 Kč`, `0,00 kWh`, unlit cells, `Zatím žádné nabíjení.` instead of the two blocks. When the month ends it moves among the tiles.
+- Below, other months with Sessions as tiles in two columns, newest first: month name, Month total, total kWh, cell bar, one line each for Doma and Veřejně with the amount only (no kWh, no icon). A month with only one kind still shows both (`0,00 Kč`). Tap → month detail.
 - No statuses, no Payment actions.
 - **Month detail** (full screen, back arrow):
-  - Summary card: `Celkem` Kč large, kWh, split bar, the same Doma / Veřejně table. Estimates count in like any other amount, without a mark.
-  - One chronological list of the month's Sessions (date, then `created`), each row with a coloured left stripe by kind (Home = accent, Public = second colour).
-    - Date line: date; Public rows add ` · ` and the Place, or `veřejně` when there's no Place. Cost on the right (`zdarma` for 0).
+  - The same summary as the current month, titled `Celkem`. Estimates count in like any other amount, without a mark.
+  - One chronological list of the month's Sessions (date, then `created`), each row with a square in the kind's colour with its icon.
+    - Date line: the date and ` · doma` / ` · veřejně`, then the marks `upraveno` (if `updated`) and `odhad`. Cost on the right (`zdarma` for 0, `≈` before an Estimate).
+    - The Place (bold) on its own line, when filled in.
     - Detail line:
       - Home pct: `20 → 80 % · 51,74 kWh · 4,03 Kč/kWh`
       - Home meter: `1250,5 → 1268,9 · 18,40 kWh · 4,03 Kč/kWh`
       - Home kwh: `51,74 kWh · 4,03 Kč/kWh`
-      - Public: `38,40 kWh · 9,50 Kč/kWh · Shell · 150 kW`; empty parts are left out (no Kč/kWh when free, no Operator / Rated power when not filled in). The Operator shows as stored, without countries. No trailing `· veřejně` (the kind is in the stripe and, without a Place, in the date line).
-      - An Estimate: `≈` before the cost, `odhad` at the end of the detail line.
-    - Note, and the "upraveno" marker if `updated`.
+      - Public: `38,40 kWh · 9,50 Kč/kWh · Shell · 150 kW`; empty parts are left out (no Kč/kWh when free, no Operator / Rated power when not filled in). The Operator shows as stored, without countries. The kind is not repeated here (it is in the date line).
+    - Note.
     - Tap → Session editor.
-  - `Vyúčtování`: full-width primary button sticky at the bottom; shares the **Statement** CSV ([§7](#7-statement-csv)). Hidden when the month has no Sessions.
+  - `Vyúčtování`: full-width primary button in the dock; shares the **Statement** CSV ([§7](#7-statement-csv)). Hidden when the month has no Sessions.
 
 ### 5.3 Session editor (full screen)
 
-- Header: back arrow (= Zrušit, discards changes) + "Uložit" (disabled while the input is invalid).
-- Card 1: **Doma / Veřejně** switch on top (as in Zápis), Datum, the kind's fields, Poznámka.
-  - Home: mode switch + the mode's inputs.
-  - Public: `Nabito (kWh)` + `Zaplaceno (Kč)` with the hint `0 = zdarma`, then the same `Místo (nepovinné)` / `Provozovatel` / `Výkon stanice` inputs as in Zápis (shared form), filled from the Session.
+- Header: back arrow (= Zrušit, discards changes) and `Nabíjení`. `Uložit` is in the dock.
+- **Pinned** as in Zápis: the **Doma / Veřejně** switch and the [display](#display) with the new amount and kWh. Under them the cost before the edit:
+  - `předtím 208,51 Kč`; after a kind change `předtím Doma 208,51 Kč`; for an Estimate `předtím ≈ 545,60 Kč`;
+  - `beze změny` when the cost stays the same.
+- The form of the selected kind as in Zápis (shared, same order of fields), without the Receipt block and the Battery line. With the keyboard open it behaves [as in Zápis](#keyboard-open).
+  - Public: the inputs are filled from the Session.
     - A Session's Operator not in the built-in list shows as selected in Vlastní (list expanded). A stored Rated power equal to a quick pick shows that chip; any other shows `jiný` with the value.
     - Suggestions and usage counts include all Sessions (the edited one included, with its stored values).
-  - Public, `Doba` (optional) next to `Nabito (kWh)`.
-  - Public, an **Estimate**: in place of `Zaplaceno (Kč)`
-    - its calculation: `38,40 kWh × 14 Kč + 4 min × 2 Kč = 545,60 Kč`, with the Price list and Price band;
-    - `Prostoj (Kč, nepovinné)`;
-    - `Částka z faktury (Kč)`, which replaces the Estimate on save;
-    - **`Odhad sedí`**, which confirms it on `Uložit`. It is a toggle: it clears an amount typed in `Částka z faktury (Kč)`, and is off again once anything the amount comes from changes.
+  - Public, an **Estimate**: a panel under the Price bands, and `Částka z faktury (Kč)` in place of `Zaplaceno (Kč)`
+    - The panel has the calculation `38,40 kWh × 14 Kč + 4 min × 2 Kč = 545,60 Kč`, its source (the Price list and Price band) and `Odhad sedí`.
+    - `Prostoj (Kč, nepovinné)` follows the panel.
+    - `Částka z faktury (Kč)` replaces the Estimate on save.
+    - **`Odhad sedí`** confirms the Estimate on `Uložit`. It is a toggle, inverted when on: it clears an amount typed in `Částka z faktury (Kč)`, and is off again once anything the amount comes from changes.
     - Changing the kWh, Duration or Idle amount recalculates from the stored `pricing`. Changing the Operator, Rated power or date takes the Price list valid on that date and selects the band again, as in Zápis; with no fit none is selected and the user taps one. Picking another band takes the Price list valid on the date too.
     - The band cards are the same as in Zápis. When the valid Price list no longer has the terms in `pricing`, the Estimate's band shows them marked `podle zápisu`. The title names the valid Price list, as the other cards carry its terms; without one it is `Pásmo: ceník PRE START, podle zápisu`.
   - Public, a confirmed Estimate looks like an entered amount. It keeps `pricing` and `idle` until the user changes the amount, which sets both to `null`. Changing anything else never recalculates the amount.
-- Card 2 `Platilo při zápisu`: price per kWh; in pct mode also capacity and losses. Home only, always visible and editable. Not filled from current Nastavení except by the prefill rules below.
-- Prefill rules:
+- Section `Platilo při zápisu`: price per kWh; in pct mode also capacity and losses. Home only, always visible and editable. Not filled from current Nastavení except by the prefill rules below.
+- Prefill rules (the notes are hints under their fields):
   - **Home → Public**: kWh prefilled from the Home calculation with the hint `Převzato z výpočtu Doma, zkontrolujte podle dokladu.`; amount empty (0 allowed) and required unless there is an Estimate, as in Zápis.
   - **Public → Home**: mode Odečet with the Public kWh; price from current Nastavení (and cap/loss from the Battery when switched to pct), with the note `Cena převzata z Nastavení` / `Cena, kapacita a ztráty převzaty z Nastavení`.
   - A Home Session switched to pct without a cap/loss snapshot takes them from the Battery: `Kapacita a ztráty převzaty z Nastavení`. The values stay editable.
   - Switching back within the same edit restores the earlier values.
   - Place, Operator, Rated power, Duration, Idle amount and the Estimate, like the Public amount: **Public → Home** keeps them in the editor draft (switching back within the same edit restores them; saved as Home they are dropped); **Home → Public** starts them empty (no prefill from anywhere).
-- Changing only Place / Operator / Rated power / Duration, or confirming an Estimate, is a change: Uložit enabled, `updated` set on save. The sticky panel and the save toast show cost only, so unless an Estimate is recalculated they behave as for any cost-neutral edit.
-- "Smazat nabíjení": two-step.
-- Sticky bottom panel, live while typing:
-  - Line 1 (bold): `Nabíjení: 208,51 → 243,29 Kč (60,37 kWh)`; on a kind change `Nabíjení: Doma 208,51 Kč → Veřejně 494,95 Kč (51,74 kWh)`. An Estimate is marked, on its side only: `Nabíjení: ≈ 545,60 Kč odhad → 512,30 Kč (38,40 kWh)`.
-  - One line per touched month: month name, only the kinds whose sum changes, then always Celkem: `Prosinec 2026 Doma 600,00 → 391,49 Kč · Veřejně 364,80 → 859,75 Kč · Celkem 964,80 → 1 251,24 Kč`.
-  - A date move to another month gives both months a line (old month first).
+- Changing only Place / Operator / Rated power / Duration, or confirming an Estimate, is a change: Uložit enabled, `updated` set on save. The display, the dock and the save toast show cost only, so unless an Estimate is recalculated they behave as for any cost-neutral edit.
+- `Smazat nabíjení` at the end of the form: two-step.
+- **Dock**, live while typing: the effect on each touched month, or the error line while the input is invalid; under it `Uložit`, disabled while the input is invalid.
+  - Per month its name, then a line per sum that changes (Doma, Veřejně), always Celkem: `Prosinec 2026`, `Doma 600,00 → 391,49 Kč`, `Veřejně 364,80 → 859,75 Kč`, `Celkem 964,80 → 1 251,24 Kč`.
+  - A date move to another month shows both months (old month first).
 - After saving: sets `updated`, returns to the month detail, toast `Uloženo · Prosinec 2026: Celkem 964,80 → 1 251,24 Kč` (month move: both months, comma separated).
 
 ### 5.4 Auta
@@ -443,47 +472,65 @@ Removed in v2 (tab, list, Car editor, delete rules). The Battery lives in Nastav
 
 ### 5.5 Nastavení
 
-- One card **Nabíjení doma**:
-  - `Cena za kWh` (Kč, včetně DPH) with the hint `Kolik platíte za 1 kWh v nízkém tarifu, včetně distribuce, poplatků a DPH. Stálé měsíční platby (jistič) nepočítejte.`
-  - A group `Baterie (jen pro zápis v procentech)` with `Kapacita baterie (kWh)` and `Ztráty při nabíjení (%)`.
+Three sections, **Nabíjení doma**, **Ceníky veřejného nabíjení** and **Záloha**, then the footer.
+
+- **Nabíjení doma**:
+  - `Cena za kWh` (Kč, včetně DPH), a large field, with the hint `Kolik platíte za 1 kWh v nízkém tarifu, včetně distribuce, poplatků a DPH. Stálé měsíční platby (jistič) nepočítejte.`
+  - A group `Baterie (jen pro zápis v procentech)` with `Kapacita baterie (kWh)` and `Ztráty při nabíjení (%)` side by side.
   - One shared **Uložit**, one note at the bottom: `Změna se týká jen nových nabíjení, zapsaná se nepřepočítají.`
-- Validation: price > 0 and ≤ 2 dp, capacity 1–200, losses 0–50, decimal comma accepted. Uložit disabled while invalid, error line above it. A valid price is required even when only the Battery changes.
+- Validation: price > 0 and ≤ 2 dp, capacity 1–200, losses 0–50, decimal comma accepted. Uložit disabled while invalid, error line above it (a plain hint until something is typed, so the first run doesn't open on an error); every invalid field is marked, not only the one in the error. A valid price is required even when only the Battery changes.
 - Toast lists what changed: `Uloženo: cena 4,03 → 4,20 Kč/kWh, ztráty 12 → 10 %`; `Beze změny` when nothing changed.
-- **Ceníky veřejného nabíjení** card:
-  - One row per Operator with a Price list: Operator and Plan, prices per kWh, validity, and an upcoming one (`Nový ceník od 1. 1. 2027`). Hint: `Ceníky jsou součástí appky a obnoví se s její novou verzí. Použije se ten, který platil v den nabíjení.`
+- **Ceníky veřejného nabíjení**:
+  - One row with a chevron per Operator with a Price list: Operator and Plan, prices per kWh, validity, and an upcoming one (`Nový ceník od 1. 1. 2027`). Hint: `Ceníky jsou součástí appky a obnoví se s její novou verzí. Použije se ten, který platil v den nabíjení.`
   - Tap → the **Operator's page** (full screen, back arrow):
     - `Váš tarif`: the Plans as chips, when there are more, each with its monthly fee (`GOLD · 150 Kč/měs.`), then the picked Plan's note and `V Zápisu se počítá s tímto tarifem. Měsíční poplatek se do ceny nabíjení nezapočítává.`
-    - The Plan's Price lists, newest first: validity, `platí teď` / `bude platit` / `už neplatí`, the Price bands with their terms. Night rates (`V noci 20:00–08:00: 10 Kč/kWh, 2 Kč/min`) with the note `Odhad počítá s denní sazbou.` The user's are marked `upraveno` (an edited bundled one) or `vlastní` (an added one).
-    - **`Upravit`** (full screen): price per kWh, free minutes and fee per minute of each Price band. Note: `Změna neovlivní už zapsaná nabíjení.` Validation: price > 0, fee ≥ 0, both ≤ 2 dp, free minutes a whole number ≥ 0; Uložit disabled while invalid, the error names the band.
+    - The Plan's Price lists, newest first, each a section: its validity as the title, the tag `platí teď` / `bude platit` / `už neplatí`, a row per Price band with its terms, the price on the right. Night rates (`V noci 20:00–08:00: 10 Kč/kWh, 2 Kč/min`) with the note `Odhad počítá s denní sazbou.` The user's are tagged `upraveno` (an edited bundled one) or `vlastní` (an added one).
+    - Under each Price list `Upravit`, and `Vrátit původní` or `Smazat` where they apply; `＋ Nový ceník od…` last.
+    - **`Upravit`** (full screen): a heading per Price band with three fields side by side (price per kWh, free minutes, fee per minute), `Uložit` in the dock. Note: `Změna neovlivní už zapsaná nabíjení.` Validation: price > 0, fee ≥ 0, both ≤ 2 dp, free minutes a whole number ≥ 0; Uložit disabled while invalid, the error names the band and shows in the dock, every invalid field is marked.
     - **`Vrátit původní`** on `upraveno`; two-step **`Smazat`** on `vlastní`.
     - **`＋ Nový ceník od…`**: a copy of the newest one with a new start, which must be later than the newest one's. The previous one ends the day before (or on its own `validTo` when earlier). Prefilled with tomorrow, or the first day it can start on.
-- **Záloha** card (prototype variant A), top to bottom:
-  1. **Status**: `Poslední záloha: 22. 12. 2026 14:05.` (`Zatím žádná automatická záloha.` before the first). When the last attempt failed, or the picked folder was found unavailable (also by the check at app start), a **warning box** shows in its place (below).
-  2. **Folder line**: `Složka pro zálohy: <name> (<where>)`.
+- **Záloha**, top to bottom:
+  1. **Status**, as label and value: `Poslední záloha`, `22. 12. 2026 14:05` (`Zatím žádná automatická záloha.` before the first). When the last attempt failed, or the picked folder was found unavailable (also by the check at app start), a **warning panel** shows in its place (below).
+  2. **Folder**, as label and value: `Složka pro zálohy`, `<name> (<where>)`.
      - `Dokumenty/Nabijeni (v telefonu)` for the default folder.
      - `<name> (v telefonu)` for a picked folder on the phone, `<name> (<provider label>)` otherwise, e.g. `Nabito zálohy (Disk Google)`. The name alone when the provider is unknown.
-  3. **Actions**:
-     - `Vybrat složku pro zálohy` (primary) on the default folder, `Změnit složku` on a picked one. Both run the pick flow ([§6](#6-backup-and-import)).
-     - Then "Sdílet zálohu" and "Obnovit ze zálohy", as before.
-     - In the two failing states that need a pick, the pick button sits in the warning box instead.
-  4. The **pick flow's panel** ([§6](#6-backup-and-import)) opens inside the card.
-  5. **Hint** (`card__hint`), the only nudge to opt in:
+  3. **Hint**, the only nudge to opt in:
      - Default folder, or a picked folder on the phone: `Po každé změně se data uloží jen do tohoto telefonu (<folder>). Při ztrátě nebo výměně telefonu by se ztratila; vyberte složku na Disku Google nebo jinde mimo telefon. Vytvořte pro zálohy vlastní podsložku.`
      - Picked folder elsewhere: `Po každé změně se data uloží do této složky. Nahrání mimo telefon zajišťuje aplikace <provider label>.` (without the second sentence when the provider is unknown).
-- **Warning box** (in place of the status, `role="alert"`). `<when>` is the failed attempt's time, `<last>` the last success, or `Zatím žádná záloha se nepovedla.`:
+  4. **Actions**, under each other:
+     - `Vybrat složku pro zálohy` (primary) on the default folder, `Změnit složku` on a picked one. Both run the pick flow ([§6](#6-backup-and-import)).
+     - Then "Sdílet zálohu" and "Obnovit ze zálohy".
+     - In the two failing states that need a pick, the pick button sits in the warning panel instead.
+  5. The **pick flow's panel** ([§6](#6-backup-and-import)) opens inside the section.
+- **Warning panel** (in place of the status, `role="alert"`). `<when>` is the failed attempt's time, `<last>` the last success, or `Zatím žádná záloha se nepovedla.`:
 
   | State | Text | Button |
   |---|---|---|
   | Default folder, write failed (incl. files from an earlier install) | **Zálohu se nedaří uložit (<when>).** Do složky Dokumenty/Nabijeni nejde zapisovat, nejspíš kvůli souborům z dřívější instalace. Vyberte složku pro zálohy (může to být i Dokumenty/Nabijeni). Data v aplikaci jsou uložená. | `Vybrat složku pro zálohy` |
   | Picked folder, **unavailable** | **Složka pro zálohy není dostupná.** Aplikace už nemá přístup ke složce <name> (<where>). Poslední záloha: <last>. Data v aplikaci jsou uložená. | `Vybrat složku znovu` |
   | Picked folder, **write failed** | **Poslední záloha se nepovedla (<when>).** Zkusí se znovu při další změně. Poslední záloha: <last>. Data v aplikaci jsou uložená. | none |
-- **Footer** below the cards (small, muted, centered), two lines:
+- **Footer** below the sections (small, muted, centered), two lines:
   - `Nabito · verze 1.1 (2)`: `versionName` and `versionCode` of the installed APK, read at runtime; `Nabito · vývojová verze` in the browser.
   - `Vytvořil jiricmi`.
 
+### 5.6 Launcher icon and start
+
+- **Icon**: one bold N whose diagonal has the kink of a lightning bolt, scaled to 0.86 on the 108 × 108 canvas. Black `#04170a` on green `#52cf72`, the same in light and dark. The themed (monochrome) icon is the same shape.
+- **System splash**: only the app's background colour, light or dark, with an empty icon.
+- **Charging intro**, 1.95 s, in the app over the already drawn Zápis: two lights trace N, it fills from the bottom with 0 → 100 % under it, then grows into the green display.
+- It plays when **all** of these hold, otherwise the app shows at once:
+  - a cold start (the page loads; not a switch of screens or a return from the background);
+  - it hasn't played yet on this calendar day (local time);
+  - the app starts on Zápis / Home;
+  - the stored data is readable and it isn't the **first run**;
+  - animations aren't turned off in the system (`prefers-reduced-motion`).
+- A tap anywhere, or the back button, ends it at once and does nothing else.
+- The day it last played is kept in Preferences next to the Backup status, never in the document or a Backup. If it can't be read or written, the app starts without the intro.
+- Whether it plays is a pure function in `src/core/`; drawing it isn't.
+
 ## 6. Backup and import
 
-- **Primary storage**: `@capacitor/preferences`, one key holding the whole `Doc` as JSON. Read whole, write whole on every change, every read/write in `try/catch`. The app works with empty or unreadable storage (unreadable → error banner and no automatic overwrite until the user restores or confirms starting empty).
+- **Primary storage**: `@capacitor/preferences`, one key holding the whole `Doc` as JSON. Read whole, write whole on every change, every read/write in `try/catch`. The app works with empty or unreadable storage (unreadable → red error banner on top of every screen, its panels opening inside it, and no automatic overwrite until the user restores or confirms starting empty).
 - **Not** WebView `localStorage`/IndexedDB (transient per Capacitor) and not SQLite.
 - **Migrations**: on every load (storage and import) run the chain v1 → v2 → … → current.
   - A higher `schemaVersion` than the app knows → rejected: "Záloha je z novější verze aplikace".
@@ -517,11 +564,12 @@ Removed in v2 (tab, list, Car editor, delete rules). The Battery lives in Nastav
   - After a failed write to a picked folder, `check(uri)` tells the two kinds apart:
     - **unavailable**: grant missing or revoked, folder deleted, provider uninstalled or signed out, device-to-device transfer. Only a new pick fixes it.
     - **write failed**: the folder looks fine, so the error is likely transient.
-  - On every failure: toast `Zálohu se nepodařilo uložit. Data v aplikaci jsou uložená.` and the warning box in the Záloha card ([§5.5](#55-nastavení)). No banner.
+  - On every failure: toast `Zálohu se nepodařilo uložit. Data v aplikaci jsou uložená.` and the warning panel in Záloha ([§5.5](#55-nastavení)). No banner.
   - **Retry** on every next change and **at app start** when the last attempt failed. No background job.
-  - **At app start** a picked folder is checked with `check(uri)` first. Unavailable (e.g. after device-to-device transfer) → flagged as **unavailable** (warning box, no failed-at time invented, no retry).
+  - **At app start** a picked folder is checked with `check(uri)` first. Unavailable (e.g. after device-to-device transfer) → flagged as **unavailable** (warning panel, no failed-at time invented, no retry).
   - A successful SAF write is a successful Backup. Uploading is the provider app's job and the app doesn't track it.
 - **On-demand Backup**: "Sdílet zálohu" writes the JSON to the cache and opens the system share sheet (`@capacitor/share`). Nothing goes to the Backup folder.
+- **Panels** of the pick flow and of Import: the file or folder as the subheading, label and value pairs, the warning, then the buttons.
 - **Pick flow** (`Vybrat složku pro zálohy` / `Změnit složku` / `Vybrat složku znovu`):
   1. `pick()`. Cancelled → nothing changes.
   2. Read `zaloha.json` from the picked folder (monthly files and pre-import copies are never offered here):
@@ -529,7 +577,7 @@ Removed in v2 (tab, list, Car editor, delete rules). The Battery lives in Nastav
      - **Same content** as the current document (compared without `savedAt`) → the same, no question.
      - **Valid, different, the app has Sessions** → choice panel:
        - Heading `Ve složce <name> už je záloha.`
-       - Two summaries side by side, `Záloha ve složce <name>` and `Data v aplikaci`. Each has `Uloženo <savedAt>` and the import preview list (Nabíjení with the Home / Public split, Období). The one with the later `savedAt` is tagged `novější`.
+       - Two summaries side by side, or under each other when they don't fit, `Záloha ve složce <name>` and `Data v aplikaci`. Each has `Uloženo <savedAt>` and the import preview list (Nabíjení with the Home / Public split, Období). The one with the later `savedAt` is tagged `novější`.
        - Text `Obnovit: data v aplikaci se nahradí zálohou. Přepsat: záloha ve složce se nahradí daty z aplikace.`
        - Buttons `Obnovit ze zálohy` (primary) / `Přepsat aktuálními daty` / `Zrušit`. No recommendation beyond the tag.
      - **Valid, first run** (no Sessions) → the Backup's preview only, with the text `Obnovit: data se načtou ze zálohy a aplikace do této složky začne zálohovat.` and the buttons `Obnovit` / `Zrušit`. No overwrite.
@@ -573,7 +621,7 @@ Removed in v2 (tab, list, Car editor, delete rules). The Battery lives in Nastav
 
 ## 8. Done when: automated tests (Vitest)
 
-Seams: domain core commands and queries through `src/core/index.ts` only.
+Seams: domain core commands and queries through `src/core/index.ts` only. Outside the core: the keyboard detection (case 64) and the CSP check.
 
 Calculations:
 
@@ -686,6 +734,16 @@ Price lists and Estimates (v4):
 61. Bundled Price lists: valid shape, Price lists of one Plan never overlap, every default Plan exists.
 62. Duration from a Receipt: `Doba`, `Trvání`, `50 min`, `O2:36:10`; start and end past midnight; contradictory → empty.
 
+Start:
+
+63. Whether the charging intro plays: the first start of the day → yes; a second start that day → no; the next day → yes; first run, unreadable data, animations off, a start elsewhere than Zápis / Home, an unreadable stored day → no.
+
+Keyboard:
+
+64. Whether the on-screen keyboard counts as open: once the page shrinks under a focused text field, not on focus alone; closed when the height returns, not on blur.
+
+Build checks: `check:csp` passes on the build, and fails on one with a `data:` asset (`scripts/check-csp.test.mjs`); `check:apk-permissions` and the notices check pass.
+
 Existing tests that build v2 documents or Public Sessions use the current shapes.
 
 Removed with their code (v1): invoice price tests, Car tests (add / edit / delete / name uniqueness / usage / last used), Payment and Outstanding tests (mark paid, Vyrovnat, cancel, payment date, statuses).
@@ -710,26 +768,26 @@ Checked by hand on the phone (Android 11+), results noted in the implementation 
 - [ ] `adb install -r` with the release key keeps the data (Preferences).
 - [ ] An existing v1 install updates via `adb install -r`: Sessions show as Doma with unchanged costs, the Battery has the last-used Car's capacity/losses.
 - [ ] Restoring an old v1 `zaloha-YYYY-MM.json` works.
-- [ ] An existing v2 install updates via `adb install -r`: Public Sessions show as before (`veřejně` in the date line, no Operator / Rated power), costs unchanged.
+- [ ] An existing v2 install updates via `adb install -r`: Public Sessions show `veřejně` in the date line and no Place, Operator or Rated power, costs unchanged.
 - [ ] Restoring a v2 `zaloha-YYYY-MM.json` works.
-- [ ] Place, Operator and Rated power chips wrap correctly at 360 px width; `Další…` expands without the form jumping.
+- [ ] At 360 px width Place chips wrap, Operator and Rated power chips scroll sideways with the selected one in view; `Další…` expands into wrapping groups.
 - [ ] Share sheet shares the `.json` Backup and the `.csv` Statement (FileProvider / cache path).
 - [ ] The CSV opens correctly in Czech Excel and Google Sheets (diacritics, columns, decimal comma).
 - [ ] `<input type=file>` opens the system picker in the Capacitor WebView.
 - [ ] Android back button behaves per [§5](#5-screens-and-navigation).
 - [ ] Dark/light mode follows the system.
-- [ ] Edge-to-edge: the tab bar and sticky panels aren't hidden under the system navigation bar / status bar.
+- [ ] Edge-to-edge: the tab bar, pinned display, dock and toasts aren't hidden under the system navigation bar / status bar.
 - [ ] Layout works at 360 px width.
 - [ ] Decimal keyboard on number fields and a comma is accepted.
 
 Backup folder:
 
-- [ ] An existing install (warning since 2026-12-14) updates via `adb install -r`: the Záloha card shows the default-folder warning. Picking `Documents/Nabijeni` shows the choice with the app's data tagged `novější`; `Přepsat aktuálními daty` makes Backups succeed again.
-- [ ] Picking a Drive subfolder: the Drive root and "My Drive" can't be picked, and the card hint asks for a subfolder. The folder line shows the provider label.
+- [ ] An existing install (warning since 2026-12-14) updates via `adb install -r`: Záloha shows the default-folder warning. Picking `Documents/Nabijeni` shows the choice with the app's data tagged `novější`; `Přepsat aktuálními daty` makes Backups succeed again.
+- [ ] Picking a Drive subfolder: the Drive root and "My Drive" can't be picked, and the hint asks for a subfolder. The folder line shows the provider label.
 - [ ] A change writes `zaloha.json` + the monthly file into the Drive folder, and they appear on drive.google.com. Overwrites keep one file (no `zaloha (1).json`).
 - [ ] A change made offline (airplane mode) counts as a successful Backup, and the file is uploaded once back online.
 - [ ] The grant survives `adb install -r`.
-- [ ] Reinstall: the first-run card → `Vybrat složku pro zálohy` → the Drive folder → preview → `Obnovit` restores the data and resumes the Backup into that folder. No `zaloha-pred-importem-…` appears there.
+- [ ] Reinstall: the first-run panel → `Vybrat složku pro zálohy` → the Drive folder → preview → `Obnovit` restores the data and resumes the Backup into that folder. No `zaloha-pred-importem-…` appears there.
 - [ ] Revoking access (deleting the Drive folder or signing out of Drive) → `Složka pro zálohy není dostupná` warning; `Vybrat složku znovu` fixes it; `Obnovit ze zálohy` is blocked meanwhile.
 - [ ] Device-to-device transfer to another phone (if one is available): the folder shows as unavailable; re-picking it with unchanged data asks nothing.
 - [ ] The release APK requests no permissions (`npm run check:apk-permissions`).
@@ -751,6 +809,22 @@ Price lists and Estimates:
 - [ ] An existing v3 install updates via `adb install -r`: Sessions and Month totals unchanged, no Estimates. Restoring a v3 `zaloha-YYYY-MM.json` works.
 - [ ] The Price band cards and the Operator's page fit at 360 px width.
 - [ ] **First PRE invoice**, compared with the Estimates. PRE bills until unplugging; unknown whether its app's `Doba` runs that long too (if not, Estimates can be too low) and how it rounds started minutes. Doesn't block the release.
+
+Look, in a browser at 360 px, light and dark:
+
+- [ ] Every screen and state matches [`visual-language.md`](visual-language.md); nothing overflows sideways.
+- [ ] Amounts of 10 000 Kč and more fit in the display (an Estimate too), tiles and rows.
+- [ ] No colour outside the table, no text under 14 px, no touch target under 48 px.
+- [ ] Every control can be reached and seen focused with a keyboard.
+
+Look and start, on the phone:
+
+- [ ] **Keyboard**: the WebView shrinks, the tab bar hides, the display is one line, the focused field is visible, in Zápis and in the editor.
+- [ ] System font at 130 %: nothing is cut off or overlaps.
+- [ ] Barlow shows from the first frame, Czech letters included.
+- [ ] Icon: normal, round and themed. Splash: no icon, no flash of another colour, light and dark.
+- [ ] **Intro**: smooth, ends exactly in the display, a tap skips it. A start without it isn't noticeably slower than in 1.4.
+- [ ] An update from 1.4 via `adb install -r` keeps the data and totals.
 
 ## Superseded parts of the brief and v1
 
@@ -774,17 +848,42 @@ Price lists and Estimates:
 | v1: Invoice price calculator in Nastavení | Removed; price hint text instead | [Map v2](https://github.com/jiricmi/car-battery-pricing/issues/49), [Car in Nastavení](https://github.com/jiricmi/car-battery-pricing/issues/53) |
 | v1: Statement with Auto column and `K úhradě` / `Zaplaceno dne` / `Rozdíl` rows | Druh column, Doma / Veřejně / Celkem rows | [Map v2](https://github.com/jiricmi/car-battery-pricing/issues/49) |
 | v2: Public Session = kWh + amount only | Optional Place, Operator and Rated power; schema v3 | [Map v3](https://github.com/jiricmi/car-battery-pricing/issues/68), [Place](https://github.com/jiricmi/car-battery-pricing/issues/72), [built-in Operator list](https://github.com/jiricmi/car-battery-pricing/issues/73), [document shape and migration](https://github.com/jiricmi/car-battery-pricing/issues/76) |
-| v2: month detail Public row ending with `· veřejně` | Date line with the Place (or `veřejně`), detail line with Operator and Rated power | [UI prototype](https://github.com/jiricmi/car-battery-pricing/issues/74) |
+| v2: month detail Public row ending with `· veřejně` | `veřejně` in the date line, the Place on its own line, detail line with Operator and Rated power | [UI prototype](https://github.com/jiricmi/car-battery-pricing/issues/74), [#157](https://github.com/jiricmi/car-battery-pricing/issues/157) |
 | v3: automatic Backup only to `Documents/Nabijeni`, lost with the phone; after a reinstall only import from the file picker | Backup folder picked once (Google Drive, the phone, anything the system picker offers), default `Documents/Nabijeni` until then; picking it restores the data | [Map: automatic Backup that survives losing the phone](https://github.com/jiricmi/car-battery-pricing/issues/88), [where the Backup is written](https://github.com/jiricmi/car-battery-pricing/issues/90), [restore from the Backup folder](https://github.com/jiricmi/car-battery-pricing/issues/97), [ADR 0003](adr/0003-no-network-access-apk-requests-no-permissions.md) |
-| v3: failed Backup toast `Zálohu do telefonu se nepodařilo uložit` and a permanent warning from an earlier install's files | Toast without "do telefonu"; warning box with a pick button that fixes it | [Unavailable Backup folder](https://github.com/jiricmi/car-battery-pricing/issues/95), [orphaned-file state](https://github.com/jiricmi/car-battery-pricing/issues/96), [Záloha card](https://github.com/jiricmi/car-battery-pricing/issues/98) |
+| v3: failed Backup toast `Zálohu do telefonu se nepodařilo uložit` and a permanent warning from an earlier install's files | Toast without "do telefonu"; warning panel with a pick button that fixes it | [Unavailable Backup folder](https://github.com/jiricmi/car-battery-pricing/issues/95), [orphaned-file state](https://github.com/jiricmi/car-battery-pricing/issues/96), [Záloha card](https://github.com/jiricmi/car-battery-pricing/issues/98) |
 | v3: Public Session details copied from the Receipt by hand | Optionally filled in from a screenshot, photo or PDF, checked by the user | [Map: prefill a Public Session from a Receipt](https://github.com/jiricmi/car-battery-pricing/issues/107), [OCR engine](https://github.com/jiricmi/car-battery-pricing/issues/112), [parser rules](https://github.com/jiricmi/car-battery-pricing/issues/113), [Zápis flow](https://github.com/jiricmi/car-battery-pricing/issues/114), [ADR 0003](adr/0003-no-network-access-apk-requests-no-permissions.md) |
 | v3: the amount of a Public Session is always entered | Worked out from the Operator's Price list as an Estimate when not entered; schema v4 | [Map: work out the amount from the Operator's price list](https://github.com/jiricmi/car-battery-pricing/issues/126), [Price list rules](https://github.com/jiricmi/car-battery-pricing/issues/130), [document shape and migration](https://github.com/jiricmi/car-battery-pricing/issues/132) |
 | v3: Place, Operator and Rated power never affect the cost | Operator and Rated power pick the Price list and Price band of an Estimate | [Price list rules](https://github.com/jiricmi/car-battery-pricing/issues/130), [prototype](https://github.com/jiricmi/car-battery-pricing/issues/131) |
 | v3: Public form starts with kWh and amount | Place, Operator and Rated power first, then kWh and Duration, the Price bands, the amount | [prototype](https://github.com/jiricmi/car-battery-pricing/issues/131) |
+| 1.4: plain look, system font, one accent and a second colour, cards | Own visual language: fixed colours, Barlow, display, sections | [Map: visual language of the app](https://github.com/jiricmi/car-battery-pricing/issues/146), [rules](https://github.com/jiricmi/car-battery-pricing/issues/151), [ADR 0006](adr/0006-own-colours-and-bundled-fonts.md) |
+| 1.4: Zápis preview `51,74 kWh × 4,03 Kč/kWh = 208,51 Kč`, `51,74 kWh za 494,95 Kč (9,57 Kč/kWh)` | The display: amount, kWh and price per kWh | [three directions](https://github.com/jiricmi/car-battery-pricing/issues/148), [#157](https://github.com/jiricmi/car-battery-pricing/issues/157) |
+| 1.4: hint linking to Nastavení when the price isn't set | A button in the display | [#157](https://github.com/jiricmi/car-battery-pricing/issues/157) |
+| 1.4: Doma form starts with Datum | The mode's inputs first, then Datum | [#157](https://github.com/jiricmi/car-battery-pricing/issues/157) |
+| 1.4: Operator and Rated power chips wrap | One row scrolling sideways; the expanded groups wrap | [#157](https://github.com/jiricmi/car-battery-pricing/issues/157) |
+| 1.4: `✓`, `↺`, `○` in Receipt notes, `←` in the header | Icons | [fonts and icons](https://github.com/jiricmi/car-battery-pricing/issues/147), [#157](https://github.com/jiricmi/car-battery-pricing/issues/157) |
+| 1.4: table `Doma / Veřejně · kWh · Kč`, months as rows | Two labelled blocks; month tiles, with only the amounts per kind | [remaining screens](https://github.com/jiricmi/car-battery-pricing/issues/149), [#157](https://github.com/jiricmi/car-battery-pricing/issues/157) |
+| 1.4: month detail with a coloured stripe, `veřejně` only without a Place, `odhad` at the end of the detail line | Icon square, `doma` / `veřejně` in every date line, the Place on its own line, `odhad` next to the date | [remaining screens](https://github.com/jiricmi/car-battery-pricing/issues/149), [#157](https://github.com/jiricmi/car-battery-pricing/issues/157) |
+| 1.4: editor with `Uložit` in the header and `Nabíjení: 208,51 → 243,29 Kč (60,37 kWh)` in the bottom panel | `Uložit` in the dock; the display with `předtím …` | [remaining screens](https://github.com/jiricmi/car-battery-pricing/issues/149), [#157](https://github.com/jiricmi/car-battery-pricing/issues/157) |
+| 1.4: Záloha hint below the buttons | Above them | [#157](https://github.com/jiricmi/car-battery-pricing/issues/157) |
+| 1.4: default start | New launcher icon, plain splash, charging intro on the first start of the day | [launcher icon and splash screen](https://github.com/jiricmi/car-battery-pricing/issues/150) |
 
 ## Open points resolved in this spec
 
 Gaps and contradictions found while assembling. Not decided on any ticket.
+
+### Redesign
+
+Settled while writing [#157](https://github.com/jiricmi/car-battery-pricing/issues/157) (decisions: [Map: visual language of the app](https://github.com/jiricmi/car-battery-pricing/issues/146)):
+
+1. The price per kWh stays visible in the display. The prototype dropped it, but the preview in 1.4 showed it and features stay.
+2. `doma` / `veřejně` is in every date line of the month detail. The prototype has only the icon there, and icons always come with text.
+3. No kind icon in month tiles: it doesn't fit next to the label and amount at 360 px. The label tells the kinds apart; kWh per kind is one tap away, in the month detail.
+4. Operator and Rated power chips scroll sideways as in the prototype, instead of wrapping. The expanded groups wrap.
+5. If the keyboard behaviour fails on the phone, the display isn't pinned while the keyboard is open and scrolls with the form.
+6. If the intro isn't smooth on the phone, the release goes out without it, with the plain splash.
+7. The back button skips the intro too, instead of leaving the app.
+8. Sizes in the prototype outside the type scale go to the nearest step, e.g. the current month 68 → 60.
+9. `check:csp` fails on `data:` assets, so fonts or icons blocked by the CSP can't ship unnoticed.
 
 ### Price lists
 

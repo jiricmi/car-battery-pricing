@@ -3,7 +3,7 @@
 // raw field strings plus what it is priced with (Price per kWh, and the
 // capacity and losses for pct mode); Public passes its kWh and
 // amount, or what the amount is worked out from (estimate.ts).
-import { rejected, rejectedOnCards, type Rejection } from "./command.ts";
+import { rejected, type Rejection } from "./command.ts";
 import type { PriceList, PublicDetails, PublicPricing, PublicSession, Session, Settings } from "./doc.ts";
 import { checkIdle, chosenBand, estimateBy, missingPriceListText, PICK_BAND, pricingBy, type CurrentKind } from "./estimate.ts";
 import { round2 } from "./money.ts";
@@ -91,31 +91,58 @@ export const PRICE_NOT_SET = "Nejdřív nastavte cenu za kWh";
 type Energy = { ok: true; kwh: number; fields: SessionModeFields } | { ok: false; error: string };
 
 function calculateEnergy(inputs: HomeInputs, snapshot: PricingSnapshot): Energy {
+  const problem = homeInputsProblem(inputs);
+  if (problem) return rejected(problem.error);
+  const number = (raw: string): number => parseDecimal(raw)!;
   switch (inputs.mode) {
     case "pct": {
-      if (isBlank(inputs.p1) || isBlank(inputs.p2)) return rejected("Zadejte procenta baterie před i po nabití.");
-      const p1 = parseDecimal(inputs.p1);
-      const p2 = parseDecimal(inputs.p2);
-      if (p1 === null || p2 === null) return rejected("Procenta musí být číslo, např. 20.");
-      if (p1 < 0 || p2 > 100) return rejected("Procenta musí být od 0 do 100.");
-      if (p2 <= p1) return rejected("Konečná procenta musí být větší než počáteční.");
+      const [p1, p2] = [number(inputs.p1), number(inputs.p2)];
       const kwh = round2(((p2 - p1) / 100) * snapshot.cap * (1 + snapshot.loss / 100));
       return { ok: true, kwh, fields: { mode: "pct", p1, p2, cap: snapshot.cap, loss: snapshot.loss } };
     }
-    case "kwh": {
-      const kwh = checkKwh(inputs.kwh);
-      return kwh.ok ? { ok: true, kwh: kwh.kwh, fields: { mode: "kwh" } } : kwh;
-    }
+    case "kwh":
+      return { ok: true, kwh: round2(number(inputs.kwh)), fields: { mode: "kwh" } };
     case "meter": {
-      if (isBlank(inputs.start) || isBlank(inputs.end)) return rejected("Zadejte stav elektroměru od i do.");
-      const start = parseDecimal(inputs.start);
-      const end = parseDecimal(inputs.end);
-      if (start === null || end === null) return rejected("Stav elektroměru musí být číslo, např. 1250,5.");
-      if (start < 0) return rejected("Stav elektroměru nemůže být záporný.");
-      if (end <= start) return rejected("Stav „do“ musí být větší než stav „od“.");
+      const [start, end] = [number(inputs.start), number(inputs.end)];
       return { ok: true, kwh: round2(end - start), fields: { mode: "meter", start, end } };
     }
   }
+}
+
+/** The fields of Home inputs. */
+export type HomeField = "p1" | "p2" | "kwh" | "start" | "end";
+
+/** What is wrong with a mode's inputs, Czech, and which fields; one that is only missing isn't among them. */
+export function homeInputsProblem(inputs: HomeInputs): { error: string; fields: HomeField[] } | null {
+  switch (inputs.mode) {
+    case "pct": {
+      if (isBlank(inputs.p1) || isBlank(inputs.p2)) return { error: "Zadejte procenta baterie před i po nabití.", fields: [] };
+      const p1 = parseDecimal(inputs.p1);
+      const p2 = parseDecimal(inputs.p2);
+      if (p1 === null || p2 === null) return { error: "Procenta musí být číslo, např. 20.", fields: where({ p1: p1 === null, p2: p2 === null }) };
+      if (p1 < 0 || p2 > 100) return { error: "Procenta musí být od 0 do 100.", fields: where({ p1: p1 < 0 || p1 > 100, p2: p2 < 0 || p2 > 100 }) };
+      if (p2 <= p1) return { error: "Konečná procenta musí být větší než počáteční.", fields: ["p2"] };
+      return null;
+    }
+    case "kwh": {
+      const kwh = checkKwh(inputs.kwh);
+      return kwh.ok ? null : { error: kwh.error, fields: where({ kwh: !isBlank(inputs.kwh) }) };
+    }
+    case "meter": {
+      if (isBlank(inputs.start) || isBlank(inputs.end)) return { error: "Zadejte stav elektroměru od i do.", fields: [] };
+      const start = parseDecimal(inputs.start);
+      const end = parseDecimal(inputs.end);
+      if (start === null || end === null) return { error: "Stav elektroměru musí být číslo, např. 1250,5.", fields: where({ start: start === null, end: end === null }) };
+      if (start < 0) return { error: "Stav elektroměru nemůže být záporný.", fields: ["start"] };
+      if (end <= start) return { error: "Stav „do“ musí být větší než stav „od“.", fields: ["end"] };
+      return null;
+    }
+  }
+}
+
+/** The fields marked true. */
+function where(wrong: Partial<Record<HomeField, boolean>>): HomeField[] {
+  return (Object.keys(wrong) as HomeField[]).filter((field) => wrong[field]);
 }
 
 /** kWh as typed (Odečet, Public): required, rounded to 2 dp, more than 0. */
@@ -179,13 +206,14 @@ export function calculatePublic(
   const { operator, power } = details;
   if (operator === "") return rejected(AMOUNT_MISSING);
   const { list, pricing } = pickPricing(settings, date, { operator, power, band: inputs.band, current: inputs.current }, edited);
-  if (pricing === null) return rejectedOnCards(list ? PICK_BAND : missingPriceListText(settings, operator, date));
+  if (pricing === null) return rejected(list ? PICK_BAND : missingPriceListText(settings, operator, date));
   const estimated = estimateBy(pricing, { kwh: kwh.kwh, duration: details.duration, idle: idle.idle });
   if (!estimated.ok) return estimated;
   return { ok: true, kwh: kwh.kwh, ...estimated.estimate, estimate: !(edited && inputs.confirmed), details };
 }
 
-function checkAmount(raw: string): { ok: true; amount: number } | { ok: false; error: string } {
+/** The amount paid as typed: not negative, at most 2 decimals. */
+export function checkAmount(raw: string): { ok: true; amount: number } | { ok: false; error: string } {
   const amount = parseDecimal(raw);
   if (amount === null) return rejected("Částka musí být číslo, např. 380.");
   if (amount < 0) return rejected("Částka nemůže být záporná.");

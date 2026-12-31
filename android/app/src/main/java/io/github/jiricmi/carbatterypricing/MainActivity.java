@@ -13,5 +13,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ReceiptOcrPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        // White until the page draws otherwise, a flash after the splash.
+        getBridge().getWebView().setBackgroundColor(getColor(R.color.splash_background));
     }
 }

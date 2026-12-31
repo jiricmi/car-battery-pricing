@@ -1,0 +1,108 @@
+/* The display (session-display.ts), joined to the switch above it. */
+.display {
+  --focus: var(--on-kind);
+  --cell: color-mix(in srgb, var(--on-kind) 18%, transparent);
+  --cell-dimmed: color-mix(in srgb, var(--on-kind) 50%, transparent);
+  --cell-lit: var(--on-kind);
+  --cell-over: var(--warn-on-kind);
+  --on-kind: var(--on-home);
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-16) var(--space-12);
+  background: var(--home);
+  color: var(--on-kind);
+  transition: background-color var(--fade), color var(--fade);
+}
+
+.display[data-kind="public"] {
+  --on-kind: var(--on-public);
+  background: var(--public);
+}
+
+.display__result {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* `odhad` moves under the amount when it doesn't fit next to it. */
+.display__figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-12);
+}
+
+/* 60 px, less only when a long amount or a large system font wouldn't fit. */
+.display__figure .amount {
+  --amount-size: min(var(--type-60), 100cqi / (var(--amount-length) * 0.5));
+}
+
+.display__line {
+  font-family: var(--font-condensed);
+  font-size: var(--type-21);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.display__line span {
+  white-space: nowrap;
+}
+
+/* It may break before the separator. */
+.display__line .display__more {
+  white-space: normal;
+}
+
+/* A sentence, unlike the numbers. */
+.display__line--problem span {
+  white-space: normal;
+}
+
+.display .button {
+  --fill: var(--on-kind);
+  justify-self: start;
+  color: var(--home);
+}
+
+/* One line while the keyboard is open (keyboard.ts): the amount and the kWh,
+   or what's wrong or missing. All of it returns with the keyboard closed. */
+:root[data-keyboard="open"] :is(.pinned > .kind-switch, .display > .cell-bar, .display > .button, .display__more, .display__previous) {
+  display: none;
+}
+
+:root[data-keyboard="open"] .display {
+  padding-block: var(--space-8);
+}
+
+:root[data-keyboard="open"] .display__result {
+  /* `odhad` moves under the amount, a huge number of kWh breaks before its unit. */
+  grid-template-columns: minmax(0, 1fr) fit-content(40%);
+  align-items: center;
+  gap: var(--space-12);
+}
+
+/* The sentence gets the rest of the width. */
+:root[data-keyboard="open"] .display__result:has(.display__line--problem) {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+/* Leaves room for the kWh next to it. */
+:root[data-keyboard="open"] .display__figure .amount {
+  --amount-size: min(var(--type-34), 55cqi / (var(--amount-length) * 0.5));
+}
+
+:root[data-keyboard="open"] .display__line {
+  text-align: end;
+}
+
+:root[data-keyboard="open"] .display__line span {
+  white-space: normal;
+}
+
+:root[data-keyboard="open"] .display__line--problem {
+  font-family: var(--font-text);
+  font-size: var(--type-16);
+  font-weight: 600;
+  text-align: start;
+}

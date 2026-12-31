@@ -1,5 +1,9 @@
+import "./tab-bar.css";
+import { setActionColour } from "./action-colour.ts";
+import { bottomBar } from "./bottom-bar.ts";
 import type { AppController } from "./controller.ts";
 import { h } from "./dom.ts";
+import { icon } from "./icon.ts";
 import { releaseAbandonedPick } from "./pick-backup-folder.ts";
 import {
   back,
@@ -34,12 +38,12 @@ export function startShell({ root, tabs, onExit, app }: ShellOptions): Navigator
 
   const banner = h("div", { class: "banner-slot" });
   const content = h("main", { class: "content" });
-  const tabBar = h("nav", { class: "tab-bar", "aria-label": "Hlavní navigace" });
+  const tabBar = bottomBar(h("nav", { class: "tab-bar", "aria-label": "Hlavní navigace" }));
   root.replaceChildren(banner, content, tabBar);
 
   const tabButtons = new Map<Tab, HTMLButtonElement>();
   for (const screen of tabs) {
-    const button = h("button", { class: "tab-bar__tab", type: "button" }, screen.label);
+    const button = h("button", { class: "tab-bar__tab", type: "button" }, icon(screen.icon), screen.label);
     button.addEventListener("click", () => nav.selectTab(screen.tab));
     tabButtons.set(screen.tab, button);
     tabBar.append(button);
@@ -72,6 +76,8 @@ export function startShell({ root, tabs, onExit, app }: ShellOptions): Navigator
     const page = currentRoute(state);
     const screen = page ?? tabs.find((candidate) => candidate.tab === state.tab);
     banner.replaceChildren(storageBanner(app) ?? "");
+    // The screen may switch it to Public.
+    setActionColour("home");
     content.replaceChildren(screen ? screen.render(ctx) : "");
     // A pick flow's choice panel dropped by this render gives up its grant.
     void releaseAbandonedPick();

@@ -1,0 +1,35 @@
+/* Header of a full-screen page (page-header.ts). */
+.page-header {
+  position: sticky;
+  top: var(--inset-top);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--page-header-height);
+  padding: var(--space-4) var(--space-16) var(--space-4) var(--space-4);
+  background: var(--bg);
+}
+
+.page-header__back {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--touch);
+  height: var(--touch);
+}
+
+.page-header__title {
+  flex: 1;
+  min-width: 0;
+}
+
+.page-header__actions {
+  display: flex;
+  gap: var(--space-8);
+}
+
+.page-header__actions .button {
+  width: auto;
+  min-height: var(--touch);
+}

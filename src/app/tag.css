@@ -1,0 +1,28 @@
+/* Small marks next to a text (tag.ts). */
+.tag,
+.estimate-mark {
+  display: inline-block;
+  padding: 0 var(--space-8);
+  font-family: var(--font-text);
+  font-size: var(--type-14);
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  vertical-align: middle;
+  justify-self: start;
+}
+
+.tag {
+  background: var(--control);
+  color: var(--text);
+}
+
+.tag--current {
+  background: var(--home);
+  color: var(--on-home);
+}
+
+/* In the current text colour, so it works on every fill. */
+.estimate-mark {
+  border: 1.5px solid;
+}

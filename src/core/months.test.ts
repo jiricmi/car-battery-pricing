@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  barCells,
   emptyPublicDetails,
   listMonths,
   loadDocument,
@@ -8,6 +9,7 @@ import {
   formatDay,
   formatMonth,
   monthDetail,
+  monthSplit,
   saveHomeCharging,
   type CommandContext,
   type CommandResult,
@@ -123,10 +125,10 @@ describe("month detail", () => {
 
     const detail = monthDetail(doc, "2026-11");
 
-    expect(detail.sessions.map(({ id: _id, session: _session, ...row }) => row)).toEqual([
-      { date: "2026-11-02", dateLine: "2. 11. 2026", kind: "home", detail: "12,50 kWh · 4,03 Kč/kWh", cost: expect.closeTo(50.375, 9), costText: "50,38 Kč", note: "", edited: false },
-      { date: "2026-11-30", dateLine: "30. 11. 2026", kind: "home", detail: "1250,5 → 1268,9 · 18,40 kWh · 4,03 Kč/kWh", cost: expect.closeTo(74.152, 9), costText: "74,15 Kč", note: "", edited: false },
-      { date: "2026-11-30", dateLine: "30. 11. 2026", kind: "home", detail: "20 → 80 % · 51,74 kWh · 4,03 Kč/kWh", cost: expect.closeTo(208.5122, 9), costText: "208,51 Kč", note: "přes noc", edited: false },
+    expect(detail.sessions.map(({ id: _id, ...row }) => row)).toEqual([
+      { date: "2026-11-02", day: "2. 11. 2026", kindText: "doma", kind: "home", place: "", detail: "12,50 kWh · 4,03 Kč/kWh", cost: expect.closeTo(50.375, 9), costText: "50,38 Kč", note: "", edited: false, estimate: false },
+      { date: "2026-11-30", day: "30. 11. 2026", kindText: "doma", kind: "home", place: "", detail: "1250,5 → 1268,9 · 18,40 kWh · 4,03 Kč/kWh", cost: expect.closeTo(74.152, 9), costText: "74,15 Kč", note: "", edited: false, estimate: false },
+      { date: "2026-11-30", day: "30. 11. 2026", kindText: "doma", kind: "home", place: "", detail: "20 → 80 % · 51,74 kWh · 4,03 Kč/kWh", cost: expect.closeTo(208.5122, 9), costText: "208,51 Kč", note: "přes noc", edited: false, estimate: false },
     ]);
     expect(detail).toEqual({
       month: "2026-11",
@@ -138,23 +140,25 @@ describe("month detail", () => {
     });
   });
 
-  it("shows a Public Session with its effective price, and a free one as zdarma; veřejně in the date line without a Place", () => {
+  it("shows a Public Session with its effective price, and a free one as zdarma", () => {
     let doc = docWithPrice("4,03");
     doc = log(doc, new Date(2026, 11, 1), { date: "2026-11-10", note: "Ionity", inputs: { kind: "public", kwh: "38,40", amount: "364,80", details: emptyPublicDetails() } });
     doc = log(doc, new Date(2026, 11, 1), { date: "2026-11-11", note: "", inputs: { kind: "public", kwh: "20", amount: "0", details: emptyPublicDetails() } });
 
-    expect(monthDetail(doc, "2026-11").sessions.map(({ id: _id, session: _session, ...row }) => row)).toEqual([
-      { date: "2026-11-10", dateLine: "10. 11. 2026 · veřejně", kind: "public", detail: "38,40 kWh · 9,50 Kč/kWh", cost: 364.8, costText: "364,80 Kč", note: "Ionity", edited: false },
-      { date: "2026-11-11", dateLine: "11. 11. 2026 · veřejně", kind: "public", detail: "20,00 kWh", cost: 0, costText: "zdarma", note: "", edited: false },
+    expect(monthDetail(doc, "2026-11").sessions.map(({ id: _id, ...row }) => row)).toEqual([
+      { date: "2026-11-10", day: "10. 11. 2026", kindText: "veřejně", kind: "public", place: "", detail: "38,40 kWh · 9,50 Kč/kWh", cost: 364.8, costText: "364,80 Kč", note: "Ionity", edited: false, estimate: false },
+      { date: "2026-11-11", day: "11. 11. 2026", kindText: "veřejně", kind: "public", place: "", detail: "20,00 kWh", cost: 0, costText: "zdarma", note: "", edited: false, estimate: false },
     ]);
   });
 
-  it("shows the Place of a Public Session in the date line", () => {
+  it("shows the Place of a Public Session on its own, not in the date or detail line", () => {
     const at = { kind: "public" as const, kwh: "38,40", amount: "364,80", details: { ...emptyPublicDetails(), place: "Humpolec, Shell u D1" } };
     const doc = log(docWithPrice("4,03"), new Date(2026, 11, 1), { date: "2026-11-10", note: "", inputs: at });
 
     expect(monthDetail(doc, "2026-11").sessions[0]).toMatchObject({
-      dateLine: "10. 11. 2026 · Humpolec, Shell u D1",
+      day: "10. 11. 2026",
+      kindText: "veřejně",
+      place: "Humpolec, Shell u D1",
       detail: "38,40 kWh · 9,50 Kč/kWh",
     });
   });
@@ -218,6 +222,38 @@ describe("Month total with Home and Public Sessions (spec case 12)", () => {
     expect(home).toEqual({ kwh: 51.74, cost: expect.closeTo(208.5122, 9) });
     expect(formatCost(home.cost)).toBe("208,51 Kč");
     expect(publicSum).toEqual({ kwh: 38.4, cost: 364.8 });
+  });
+});
+
+describe("a month's cell bar", () => {
+  /** The 14 cells of a tile: "H" Home, "P" Public, "." unlit. */
+  function cells(home: number, publicAmounts: number[]): string {
+    let doc = docWithPrice("1");
+    if (home > 0) doc = logKwh(doc, "2026-11-05", String(home));
+    for (const amount of publicAmounts) {
+      doc = apply(logSession(doc, { date: "2026-11-20", note: "", inputs: { kind: "public", kwh: "10", amount: String(amount), details: emptyPublicDetails() } }, testContext()));
+    }
+    return barCells(14, monthSplit(monthDetail(doc, "2026-11"))).map((look) => (look === null ? "." : look === "home" ? "H" : "P")).join("");
+  }
+
+  it("splits Home and Public by Kč, Home first", () => {
+    expect(cells(100, [100])).toBe("HHHHHHHPPPPPPP");
+    expect(cells(200, [500])).toBe("HHHHPPPPPPPPPP");
+  });
+
+  it("is of one kind when the other one costs nothing", () => {
+    expect(cells(100, [])).toBe("HHHHHHHHHHHHHH");
+    expect(cells(0, [100])).toBe("PPPPPPPPPPPPPP");
+    expect(cells(0, [0])).toBe("PPPPPPPPPPPPPP");
+  });
+
+  it("shows a tiny share by one cell", () => {
+    expect(cells(1, [10000])).toBe("HPPPPPPPPPPPPP");
+    expect(cells(1000, [0.5])).toBe("HHHHHHHHHHHHHP");
+  });
+
+  it("is unlit without Sessions", () => {
+    expect(cells(0, [])).toBe("..............");
   });
 });
 

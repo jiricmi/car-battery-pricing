@@ -67,13 +67,3 @@ export function homeDraftInputs(draft: SessionModeDraft): HomeInputs {
       return { mode: "meter", start: draft.start, end: draft.end };
   }
 }
-
-/**
- * True while none of the active kind's (mode's) required fields has been
- * filled in; the optional Public details don't count.
- */
-export function isUntouched(draft: SessionModeDraft): boolean {
-  const { mode: _mode, ...homeFields } = homeDraftInputs(draft);
-  const required: string[] = draft.kind === "public" ? [draft.publicKwh, draft.amount] : Object.values(homeFields);
-  return required.every((value) => value.trim() === "");
-}

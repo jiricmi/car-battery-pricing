@@ -1,0 +1,34 @@
+/* A raised block (panel.ts): first run, Restore, the pick flow, warnings. */
+.panel {
+  --control: var(--bg);
+  --focus: var(--text);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-12);
+  padding: var(--space-16);
+  background: var(--raised);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+/* On an already raised or red block it stands out by the background colour. */
+.panel .panel,
+.banner .panel {
+  --control: var(--raised);
+  background: var(--bg);
+}
+
+/* What went wrong (warningTitle), in the text colour: red is for errors only. */
+.warning-title {
+  display: flex;
+  gap: var(--space-8);
+}
+
+/* Centred on the first line. */
+.warning-title > .icon {
+  height: 1lh;
+}
+
+.panel h2 {
+  font-size: var(--type-21);
+}

@@ -38,10 +38,11 @@ The APK requests no Android permissions, so it has no network access. Reading a 
 
 ## Code layout
 
-- `src/core/`: the domain core. Pure TypeScript, no DOM, no Capacitor; the only automatically tested module. Import it only through `src/core/index.ts`. The bundled price lists are in `src/core/price-lists.json`. Every change is a command in `src/core/commands/` (`(doc, rawInput, ctx) → { ok, doc } | { ok: false, error }`, never mutating); "now" and the ID generator come in through `ctx`.
+- `src/core/`: the domain core. Pure TypeScript, no DOM, no Capacitor; the main automatically tested module. Import it only through `src/core/index.ts`. The bundled price lists are in `src/core/price-lists.json`. Every change is a command in `src/core/commands/` (`(doc, rawInput, ctx) → { ok, doc } | { ok: false, error }`, never mutating); "now" and the ID generator come in through `ctx`.
 - `src/adapters/`: thin wrappers around Capacitor plugins (back button, Preferences storage, Backup files and the share sheet in `files.ts`, Backup status and folder, the Backup folder plugin and its web stand-in in `backup-folder*.ts`, the Receipt OCR plugin and its web stand-in in `receipt-ocr*.ts`).
 - `src/screens/`: the tab screens and full-screen pages. They read `ctx.app.doc` and change it only through `ctx.app.apply(command, input)`.
 - `src/app/`: the shell (navigation stack, bottom tab bar), the app controller (load, apply command → persist → after-persist hooks → re-render), toasts and shared DOM helpers and styles. Destructive actions use `twoStepButton({ label, onConfirm })` from `src/app/two-step-button.ts`, never `confirm()`.
+- Tests sit next to what they cover: the core's in `src/core/`, outside it only `src/app/keyboard-state.test.ts` (when the on-screen keyboard counts as open) and `scripts/check-csp.test.mjs` (the CSP check on sample builds). Everything else is checked by hand.
 - `android/`: the generated Capacitor Android project. Exception: launcher icon and splash resources under `android/app/src/main/res/` are hand-maintained, not generated (see [Launcher icon](#launcher-icon)).
 
 ### Backup
@@ -50,7 +51,7 @@ After every change the after-persist hook in `src/app/auto-backup.ts` writes the
 
 The picked folder is reached through a small local Capacitor plugin (Java, under `android/app/src/main/java/`) for the Storage Access Framework: `pick()` (`ACTION_OPEN_DOCUMENT_TREE` with a persistable read + write grant), `check(uri)`, `read(uri, name)`, `write(uri, name, text)` and `release(uri)`. It adds no Android permission; `npm run check:apk-permissions` catches it if it ever does. In `npm run dev` a web stand-in simulates the folder.
 
-File names come from the core (`automaticBackupFiles`, `preImportBackupFile`, `sharedBackupFile`); write any of them to the Backup folder with `writeToBackupFolder(name, text)` from `src/app/auto-backup.ts` (which routes through `writeBackupFile` in `src/adapters/files.ts`). The picked folder (tree URI, display name, where it is) lives in Preferences under `backup.folder`, next to the Backup status (`backup.lastSuccessAt` / `backup.failedAt`, and for a picked folder `backup.failureKind`: `unavailable` or `write-failed`, from `check(uri)` after the failed write), never in the document. A reinstall wipes it with the grant, so the app starts on the default folder again. A failed write only warns (toast + a warning box in Nastavení) and is retried on the next change and at app start. At app start a picked folder is checked first; unavailable (e.g. after device-to-device transfer) is flagged as `unavailable` so the card asks for a new pick. In `npm run dev` the default-folder files land in the browser's IndexedDB and "Sdílet zálohu" downloads the file instead of opening a share sheet.
+File names come from the core (`automaticBackupFiles`, `preImportBackupFile`, `sharedBackupFile`); write any of them to the Backup folder with `writeToBackupFolder(name, text)` from `src/app/auto-backup.ts` (which routes through `writeBackupFile` in `src/adapters/files.ts`). The picked folder (tree URI, display name, where it is) lives in Preferences under `backup.folder`, next to the Backup status (`backup.lastSuccessAt` / `backup.failedAt`, and for a picked folder `backup.failureKind`: `unavailable` or `write-failed`, from `check(uri)` after the failed write), never in the document. A reinstall wipes it with the grant, so the app starts on the default folder again. A failed write only warns (toast + a warning panel in Nastavení) and is retried on the next change and at app start. At app start a picked folder is checked first; unavailable (e.g. after device-to-device transfer) is flagged as `unavailable` so the panel asks for a new pick. In `npm run dev` the default-folder files land in the browser's IndexedDB and "Sdílet zálohu" downloads the file instead of opening a share sheet.
 
 "Obnovit ze zálohy" (`src/app/restore.ts`; in Nastavení, on Zápis at first run as "Obnovit ze souboru", and in the unreadable-storage banner) picks a file, previews it (`backupSummary`) and on confirm runs `app.replace(restoreBackup, { text }, keepCopy)`: the current data (or the unreadable stored text) goes to `zaloha-pred-importem-….json` in the Backup folder first, unless there's nothing to lose (the default document), and if that copy fails nothing is replaced. The document is always replaced, never merged. It is blocked while a picked folder is unavailable. `app.replace` is the only change allowed while stored data is unreadable; the banner's "Začít s prázdnými daty" uses it with `startEmpty`.
 
@@ -92,7 +93,7 @@ Open the printed URL. Use the browser's device toolbar with a 360 px wide viewpo
 ## Tests and typecheck
 
 ```sh
-npm test              # Vitest, domain core in plain Node
+npm test              # Vitest in plain Node: the domain core, keyboard detection, the CSP check
 npm run test:watch
 npm run typecheck     # tsc, plus a check that src/core imports neither the DOM nor Capacitor
 npm run build         # typecheck, then vite build into dist/
@@ -194,10 +195,14 @@ adb install -r android/app/build/outputs/apk/release/app-release.apk
 
 The icon is a vector-only adaptive icon (minSdk 26, so no PNG launcher icons). Hand-written sources under `android/app/src/main/res/`, nothing generated:
 
-- `drawable/ic_launcher_foreground.xml`: battery with lightning bolt, white. Also used as the themed-icon (monochrome) layer on Android 13+, tinted by the system
-- `values/ic_launcher_background.xml`: background colour `ic_launcher_background`, matching `--accent` (light) in `src/style.css`
+- `drawable/ic_launcher_foreground.xml`: one bold N whose diagonal has the kink of a lightning bolt, scaled to 0.86, `#04170a`. Also used as the themed-icon (monochrome) layer on Android 13+, tinted by the system
+- `values/ic_launcher_background.xml`: background colour `ic_launcher_background`, `#52cf72`, the same in light and dark
 - `mipmap-anydpi-v26/ic_launcher.xml` and `ic_launcher_round.xml`: wire the layers together
 
 The vectors use a 108 dp canvas. Launchers mask it to various shapes, so only the centred 66 dp safe zone (circle of radius 33 around 54,54) is always visible: keep the motif inside it.
 
-Splash: the launch theme (`AppTheme.NoActionBarLaunch` in `values/styles.xml`) uses colour `splash_background`, defined in `values/splash_background.xml` (light) and `values-night/splash_background.xml` (dark), matching `--bg` in `src/style.css`. On Android 12+ the theme explicitly sets the launcher icon (`windowSplashScreenAnimatedIcon`), shown on that colour; Android 8–11 shows the plain colour.
+The charging intro draws the same N; its outline is in `src/app/intro.ts`, so change both.
+
+Splash: only the app's background colour. The launch theme (`AppTheme.NoActionBarLaunch` in `values/styles.xml`) uses colour `splash_background`, defined in `values/splash_background.xml` (light) and `values-night/splash_background.xml` (dark), matching `--bg` in `src/style.css`. On Android 12+ the theme sets an empty icon (`drawable/splash_icon_empty.xml`), as the system would show the launcher icon; Android 8–11 shows the plain colour. The window and the WebView (`MainActivity.java`) have the same colour until the page draws.
+
+On the first start of the day the app then plays the charging intro (`src/app/intro.ts`, when: `src/core/intro.ts`, [spec §5.6](docs/spec.md#56-launcher-icon-and-start)). The day it last played is in Preferences under `intro.lastPlayed`. To see it again in `npm run dev`, delete `CapacitorStorage.intro.lastPlayed` from the browser's localStorage; it needs at least one Session.

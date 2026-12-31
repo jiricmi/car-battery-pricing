@@ -1,0 +1,77 @@
+/* Cells (cell-bar.ts). A filled block such as the display sets its own --cell-* colours. */
+.cell-bar {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.cell-bar__cells {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 18px;
+}
+
+.cell-bar__cell {
+  flex: 1;
+  height: 100%;
+  background: var(--cell, var(--line));
+  transition: background-color 200ms;
+}
+
+.cell-bar__cell--dimmed {
+  background: var(--cell-dimmed, var(--muted));
+}
+
+.cell-bar__cell--lit {
+  background: var(--cell-lit, var(--action));
+}
+
+.cell-bar__cell--over {
+  background: var(--cell-over, var(--warn));
+}
+
+.cell-bar__cell--home {
+  background: var(--home);
+}
+
+/* Lower too, so the kinds aren't told apart by colour alone. */
+.cell-bar__cell--public {
+  height: 60%;
+  background: var(--public);
+}
+
+/* Its delay comes from cell-bar.ts. Without animations the cells stay unlit. */
+.cell-bar__cell--running {
+  animation: cell-running 1.6s linear infinite;
+}
+
+@keyframes cell-running {
+  0%,
+  45%,
+  100% {
+    background: var(--cell, var(--line));
+  }
+
+  15% {
+    background: var(--cell-lit, var(--action));
+  }
+}
+
+.cell-bar__labels {
+  display: flex;
+  font-size: var(--type-14);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.cell-bar__label {
+  white-space: nowrap;
+}
+
+.cell-bar__label ~ .cell-bar__label {
+  margin-left: var(--space-8);
+}
+
+.cell-bar__label--over {
+  color: var(--cell-over, var(--warn));
+}

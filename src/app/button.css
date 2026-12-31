@@ -1,0 +1,55 @@
+/* Buttons (button.ts). Two-step delete: two-step-button.css. */
+.button {
+  --fill: var(--control);
+  min-height: var(--touch);
+  padding: var(--space-8) var(--space-16);
+  color: var(--text);
+  font-family: var(--font-condensed);
+  font-size: var(--type-21);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.button--primary {
+  --fill: var(--action);
+  width: 100%;
+  min-height: 56px;
+  color: var(--on-action);
+}
+
+:root[data-keyboard="open"] .button--primary {
+  min-height: var(--touch);
+}
+
+/* A toggle that is on. */
+.button[aria-pressed="true"] {
+  --fill: var(--text);
+  color: var(--on-selected);
+}
+
+.button:disabled {
+  --fill: var(--control);
+  color: var(--muted);
+}
+
+.link {
+  min-width: var(--touch);
+  min-height: var(--touch);
+  color: var(--action);
+  font-weight: 600;
+  text-align: start;
+}
+
+/* Buttons under each other, all full width. */
+.button-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+}
+
+/* Buttons next to each other, as they fit. */
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}

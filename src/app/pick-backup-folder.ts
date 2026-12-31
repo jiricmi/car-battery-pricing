@@ -19,8 +19,11 @@ import {
 } from "../core/index.ts";
 import { backupFolder, FOLDER_NOT_SAVED, restoreIntoBackupFolder, useBackupFolder } from "./auto-backup.ts";
 import type { AppController } from "./controller.ts";
+import { button as plainButton, buttonStack } from "./button.ts";
 import { h } from "./dom.ts";
+import { panel as raisedPanel } from "./panel.ts";
 import { keepPreImportCopy, rejection, savedAt, summaryList, type ActionWithPanel } from "./restore.ts";
+import { tag } from "./tag.ts";
 import { showToast } from "./toast.ts";
 
 export type PickFolderOptions = {
@@ -62,7 +65,7 @@ export function pickBackupFolder(app: AppController, { label, primary = false, o
   // Enabled while stored data is unreadable too: a re-pick is the only fix
   // for an unavailable folder, and the pre-import copy of the unreadable
   // data needs a writable folder. The core never offers overwriting then.
-  const button = actionButton(label, primary);
+  const button = plainButton(label, primary ? "primary" : "secondary");
   const panel = h("div", { class: "restore__slot" });
 
   const done = (): void => {
@@ -103,22 +106,18 @@ export function pickBackupFolder(app: AppController, { label, primary = false, o
   return { button, panel };
 }
 
-function actionButton(label: string, primary = false): HTMLButtonElement {
-  return h("button", { class: primary ? "button button--primary" : "button", type: "button" }, label);
-}
-
 type ChoiceHandlers = { restored: () => void; overwritten: () => void; cancelled: () => void };
 
 /**
  * The choice for a folder that already holds a different Backup (pick flow
  * step 2–3): `Obnovit ze zálohy` / `Přepsat aktuálními daty` / `Zrušit`,
  * fewer on a first run, for a newer version or an invalid file (those two
- * show `Zálohu nejde obnovit: <reason>` instead of the heading).
+ * show the folder's name and `Zálohu nejde obnovit: <reason>`).
  */
 function choicePanel(app: AppController, picked: PickedBackupFolder, choice: Choice, on: ChoiceHandlers): HTMLElement {
   const buttons: HTMLButtonElement[] = [];
   const action = (label: string, run: () => Promise<void>, primary = false): HTMLButtonElement => {
-    const button = actionButton(label, primary);
+    const button = plainButton(label, primary ? "primary" : "secondary");
     button.addEventListener("click", async () => {
       for (const each of buttons) each.disabled = true;
       try {
@@ -154,7 +153,7 @@ function choicePanel(app: AppController, picked: PickedBackupFolder, choice: Cho
   const cancel = action("Zrušit", async () => on.cancelled());
 
   const backupTitle = `Záloha ve složce ${picked.name}`;
-  const heading = h("p", {}, h("strong", {}, `Ve složce ${picked.name} už je záloha.`));
+  const heading = h("h3", {}, `Ve složce ${picked.name} už je záloha.`);
   let body: (HTMLElement | null)[];
   let actions: HTMLButtonElement[];
   switch (choice.kind) {
@@ -170,7 +169,7 @@ function choicePanel(app: AppController, picked: PickedBackupFolder, choice: Cho
         ),
         h(
           "p",
-          { class: "restore__warning" },
+          {},
           "Obnovit: data v aplikaci se nahradí zálohou. Přepsat: záloha ve složce se nahradí daty z aplikace.",
         ),
       ];
@@ -181,25 +180,24 @@ function choicePanel(app: AppController, picked: PickedBackupFolder, choice: Cho
       body = [
         heading,
         side(backupTitle, choice.backup, false),
-        h("p", { class: "restore__warning" }, "Obnovit: data se načtou ze zálohy a aplikace do této složky začne zálohovat."),
+        h("p", {}, "Obnovit: data se načtou ze zálohy a aplikace do této složky začne zálohovat."),
       ];
       actions = [restore("Obnovit", choice.backup), cancel];
       break;
     case "cancel-only":
-      body = [rejection(choice.message)];
+      body = [h("h3", {}, picked.name), rejection(choice.message)];
       actions = [cancel];
       break;
     case "overwrite-or-cancel":
-      body = [rejection(choice.message)];
+      body = [h("h3", {}, picked.name), rejection(choice.message)];
       actions = [overwrite, cancel];
       break;
   }
 
-  return h(
-    "div",
-    { class: "restore__panel", role: "group", "aria-label": "Složka už obsahuje zálohu" },
+  return raisedPanel(
+    { role: "group", "aria-label": "Složka už obsahuje zálohu" },
     ...body,
-    h("div", { class: "restore__actions" }, ...actions),
+    buttonStack(...actions),
   );
 }
 
@@ -208,8 +206,8 @@ function side(title: string, doc: Doc, newer: boolean): HTMLElement {
   return h(
     "div",
     { class: "pick-choice__side" },
-    h("p", {}, h("strong", {}, title), newer ? h("span", { class: "pick-choice__tag" }, "novější") : null),
-    h("p", { class: "restore__meta" }, `Uloženo ${savedAt(doc.savedAt)}`),
+    h("p", {}, h("strong", {}, title), newer ? " " : null, newer ? tag("novější") : null),
+    h("p", { class: "hint" }, `Uloženo ${savedAt(doc.savedAt)}`),
     summaryList(backupSummary(doc)),
   );
 }

@@ -8,11 +8,12 @@ import { priceListsSection } from "./nastaveni/price-lists-section.ts";
 export const nastaveniScreen: TabScreen = {
   tab: "nastaveni",
   label: "Nastavení",
+  icon: "settings-2",
   render: (ctx) =>
     h(
       "section",
       { class: "screen" },
-      h("h1", { class: "screen__title" }, "Nastavení"),
+      h("h1", {}, "Nastavení"),
       homeChargingSection(ctx),
       priceListsSection(ctx),
       backupSection(ctx),

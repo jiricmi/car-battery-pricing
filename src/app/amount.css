@@ -1,0 +1,12 @@
+/* An amount with small decimals (amount.ts). The container sets the size in --amount-size. */
+.amount {
+  font-family: var(--font-condensed);
+  font-size: var(--amount-size, var(--type-34));
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.amount__rest {
+  font-size: max(0.5em, var(--type-14));
+}

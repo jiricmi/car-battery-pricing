@@ -1,7 +1,7 @@
 // Tiny DOM helpers shared by the shell and the screens.
 
-type Attributes = Record<string, string | boolean | undefined>;
-type Child = Node | string | null | undefined | false;
+export type Attributes = Record<string, string | boolean | undefined>;
+export type Child = Node | string | null | undefined | false;
 
 /** Creates an element: `h("button", { class: "primary" }, "Uložit")`. */
 export function h<K extends keyof HTMLElementTagNameMap>(
@@ -19,4 +19,9 @@ export function h<K extends keyof HTMLElementTagNameMap>(
     element.append(child);
   }
   return element;
+}
+
+/** Keeps a number with its unit and the parts of a date on one line: "2 Kč/min", "80 %", "1. 12. 2025". */
+export function unbroken(text: string): string {
+  return text.replace(/(\d\.?) (?=\d|Kč|min|kW|%)/g, "$1\u00a0");
 }

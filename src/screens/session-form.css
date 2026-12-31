@@ -1,0 +1,15 @@
+/* The form of a Session, shared by Zápis and the Session editor: the whole
+   form and in it the active kind's part. */
+.session-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-20);
+}
+
+/* Side by side as they fit: the active mode's inputs, Datum and Poznámka of Doma. */
+.session-form__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  align-items: end;
+  gap: var(--space-20) var(--space-16);
+}

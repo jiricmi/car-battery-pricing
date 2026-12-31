@@ -494,74 +494,95 @@ describe("the live preview on Zápis", () => {
     };
   }
 
-  it("shows kWh × price = cost and allows logging", () => {
-    const doc = docWithPrice("4,03");
+  /** The default document, its Price per kWh not set. */
+  function docWithoutPrice(): Doc {
+    const loaded = loadDocument(null, testContext());
+    if (!loaded.ok) throw new Error("the default document always loads");
+    return loaded.doc;
+  }
 
-    expect(logPreview(doc, draft({ p1: "20", p2: "80" }), testContext())).toEqual({
+  it("gives the cost, kWh and Price per kWh as values and allows logging", () => {
+    expect(logPreview(docWithPrice("4,03"), draft({ p1: "20", p2: "80" }), testContext())).toEqual({
       canLog: true,
       kwh: 51.74,
       price: 4.03,
       cost: 51.74 * 4.03,
-      text: "51,74 kWh × 4,03 Kč/kWh = 208,51 Kč",
       estimate: false,
-      error: "",
+      battery: { before: 20, after: 80 },
+      minutes: null,
+      problem: null,
+      invalid: [],
     });
   });
 
   it("converts percentages with the Battery's capacity and losses", () => {
     const doc = setHome(docWithPrice(), "4,03", "52", "10");
 
-    const preview = logPreview(doc, draft({ p1: "20", p2: "80" }), testContext());
-
-    expect(preview).toMatchObject({ canLog: true, kwh: 34.32, text: "34,32 kWh × 4,03 Kč/kWh = 138,31 Kč" });
+    expect(logPreview(doc, draft({ p1: "20", p2: "80" }), testContext())).toMatchObject({ canLog: true, kwh: 34.32, cost: 34.32 * 4.03 });
   });
 
-  it("shows only the kWh while the price isn't set, without an error (the price hint explains it)", () => {
-    const loaded = loadDocument(null, testContext());
-    if (!loaded.ok) throw new Error("the default document always loads");
+  it("has a battery in pct mode only, unknown until the inputs are valid", () => {
+    const battery = (fields: Partial<LogDraft>) => logPreview(docWithPrice(), draft(fields), testContext()).battery;
 
-    expect(logPreview(loaded.doc, draft({ p1: "20", p2: "80" }), testContext())).toEqual({
+    expect(battery({ p1: "20,5", p2: "80" })).toEqual({ before: 20.5, after: 80 });
+    expect(battery({ p1: "20" })).toEqual({ before: null, after: null });
+    expect(battery({ p1: "80", p2: "20" })).toEqual({ before: null, after: null });
+    expect(battery({ mode: "kwh", kwh: "10", p1: "20", p2: "80" })).toBeNull();
+    expect(battery({ kind: "public", publicKwh: "20", amount: "100", p1: "20", p2: "80" })).toBeNull();
+  });
+
+  it.each([
+    ["nothing typed", {}],
+    ["valid inputs", { p1: "20", p2: "80" }],
+    ["invalid inputs", { p1: "80", p2: "20" }],
+    ["an invalid date", { date: "" }],
+  ])("asks for the Price per kWh first while it isn't set: %s", (_case, fields) => {
+    expect(logPreview(docWithoutPrice(), draft(fields), testContext())).toMatchObject({
       canLog: false,
-      kwh: 51.74,
       price: null,
       cost: null,
-      text: "51,74 kWh",
-      estimate: false,
-      error: "",
+      problem: "Nejdřív nastavte cenu za kWh",
     });
   });
 
-  it("stays quiet before anything is typed", () => {
-    const doc = docWithPrice();
+  it("still knows the kWh while the price isn't set", () => {
+    expect(logPreview(docWithoutPrice(), draft({ p1: "20", p2: "80" }), testContext()).kwh).toBe(51.74);
+  });
 
-    expect(logPreview(doc, draft({ mode: "meter" }), testContext())).toEqual({
+  it.each([
+    ["Procenta baterie", { mode: "pct" }, "Zadejte procenta baterie před i po nabití."],
+    ["Odečet", { mode: "kwh" }, "Zadejte množství v kWh."],
+    ["Elektroměr od–do", { mode: "meter" }, "Zadejte stav elektroměru od i do."],
+    ["Veřejně", { kind: "public" }, "Zadejte množství v kWh."],
+  ] as const)("says what is missing before anything is typed, with no field invalid: %s", (_case, fields, problem) => {
+    expect(logPreview(docWithPrice(), draft(fields), testContext())).toMatchObject({
       canLog: false,
       kwh: null,
       price: null,
       cost: null,
-      text: "",
-      estimate: false,
-      error: "",
+      problem,
+      invalid: [],
     });
   });
 
-  it("explains invalid inputs once something is typed", () => {
-    const doc = docWithPrice();
-
-    expect(logPreview(doc, draft({ p1: "80", p2: "20" }), testContext())).toMatchObject({
-      canLog: false,
-      text: "",
-      error: "Konečná procenta musí být větší než počáteční.",
-    });
+  it.each([
+    ["the end below the start", { p1: "80", p2: "20" }, "Konečná procenta musí být větší než počáteční.", ["p2"]],
+    ["percent out of range", { p1: "-5", p2: "120" }, "Procenta musí být od 0 do 100.", ["p1", "p2"]],
+    ["percent not a number", { p1: "dvacet", p2: "80" }, "Procenta musí být číslo, např. 20.", ["p1"]],
+    ["kWh 0", { mode: "kwh", kwh: "0" }, "Množství musí být větší než 0 kWh.", ["kwh"]],
+    ["a negative reading", { mode: "meter", start: "-1", end: "10" }, "Stav elektroměru nemůže být záporný.", ["start"]],
+    ["a reading not a number", { mode: "meter", start: "1", end: "x" }, "Stav elektroměru musí být číslo, např. 1250,5.", ["end"]],
+    ["readings the other way round", { mode: "meter", start: "20", end: "10" }, "Stav „do“ musí být větší než stav „od“.", ["end"]],
+    ["Public kWh and amount", { kind: "public", publicKwh: "0", amount: "-1" }, "Množství musí být větší než 0 kWh.", ["publicKwh", "amount"]],
+  ] as const)("says what is wrong and in which fields: %s", (_case, fields, problem, invalid) => {
+    expect(logPreview(docWithPrice(), draft(fields), testContext())).toMatchObject({ canLog: false, cost: null, problem, invalid });
   });
 
-  it("keeps the calculation but blocks logging on a future date", () => {
-    const doc = docWithPrice("4,03");
-
-    expect(logPreview(doc, draft({ date: "2026-12-01", kwh: "10", mode: "kwh" }), testContext())).toMatchObject({
+  it("blocks logging on a future date", () => {
+    expect(logPreview(docWithPrice("4,03"), draft({ date: "2026-12-01", kwh: "10", mode: "kwh" }), testContext())).toMatchObject({
       canLog: false,
-      text: "10,00 kWh × 4,03 Kč/kWh = 40,30 Kč",
-      error: "Datum nemůže být v budoucnosti.",
+      problem: "Datum nemůže být v budoucnosti.",
+      invalid: ["date"],
     });
   });
 
@@ -587,77 +608,56 @@ describe("the live preview on Zápis", () => {
     expect(logSessionInput(draft({ mode: "kwh", kwh: "12,5", details: { ...emptyPublicDetails(), place: "Humpolec" } })).inputs).toEqual({ mode: "kwh", kwh: "12,5" });
   });
 
-  it("stays quiet on a Veřejně form with only the Place typed", () => {
-    expect(logPreview(docWithPrice(), draft({ kind: "public", details: { ...emptyPublicDetails(), place: "Humpolec" } }), testContext())).toMatchObject({
-      canLog: false,
-      text: "",
-      estimate: false,
-      error: "",
-    });
-  });
-
   it("blocks logging with an invalid Rated power and says why", () => {
     const typed = draft({ kind: "public", publicKwh: "38,4", amount: "364,8", details: { ...emptyPublicDetails(), power: "abc", powerOther: true } });
 
-    expect(logPreview(docWithPrice(), typed, testContext())).toMatchObject({ canLog: false, error: "Výkon musí být číslo, např. 150." });
+    expect(logPreview(docWithPrice(), typed, testContext())).toMatchObject({ canLog: false, problem: "Výkon musí být číslo, např. 150." });
   });
 
   it("blocks logging with an invalid Duration and says why", () => {
     const typed = draft({ kind: "public", publicKwh: "38,4", amount: "364,8", details: { ...emptyPublicDetails(), duration: "0" } });
 
-    expect(logPreview(docWithPrice(), typed, testContext())).toMatchObject({ canLog: false, error: "Doba musí být větší než 0." });
+    expect(logPreview(docWithPrice(), typed, testContext())).toMatchObject({ canLog: false, problem: "Doba musí být větší než 0." });
   });
 
   it("logs with jiný selected and its field empty, as no Rated power", () => {
     const typed = draft({ kind: "public", publicKwh: "38,4", amount: "364,8", details: { ...emptyPublicDetails(), powerOther: true } });
 
-    expect(logPreview(docWithPrice(), typed, testContext())).toMatchObject({ canLog: true, error: "" });
+    expect(logPreview(docWithPrice(), typed, testContext())).toMatchObject({ canLog: true, problem: null });
     expect(apply(logSession(docWithPrice(), logSessionInput(typed), testContext())).sessions[0]).toMatchObject({ power: null });
   });
 
-  it("shows a Public Session as kWh for the amount with the effective price", () => {
-    const preview = logPreview(docWithPrice(), draft({ kind: "public", publicKwh: "51,74", amount: "494,95" }), testContext());
-
-    expect(preview).toEqual({
+  it("gives a Public Session's effective price", () => {
+    expect(logPreview(docWithPrice(), draft({ kind: "public", publicKwh: "51,74", amount: "494,95" }), testContext())).toEqual({
       canLog: true,
       kwh: 51.74,
-      price: null,
+      price: 494.95 / 51.74,
       cost: 494.95,
-      text: "51,74 kWh za 494,95 Kč (9,57 Kč/kWh)",
       estimate: false,
-      error: "",
+      battery: null,
+      minutes: null,
+      problem: null,
+      invalid: [],
     });
   });
 
-  it("shows a free Public Session as zdarma", () => {
+  it("has no price per kWh for a free Public Session", () => {
     const preview = logPreview(docWithPrice(), draft({ kind: "public", publicKwh: "20", amount: "0" }), testContext());
 
-    expect(preview).toMatchObject({ canLog: true, text: "20,00 kWh zdarma", error: "" });
+    expect(preview).toMatchObject({ canLog: true, kwh: 20, cost: 0, price: null, problem: null });
   });
 
   it("lets a Public Session be logged while the price isn't set", () => {
-    const loaded = loadDocument(null, testContext());
-    if (!loaded.ok) throw new Error("the default document always loads");
+    const preview = logPreview(docWithoutPrice(), draft({ kind: "public", publicKwh: "20", amount: "100" }), testContext());
 
-    const preview = logPreview(loaded.doc, draft({ kind: "public", publicKwh: "20", amount: "100" }), testContext());
-
-    expect(preview).toMatchObject({ canLog: true, text: "20,00 kWh za 100,00 Kč (5,00 Kč/kWh)", error: "" });
+    expect(preview).toMatchObject({ canLog: true, kwh: 20, cost: 100, price: 5, problem: null });
   });
 
-  it("stays quiet on an untouched Veřejně form even with Home inputs typed", () => {
-    expect(logPreview(docWithPrice(), draft({ kind: "public", p1: "20", p2: "80" }), testContext())).toMatchObject({
-      canLog: false,
-      text: "",
-      estimate: false,
-      error: "",
-    });
-  });
-
-  it("explains a missing amount once the kWh is typed", () => {
+  it("explains a missing amount", () => {
     expect(logPreview(docWithPrice(), draft({ kind: "public", publicKwh: "20" }), testContext())).toMatchObject({
       canLog: false,
-      text: "",
-      error: "Zadejte zaplacenou částku.",
+      cost: null,
+      problem: "Zadejte zaplacenou částku.",
     });
   });
 });
