@@ -40,6 +40,23 @@
   background: var(--public);
 }
 
+/* Its delay comes from cell-bar.ts. Without animations the cells stay unlit. */
+.cell-bar__cell--running {
+  animation: cell-running 1.6s linear infinite;
+}
+
+@keyframes cell-running {
+  0%,
+  45%,
+  100% {
+    background: var(--cell, var(--line));
+  }
+
+  15% {
+    background: var(--cell-lit, var(--action));
+  }
+}
+
 .cell-bar__labels {
   display: flex;
   font-size: var(--type-14);

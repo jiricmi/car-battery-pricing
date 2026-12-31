@@ -32,6 +32,16 @@ export function cellBar(count: 30 | 14 = 30): CellBar {
   };
 }
 
+/** A light running through the cells: something is going on, no telling for how long. Still when animations are off. */
+export function runningCellBar(label: string): HTMLElement {
+  const cells = Array.from({ length: 30 }, (_, index) => {
+    const cell = h("span", { class: "cell-bar__cell cell-bar__cell--running" });
+    cell.style.animationDelay = `${index * 40}ms`;
+    return cell;
+  });
+  return h("div", { class: "cell-bar", role: "progressbar", "aria-label": label }, h("div", { class: "cell-bar__cells" }, ...cells));
+}
+
 /** Takes its share of the free space, so labels close to each other don't overlap. */
 function space(share: number): HTMLElement {
   const element = h("span");
