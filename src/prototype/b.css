@@ -1,9 +1,4 @@
-/* PROTOTYPE (#148) B: Dashboard. Home = warm lamp amber, Public = cold cyan; the active one lights the whole screen. */
-[data-v="B"] {
-  --bg: light-dark(#e6ebf0, #0a1119); --panel: light-dark(#ffffff, #111c28); --tile: light-dark(#f5f8fa, #172534); --edge: light-dark(#c6d0da, #263849);
-  --text: light-dark(#101b26, #eaf1f7); --muted: light-dark(#4e5f70, #93a7ba); --cell: light-dark(#d5dde5, #22344a);
-  --home: light-dark(#a35200, #ffb347); --public: light-dark(#00708f, #46d5f5); --warn: light-dark(#c22b3a, #ff7a83); --on: light-dark(#ffffff, #0a1119);
-}
+/* PROTOTYPE (#148) B: the layout. The colours and the style are in warm.css and palette.ts. */
 html[data-v^="B"], html[data-v^="B"] body { background: var(--bg); }
 .proto[data-v^="B"] { --lit: var(--home); background: var(--bg); color: var(--text); font: 500 17px/1.35 "Barlow Semi Condensed", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 .proto[data-v^="B"][data-kind="public"] { --lit: var(--public); }

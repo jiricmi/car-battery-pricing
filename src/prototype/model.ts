@@ -2,13 +2,15 @@
 // Shared by the three directions; each one draws it with its own layout.
 import { formatCost, formatDecimal, formatKwh, formatPower, RATED_POWER_PICKS } from "../core/index.ts";
 import { h } from "../app/dom.ts";
+import { GREEN_KEYS, PUB_KEYS } from "./palette.ts";
 import { bandFor, bandTerms, calculate, listFor, listName, num, parseDuration, price, validity, type Band } from "./price-lists.ts";
 
 const q = new URLSearchParams(location.search);
 const pick = <T extends string>(name: string, all: readonly T[], fallback: T): T => all.find((x) => x === q.get(name)) ?? fallback;
 
 export const S = {
-  variant: pick("variant", ["B", "B1", "B2"], "B1"),
+  green: pick("green", GREEN_KEYS, "zelena"),
+  pub: pick("pub", PUB_KEYS, "oranzova"),
   scheme: pick("scheme", ["auto", "light", "dark"], "auto"),
   tab: pick("tab", ["zapis", "mesice", "nastaveni"], "zapis"),
   kind: pick("kind", ["home", "public"], "home"),
@@ -27,15 +29,17 @@ export type Field = keyof typeof F;
 let draw = (): void => {};
 export const onDraw = (fn: () => void): void => void (draw = fn);
 /** Changes the state and redraws the whole screen, scroll kept. */
-export function set(next: Partial<typeof S>, top = false): void {
+export function set(next: Partial<typeof S>, top = false, tell = true): void {
   Object.assign(S, next);
   const url = new URL(location.href);
-  for (const k of ["variant", "scheme", "tab", "kind"] as const) url.searchParams.set(k, S[k]);
+  for (const k of ["green", "pub", "scheme", "tab", "kind"] as const) url.searchParams.set(k, S[k]);
   if (S.detail) url.searchParams.set("detail", "1");
   else url.searchParams.delete("detail");
   history.replaceState(null, "", url);
   draw();
   if (top) scrollTo(0, 0);
+  // The page with the visual language keeps its phones on the same screen.
+  if (tell && parent !== window) parent.postMessage({ tab: S.tab, kind: S.kind, detail: S.detail }, location.origin);
 }
 export function fill(next: Partial<typeof F>): void {
   Object.assign(F, next);

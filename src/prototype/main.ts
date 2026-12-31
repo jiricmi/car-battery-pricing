@@ -12,31 +12,34 @@ import "@fontsource/barlow-condensed/700.css";
 import "./b.css";
 import "./warm.css";
 import { h } from "../app/dom.ts";
+import { applyColours, GREENS, PUB_KEYS, PUBS } from "./palette.ts";
 import { btn, onDraw, resetLives, S, set } from "./model.ts";
 import { B } from "./b.ts";
 
 export type Direction = { name: string; zapis(): HTMLElement; mesice(): HTMLElement; detail(): HTMLElement; tab(label: string, tab: string, active: boolean): (Node | string)[] };
-const ALL = { B: { ...B, name: "B · původní" }, B1: { ...B, name: "B1 · oranžová" }, B2: { ...B, name: "B2 · zelená" } } satisfies Record<string, Direction>;
-const KEYS = ["B", "B1", "B2"] as const;
 const TABS = [["zapis", "Zápis"], ["mesice", "Měsíce"], ["nastaveni", "Nastavení"]] as const;
 const SCHEMES = { auto: "podle systému", light: "světlý", dark: "tmavý" };
 
 const root = document.querySelector<HTMLElement>("#app")!;
-const go = (step: number) => set({ variant: KEYS[(KEYS.indexOf(S.variant) + step + KEYS.length) % KEYS.length]! });
+const q = new URLSearchParams(location.search);
+const bare = q.has("bare");
+if (!bare && !q.has("phone") && innerWidth >= 1000) location.replace("style.html");
+const go = (step: number) => set({ pub: PUB_KEYS[(PUB_KEYS.indexOf(S.pub) + step + PUB_KEYS.length) % PUB_KEYS.length]! });
 
 onDraw(() => {
   resetLives();
-  const d: Direction = ALL[S.variant];
+  const d: Direction = B;
   const page = S.detail && S.tab === "mesice";
   root.className = "proto";
-  Object.assign(root.dataset, { v: S.variant, kind: S.kind, scheme: S.scheme, page: String(page) });
-  document.documentElement.dataset.v = S.variant;
+  Object.assign(root.dataset, { v: "B2", pub: S.pub, bare: String(bare), kind: S.kind, scheme: S.scheme, page: String(page) });
+  document.documentElement.dataset.v = "B2";
+  applyColours(document.documentElement, S.green, S.pub);
   document.documentElement.dataset.scheme = S.scheme;
   const nextScheme = S.scheme === "auto" ? "light" : S.scheme === "light" ? "dark" : "auto";
   const y = scrollY;
   root.replaceChildren(
     h("div", { class: "p-bar" },
-      KEYS.length > 1 ? btn("", () => go(-1), "‹") : null, h("b", {}, d.name), KEYS.length > 1 ? btn("", () => go(1), "›") : null,
+      btn("", () => go(-1), "‹"), h("b", {}, `${GREENS[S.green].name.split(" ")[0]} + ${PUBS[S.pub].name.split(" ")[0]!.toLowerCase()}`), btn("", () => go(1), "›"),
       btn("p-scheme", () => set({ scheme: nextScheme }), SCHEMES[S.scheme])),
     S.tab === "zapis" ? d.zapis()
       : S.tab === "nastaveni" ? h("p", { class: "p-none" }, "Nastavení přijde na řadu až s vybraným směrem.")
@@ -54,4 +57,7 @@ onkeydown = (e) => {
   if (e.key === "ArrowLeft") go(-1);
   if (e.key === "ArrowRight") go(1);
 };
-set({});
+addEventListener("message", (e) => {
+  if (e.origin === location.origin && e.source === parent && parent !== window) set(e.data, true, false);
+});
+set({}, false, false);
