@@ -283,13 +283,15 @@ Never a Place: another label (`EVSE ID`, `Číslo nabíječky`), what follows a 
 
 **Rated power**: only kW with a connector type, AC / DC or a `Výkon stanice` label (`Typ 2 · AC · 22 kW`). Average (`Ø` too), peak and `Max. výkon` never count, nor any other `výkon` (`Nabíjecí výkon DC 48 kW` may be measured). Different values leave it empty.
 
-**AC or DC**: when the Receipt shows it, used only to pick the Price band; not stored.
+**AC or DC**: when the Receipt shows it, used only to pick the Price band; not stored. Only in a line about the charger (alone, with kW, a connector, `Nabíjení`, `Výkon`…), never the car's. Both on the Receipt = neither.
 
 **Duration**:
 
 - The value of a line labelled `Doba` or `Trvání`: `02:36:10`, `01:55:00`, `50 min`. `O` and `0` are treated as equal (`O2:36:10`).
+- The label may only have words for the whole Session (`Celková doba nabíjení`, `Duration`); `Průměrná doba`, `Doba zdarma`, `Max. doba` don't count. The value may also be right above its label (FordPass).
+- `1 h 02 m` is read too. `38:12` isn't (hours or minutes?), nor anything over 24 hours (a misread digit): the field stays empty.
 - Without one, the end minus the start of charging, when both have a date and time.
-- Missing, unclear or contradictory → empty.
+- Missing, unclear or contradictory → empty. A labelled value more than a minute off the end minus the start is contradictory.
 
 **From history**: when the Place in the form equals an earlier one by Matching, an Operator and Rated power still empty are filled as after tapping a Place chip (Prefill from a Place, above).
 
@@ -340,7 +342,7 @@ On Veřejně, once the Operator has a Price list valid on the date ([§4](#worki
   - its terms: `14 Kč/kWh · 30 min zdarma, pak 2 Kč/min`; without a minute fee `15 Kč/kWh · poplatek za minuty neuvádí`;
   - over the free minutes also `z toho 4 min navíc = 8,00 Kč`.
 - **No Duration yet**: `Zadejte dobu: po 30 min se platí 2 Kč/min.` and a chip `do 30 min (zdarma)` that fills in the free minutes. Neither for a band without a minute fee.
-- **`＋ Přidat prostoj (Kč)`** opens `Prostoj (Kč, nepovinné)`. Hints: PRE counts standing in its duration already, so only what the invoice adds on top; ČEZ charges 2 Kč/min from the 11th minute after charging ends.
+- **`＋ Přidat prostoj (Kč)`** opens `Prostoj (Kč, nepovinné)`. Hints: PRE counts standing in its duration already, so only what the invoice adds on top; ČEZ charges 2 Kč/min from the 11th minute after charging ends. Not shown while an amount is entered or without a Price list.
 - **`Zaplaceno (Kč)`** may stay empty when there is an Estimate. An amount typed or read from a Receipt wins: no card is selected and the Session isn't an Estimate. Tapping a card clears it.
 - **No Price list**: `Ceník Ionity nemám. Zadejte částku.`; none valid on the date: `Pro 1. 10. 2026 ceník ČEZ nemám. Zadejte částku.`
 
@@ -359,17 +361,17 @@ Only on Veřejně in Zápis, not in the Session editor. Values are read by the r
   | From history | `↺ Podle posledního nabíjení na tomto místě` |
   | The user typed something else | `Na dokladu je 409,47 Kč.` + `Použít` |
   | Not on the Receipt | `○ Částka na dokladu není.`, and likewise for the other fields |
-  | Unclear | `○ Na dokladu je víc různých hodnot kWh.`, and likewise |
+  | Unclear | `○ Na dokladu je víc různých hodnot kWh.`, and likewise; `○ Doba na dokladu není jednoznačná.` |
   | Amount in another currency | `○ Částka na dokladu není v Kč.` |
   | Station not recognised | `○ Název stanice se nepodařilo poznat.` |
   | Date in the future | `○ Datum na dokladu je v budoucnosti.` |
-  | kWh or amount with digits that can't be trusted | `○ Hodnotu kWh se nepodařilo spolehlivě přečíst.`, `○ Částku se nepodařilo spolehlivě přečíst.` |
+  | kWh, Duration or amount with digits that can't be trusted | `○ Hodnotu kWh se nepodařilo spolehlivě přečíst.`, `○ Dobu se…`, `○ Částku se nepodařilo spolehlivě přečíst.` |
 
   - A note disappears once the user edits its field, and all of them after logging.
   - kWh goes into the form rounded to 2 dp (`18,9610` → `18,96`). A Rated power that isn't a quick pick selects `jiný` with the value.
 - **Typed values are kept**; `Použít` takes the Receipt's. A date still on today, or on the day the form was started, counts as not typed.
 - **Editing the Place** to one that doesn't match clears the Operator and Rated power filled in from history and not edited since, with their notes; typing a Place still never prefills.
-- **A second Receipt** first clears every value filled in by the previous one and not edited since, including those the new Receipt doesn't have. Typed and edited values stay.
+- **A second Receipt** first clears every value filled in by the previous one and not edited since, including those the new Receipt doesn't have. Typed and edited values stay. AC / DC is always the last Receipt's; editing the Operator or Rated power keeps it, as it may decide the band for a typed one.
 - **Failures** (`role="alert"`, the buttons stay). The form isn't changed:
 
   | Failure | Text |
@@ -416,9 +418,10 @@ Only on Veřejně in Zápis, not in the Session editor. Values are read by the r
     - its calculation: `38,40 kWh × 14 Kč + 4 min × 2 Kč = 545,60 Kč`, with the Price list and Price band;
     - `Prostoj (Kč, nepovinné)`;
     - `Částka z faktury (Kč)`, which replaces the Estimate on save;
-    - **`Odhad sedí`**, which confirms it.
+    - **`Odhad sedí`**, which confirms it on `Uložit`. It is a toggle: it clears an amount typed in `Částka z faktury (Kč)`, and is off again once anything the amount comes from changes.
     - Changing the kWh, Duration or Idle amount recalculates from the stored `pricing`. Changing the Operator, Rated power or date, or picking another band, takes the Price list valid on that date.
-    - The band cards are the same as in Zápis.
+    - The band cards are the same as in Zápis. When the valid Price list no longer has the terms in `pricing`, the Estimate's band shows them marked `podle zápisu`, titled `Pásmo: ceník PRE START, podle zápisu`.
+  - Public, a confirmed Estimate looks like an entered amount. It keeps `pricing` and `idle` while the amount, kWh, Duration, Operator, Rated power and date stay the same; changing any of them sets both to `null` and the amount stays as entered.
 - Card 2 `Platilo při zápisu`: price per kWh; in pct mode also capacity and losses. Home only, always visible and editable. Not filled from current Nastavení except by the prefill rules below.
 - Prefill rules:
   - **Home → Public**: kWh prefilled from the Home calculation with the hint `Převzato z výpočtu Doma, zkontrolujte podle dokladu.`; amount empty (0 allowed) and required unless there is an Estimate, as in Zápis.
@@ -798,9 +801,12 @@ Settled while writing [#135](https://github.com/jiricmi/car-battery-pricing/issu
 9. A tapped Plan is stored even when it's the default one, so an app update that changes the default doesn't move the user.
 10. When no Price list of a Plan is valid today, its row says `Dnes žádný ceník neplatí`; the note and monthly fee are those of the next one, else of the last one.
 11. When the document is on a Plan the app doesn't know, the Operator's Plans are offered even if there's only one.
-12. The end a later Price list gives an earlier one is worked out, never stored, whichever of them is bundled. Deleting the later one brings the end back.
-13. `upraveno` / `vlastní` is worked out too: an added Price list that an app update later bundles with the same start turns into `upraveno`, and one whose bundled original an update dropped into `vlastní`.
-14. Saving terms equal to the bundled ones leaves no edited version.
+12. `Odhad sedí` takes effect on `Uložit`, like everything else in the editor; the prototype saved at once.
+13. A confirmed Estimate loses its calculation once an edit makes it no longer explain the amount.
+14. The Idle amount field is hidden in Zápis while an amount is entered or there's no Price list, as it would be dropped.
+15. The end a later Price list gives an earlier one is worked out, never stored, whichever of them is bundled. Deleting the later one brings the end back.
+16. `upraveno` / `vlastní` is worked out too: an added Price list that an app update later bundles with the same start turns into `upraveno`, and one whose bundled original an update dropped into `vlastní`.
+17. Saving terms equal to the bundled ones leaves no edited version.
 
 ### Receipt
 

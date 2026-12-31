@@ -26,6 +26,10 @@
   margin: 0 0 12px;
 }
 
+.field[hidden] {
+  display: none;
+}
+
 .field__label {
   font-size: 0.875rem;
   color: var(--muted);

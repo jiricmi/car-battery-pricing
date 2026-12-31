@@ -28,6 +28,8 @@ export type PublicInputs = {
   /** What else picks the Price band: the one the user tapped, and AC or DC from the Receipt. */
   band?: string | null;
   current?: CurrentKind | null;
+  /** The Estimate being edited is right (Odhad sedí): it keeps its amount and calculation, without the mark. */
+  confirmed?: boolean;
 };
 
 /** The fields of either kind of Session, as typed. */
@@ -145,8 +147,8 @@ export type PublicCalculation =
  * Validates a Public Session's kWh, amount and details. An entered amount
  * always wins; without one it is worked out from the Price list valid on
  * `date` as an Estimate. `edited` is the Public Session being edited, if any:
- * its Estimate is recalculated by its own terms, and its entered amount
- * can't be left out.
+ * its Estimate is recalculated by its own terms, its entered amount can't
+ * be left out, and a confirmed Estimate keeps its calculation.
  */
 export function calculatePublic(
   settings: Settings,
@@ -162,7 +164,9 @@ export function calculatePublic(
   if (!checked.ok) return checked;
   const { details } = checked;
   if (entered) {
-    return { ok: true, kwh: kwh.kwh, amount: entered.amount, idle: null, pricing: null, estimate: false, details };
+    const entry = { kwh: kwh.kwh, amount: entered.amount, details };
+    const settled = edited && isStillConfirmed(edited, date, entry) ? edited : { idle: null, pricing: null };
+    return { ok: true, ...entry, idle: settled.idle, pricing: settled.pricing, estimate: false };
   }
   if (edited && !edited.estimate) return rejected("Zadejte zaplacenou částku.");
   const idle = checkIdle(inputs.idle ?? "");
@@ -171,7 +175,31 @@ export function calculatePublic(
   if (!priced.ok) return priced;
   const estimated = estimateBy(priced.pricing, { kwh: kwh.kwh, duration: details.duration, idle: idle.idle });
   if (!estimated.ok) return estimated;
-  return { ok: true, kwh: kwh.kwh, ...estimated.estimate, estimate: true, details };
+  return { ok: true, kwh: kwh.kwh, ...estimated.estimate, estimate: !(edited && inputs.confirmed), details };
+}
+
+/**
+ * A confirmed Estimate saved with the same amount and all it was worked out
+ * from: only then its calculation still explains the amount.
+ */
+function isStillConfirmed(
+  edited: PublicSession,
+  date: string,
+  { kwh, amount, details }: { kwh: number; amount: number; details: PublicDetails },
+): boolean {
+  return (
+    !edited.estimate &&
+    edited.pricing !== null &&
+    edited.amount === amount &&
+    edited.kwh === kwh &&
+    edited.duration === details.duration &&
+    samePick(edited, date, details)
+  );
+}
+
+/** The Operator, Rated power and date, which pick the Price list and band, are still the edited Session's. */
+function samePick(edited: PublicSession, date: string, { operator, power }: Pick<PublicDetails, "operator" | "power">): boolean {
+  return edited.date === date && edited.operator === operator && edited.power === power;
 }
 
 function checkAmount(raw: string): { ok: true; amount: number } | { ok: false; error: string } {
@@ -182,11 +210,25 @@ function checkAmount(raw: string): { ok: true; amount: number } | { ok: false; e
   return { ok: true, amount };
 }
 
-/**
- * What an Estimate is worked out from. An edited one keeps its own terms
- * until the Operator, Rated power, date or band changes; then it's the
- * Price list valid on `date`.
- */
+/** What an edited Estimate holds on to while the form still has what picked its Price list and band. */
+export type KeptTerms = {
+  /** Its own terms, until the Operator, Rated power or date changes; `null` = the Price list valid on the date. */
+  pricing: PublicPricing | null;
+  /** The band picked back then, which another date alone doesn't undo. */
+  band: string | null;
+};
+
+export function keptTerms(
+  edited: PublicSession | undefined,
+  date: string,
+  details: Pick<PublicDetails, "operator" | "power">,
+): KeptTerms {
+  // With the date left out of the comparison.
+  if (!edited?.pricing || !samePick(edited, edited.date, details)) return { pricing: null, band: null };
+  return { pricing: edited.date === date ? edited.pricing : null, band: edited.pricing.band };
+}
+
+/** What an Estimate is worked out from: the terms kept, unless the user picked another band, else the valid Price list. */
 function publicPricing(
   settings: Settings,
   date: string,
@@ -194,12 +236,9 @@ function publicPricing(
   { operator, power }: PublicDetails,
   edited: PublicSession | undefined,
 ): ReturnType<typeof pricingFor> {
-  let picked = band;
-  if (edited?.pricing && edited.operator === operator && edited.power === power) {
-    if (edited.date === date && (!band || band === edited.pricing.band)) return { ok: true, pricing: edited.pricing };
-    // Another date alone doesn't undo the band picked back then.
-    picked ??= edited.pricing.band;
-  }
+  const kept = keptTerms(edited, date, { operator, power });
+  const picked = band || kept.band;
+  if (kept.pricing && picked === kept.pricing.band) return { ok: true, pricing: kept.pricing };
   return pricingFor(settings, { operator, date, power, band: picked, current });
 }
 

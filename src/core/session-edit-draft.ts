@@ -12,7 +12,7 @@ import { formatTyped } from "./format.ts";
 import { isBlank } from "./parse.ts";
 import { emptyPublicDetails, publicDetailsDraft } from "./public-details.ts";
 import { calculateSession } from "./session-calc.ts";
-import { draftInputs, homeDraftInputs, type SessionModeDraft } from "./session-draft.ts";
+import { draftInputs, homeDraftInputs, withoutStaleBand, type SessionModeDraft } from "./session-draft.ts";
 
 export type SessionEditDraft = SessionModeDraft & {
   /** The Session being edited. */
@@ -144,13 +144,30 @@ export function withDraftKind(doc: Doc, draft: SessionEditDraft, kind: SessionKi
   return { ...toHome, price: formatTyped(price), priceFromSettings: true };
 }
 
+/**
+ * The user changed something in the form. "Odhad sedí" clears an invoiced
+ * amount typed before, and is off again once the amount may be another one.
+ */
+export function withDraftEdit(before: SessionEditDraft, change: Partial<SessionEditDraft>): SessionEditDraft {
+  const after = withoutStaleBand(before, { ...before, ...change });
+  if (change.confirmed) return { ...after, amount: "" };
+  return after.confirmed && !sameAmountInputs(before, after) ? { ...after, confirmed: false } : after;
+}
+
+/** What the amount of a Public Session is entered in or worked out from is typed the same. */
+function sameAmountInputs(a: SessionEditDraft, b: SessionEditDraft): boolean {
+  const fields = ["date", "publicKwh", "amount", "idle", "band"] as const;
+  const details = ["operator", "power", "duration"] as const;
+  return fields.every((field) => a[field] === b[field]) && details.every((field) => a.details[field] === b.details[field]);
+}
+
 /** A typed field changed. Typing over a prefilled Public kWh drops its hint. */
 export function withDraftField(
   draft: SessionEditDraft,
-  field: keyof SessionEditDraft & ("p1" | "p2" | "kwh" | "start" | "end" | "publicKwh" | "amount" | "price" | "cap" | "loss" | "note"),
+  field: keyof SessionEditDraft & ("p1" | "p2" | "kwh" | "start" | "end" | "publicKwh" | "amount" | "idle" | "price" | "cap" | "loss" | "note"),
   value: string,
 ): SessionEditDraft {
-  return { ...draft, [field]: value, ...(field === "publicKwh" ? { publicKwhFromHome: false } : {}) };
+  return withDraftEdit(draft, { [field]: value, ...(field === "publicKwh" ? { publicKwhFromHome: false } : {}) });
 }
 
 /** The draft's Home kWh, or `null` while the Home fields don't add up. */

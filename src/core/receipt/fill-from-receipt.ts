@@ -5,6 +5,7 @@
 // the values a second Receipt may clear.
 import { localDate } from "../dates.ts";
 import type { Doc } from "../doc.ts";
+import { checkDuration, durationDraft } from "../duration.ts";
 import { formatCost, formatDay, formatKwh, formatPower, formatTyped } from "../format.ts";
 import type { LogDraft } from "../log-preview.ts";
 import { sameByMatching } from "../matching.ts";
@@ -59,6 +60,7 @@ const FROM_HISTORY = "↺ Podle posledního nabíjení na tomto místě";
 const MISSING_TEXTS: Record<ReceiptField, string> = {
   date: "○ Datum na dokladu není.",
   publicKwh: "○ Nabité kWh na dokladu nejsou.",
+  duration: "○ Doba na dokladu není.",
   amount: "○ Částka na dokladu není.",
   place: "○ Název stanice se nepodařilo poznat.",
   operator: "○ Provozovatel na dokladu není.",
@@ -68,6 +70,7 @@ const MISSING_TEXTS: Record<ReceiptField, string> = {
 const UNCLEAR_TEXTS: Record<ReceiptField, string> = {
   date: "○ Na dokladu je víc různých dat.",
   publicKwh: "○ Na dokladu je víc různých hodnot kWh.",
+  duration: "○ Doba na dokladu není jednoznačná.",
   amount: "○ Na dokladu je víc různých částek.",
   place: MISSING_TEXTS.place,
   operator: "○ Na dokladu je víc různých provozovatelů.",
@@ -81,7 +84,7 @@ function emptyText(field: ReceiptField, reason: EmptyReason): string {
     case "unclear":
       return UNCLEAR_TEXTS[field];
     case "unreadable":
-      return `○ ${field === "amount" ? "Částku" : "Hodnotu kWh"} se nepodařilo spolehlivě přečíst.`;
+      return `○ ${field === "amount" ? "Částku" : field === "duration" ? "Dobu" : "Hodnotu kWh"} se nepodařilo spolehlivě přečíst.`;
     case "otherCurrency":
       return "○ Částka na dokladu není v Kč.";
     case "future":
@@ -95,7 +98,9 @@ export type FillResult = { ok: true; draft: ReceiptDraft } | { ok: false; error:
  * The draft after reading a Receipt: what a previous one filled in and the
  * user didn't edit is cleared, then the empty fields are filled in from this
  * one and, by the Place now in the form, the Operator and Rated power from
- * history. On an error (Czech) the draft stays as it was.
+ * history. AC / DC is always this Receipt's; it stays when the user edits the
+ * Operator or Rated power, as it may be what decides the band for a typed
+ * one. On an error (Czech) the draft stays as it was.
  */
 export function fillFromReceipt(doc: Doc, draft: ReceiptDraft, receipt: ReceiptText, now: Date): FillResult {
   const reading = readReceipt(doc, receipt, now);
@@ -103,7 +108,7 @@ export function fillFromReceipt(doc: Doc, draft: ReceiptDraft, receipt: ReceiptT
   const today = localDate(now);
   const values = formValues(reading.fields);
 
-  let filled: ReceiptDraft = { ...withoutFilledValues(draft, today), receiptNotes: {} };
+  let filled: ReceiptDraft = { ...withoutFilledValues(draft, today), current: reading.current, receiptNotes: {} };
   for (const field of RECEIPT_FIELDS) {
     const found = values[field];
     if ("reason" in found) {
@@ -156,18 +161,25 @@ type FormValue = { value: string; shown: string } | { reason: EmptyReason };
 
 /** The values read, as they go into the form; kWh rounded as it would be stored. */
 function formValues(fields: ReceiptFields): Record<ReceiptField, FormValue> {
-  const { date, publicKwh, amount, place, operator, power } = fields;
+  const { date, publicKwh, duration, amount, place, operator, power } = fields;
   return {
     date: date.value === null ? date : { value: date.value, shown: formatDay(date.value) },
     publicKwh:
       publicKwh.value === null
         ? publicKwh
         : { value: formatTyped(round2(publicKwh.value)), shown: formatKwh(publicKwh.value) },
+    duration: duration.value === null ? duration : { value: durationDraft(duration.value), shown: shownDuration(duration.value) },
     amount: amount.value === null ? amount : { value: formatTyped(amount.value), shown: formatCost(amount.value) },
     place: place.value === null ? place : { value: place.value, shown: `„${place.value}“` },
     operator: operator.value === null ? operator : { value: operator.value, shown: operator.value },
     power: power.value === null ? power : { value: formatTyped(power.value), shown: formatPower(power.value) },
   };
+}
+
+/** As typed, minutes with their unit: "50 min", "1:55", "2:36:10". */
+function shownDuration(duration: number): string {
+  const typed = durationDraft(duration);
+  return typed.includes(":") ? typed : `${typed} min`;
 }
 
 /** How a field is kept in the draft. */
@@ -180,6 +192,11 @@ type FormField = {
 };
 
 const sameNumber = (typed: string, value: string): boolean => parseDecimal(typed) === parseDecimal(value);
+
+const durationOf = (typed: string): number | null => {
+  const checked = checkDuration(typed);
+  return checked.ok ? checked.duration : null;
+};
 
 const withDetails = (draft: ReceiptDraft, details: Partial<LogDraft["details"]>): ReceiptDraft => ({
   ...draft,
@@ -196,6 +213,11 @@ const FORM_FIELDS: Record<ReceiptField, FormField> = {
     get: (draft) => draft.publicKwh,
     set: (draft, publicKwh) => ({ ...draft, publicKwh }),
     same: sameNumber,
+  },
+  duration: {
+    get: (draft) => draft.details.duration,
+    set: (draft, duration) => withDetails(draft, { duration }),
+    same: (typed, value) => durationOf(typed) === durationOf(value),
   },
   amount: {
     get: (draft) => draft.amount,

@@ -6,6 +6,27 @@
   column-gap: 12px;
 }
 
+/* Public: one under another, only Nabito and Doba share a row. */
+.session-editor__fields--public {
+  display: block;
+}
+
+.session-editor__calculation {
+  margin: 0 0 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.session-editor__confirm[aria-pressed="true"] {
+  border-color: var(--public);
+  box-shadow: inset 0 0 0 1px var(--public);
+  color: var(--public);
+  font-weight: 600;
+}
+
+.session-editor__confirm[aria-pressed="true"]::before {
+  content: "✓ ";
+}
+
 .session-editor__error {
   margin: 0 0 16px;
 }
