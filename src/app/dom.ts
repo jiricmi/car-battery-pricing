@@ -21,7 +21,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   return element;
 }
 
-/** Keeps a number with its unit and the parts of a date on one line: "2 Kč/min", "1. 12. 2025". */
+/** Keeps a number with its unit and the parts of a date on one line: "2 Kč/min", "80 %", "1. 12. 2025". */
 export function unbroken(text: string): string {
-  return text.replace(/(\d\.?) (?=\d|Kč|min|kW)/g, "$1\u00a0");
+  return text.replace(/(\d\.?) (?=\d|Kč|min|kW|%)/g, "$1\u00a0");
 }

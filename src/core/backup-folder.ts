@@ -18,7 +18,7 @@ export type PickedBackupFolder = {
   where: string | null;
 };
 
-/** The Záloha card's folder line (`Složka pro zálohy: <name> (<where>)`) and hint. */
+/** The folder line of the Záloha section (`Složka pro zálohy: <name> (<where>)`) and hint. */
 export type BackupFolderView = {
   picked: boolean;
   name: string;
@@ -31,7 +31,7 @@ export type BackupFolderView = {
 export const DEFAULT_FOLDER_NAME = `Dokumenty/${DEFAULT_BACKUP_FOLDER}`;
 const ON_PHONE = "v telefonu";
 
-/** How the Záloha card describes the Backup folder (docs/spec.md §5.5). */
+/** How the Záloha section describes the Backup folder (docs/spec.md §5.5). */
 export function backupFolderView(folder: PickedBackupFolder | null): BackupFolderView {
   const name = folder?.name ?? DEFAULT_FOLDER_NAME;
   const onPhone = folder === null || folder.where === "phone";

@@ -46,12 +46,6 @@
   border-color: var(--action);
 }
 
-.field__input:disabled {
-  background: var(--control);
-  color: var(--muted);
-  opacity: 1;
-}
-
 .field--large {
   container-type: inline-size;
 }
@@ -75,6 +69,12 @@
 
 .field__input[aria-invalid="true"] {
   border-color: var(--red);
+}
+
+/* The underline stays red, so the frame shows the focus. */
+.field__input[aria-invalid="true"]:is(:focus, :focus-within) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .field__hint {

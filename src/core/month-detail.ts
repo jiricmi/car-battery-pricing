@@ -34,8 +34,6 @@ export type MonthSessionRow = {
   edited: boolean;
   /** The cost is an Estimate ("odhad"). */
   estimate: boolean;
-  /** The stored Session, e.g. to open it in the Session editor. */
-  session: Session;
 };
 
 /** The month's Sessions and its sums (total, Home, Public). */
@@ -80,7 +78,6 @@ function sessionRow(session: Session): MonthSessionRow {
     note: session.note,
     edited: session.updated !== undefined,
     estimate: isEstimate(session),
-    session,
   };
 }
 

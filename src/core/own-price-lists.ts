@@ -1,6 +1,6 @@
 // The user's own Price lists as typed in Nastavení (docs/spec.md §5.5): the
 // form's draft and its check into the terms of each Price band.
-import { rejected } from "./command.ts";
+import { rejected, type CheckedNumber } from "./command.ts";
 import { isCalendarDate, localDate, shiftDay } from "./dates.ts";
 import type { Doc, PriceBand, PriceList } from "./doc.ts";
 import { formatDay, formatTyped } from "./format.ts";
@@ -106,8 +106,6 @@ function checkTerms(draft: PriceBandDraft): { ok: true; terms: Terms } | { ok: f
   if (!fee.ok) return fee;
   return { ok: true, terms: { pricePerKwh: price.price, freeMinutes: freeMinutes.value, feePerMinute: fee.value } };
 }
-
-type CheckedNumber = { ok: true; value: number } | { ok: false; error: string };
 
 function checkFreeMinutes(raw: string): CheckedNumber {
   if (isBlank(raw)) return rejected("Zadejte minuty zdarma, nebo 0.");

@@ -52,6 +52,7 @@ In short: a dashboard with a large filled display and bars of lit cells, warm bl
 ### Spacing and shape
 
 - Steps 4 / 8 / 12 / 16 / 20 / 28, screen margin 16.
+- The one exception to the steps: 3 px between the cells of a cell bar, at any size.
 - Radius 0, no shadows, no outlines, except the `odhad` frame and focus.
 - Lines: 1 px between rows, 2 px under fields, 5 px between sections.
 - Touch targets at least 48 × 48 px, text links and `Použít` included; the primary button is 56 high (48 with the keyboard open).
@@ -76,7 +77,7 @@ Buttons such as `Uložit` and `Smazat nabíjení` have none.
 | State | Look |
 |---|---|
 | Pressed | the surface darkens or lightens at once, no ripple |
-| Focused | a 2 px frame in the text colour; a field: underline in the action colour |
+| Focused | a 2 px frame in the text colour; a field: underline in the action colour; an invalid field: the frame, and the underline stays red |
 | Selected | inverted; Home / Public switch: the kind's colour; tab: the action colour |
 | Disabled | raised surface, muted text, the reason always written nearby |
 | Invalid | red label and underline, only once the field has a value |
@@ -100,7 +101,7 @@ Only as feedback: colours 150 ms, cells 200 ms, toast 150 ms, the running bar wh
 - **Mode switch, chips, Price band cards**: raised surface, inverted when selected.
 - **Field**: label above, value, 2 px underline; hint, note or error text below. Large variant (34) for the values that make the result.
 - **Buttons**: primary filled with the action colour, full width; secondary on the raised surface; two-step delete in red text, filled red once armed; text link in the action colour.
-- **Row** with a thin line under it. **Section** with a 27 px title and a thick line above it. No cards around content.
+- **Row** with a thin line under it; one that opens a page has a chevron, except a Session in the month detail: there's no room for it next to the cost. **Section** with a 27 px title and a thick line above it. No cards around content.
 - **Panel**: a raised block for first run, the Receipt block, Restore, the pick flow and warnings.
 - **Bottom dock**: actions pinned to the bottom of full-screen pages.
 - **Error banner**: red, full width, on top of the screen. **Error line**: red text with an icon.

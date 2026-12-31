@@ -12,7 +12,7 @@ How the app looks (colours, type, icons, states, the shared components named her
 - Signed with our own **release keystore**, kept outside the repo and backed up. Never the debug keystore.
 - **TypeScript** (`strict: true`) + **Vite** (`vanilla-ts`, no UI framework, no PWA plugin). `dist/` = Capacitor `webDir`. `npm run build` = `tsc --noEmit && vite build`. [ADR 0002](adr/0002-typescript-vite-instead-of-no-build.md)
 - **Dev environment**: `flake.nix` devShell with Node 24, JDK 21 (Capacitor 9 compiles with Java 21), Android SDK (nixpkgs `androidenv`; fallback: manual `cmdline-tools`), `adb`, TS language server. No ESLint; Prettier optional.
-- **Tests**: Vitest, pure domain logic only (no DOM, no Capacitor imports in tested modules). UI and Android build verified by hand ([§10](#10-verify-on-device)).
+- **Tests**: Vitest in plain Node, no DOM and no Capacitor imports in tested modules: the domain core, the keyboard detection (`src/app/keyboard-state.ts`) and the CSP check (`scripts/check-csp.mjs`). UI and Android build verified by hand ([§10](#10-verify-on-device)).
 - **CI**: GitHub Actions (`.github/workflows/ci.yml`, hardened per spec [#28](https://github.com/jiricmi/car-battery-pricing/issues/28)): job `web` builds, checks the CSP (`check:csp` also fails on a `data:` URL in the built CSS or JS) and runs Vitest; job `android` builds an unsigned debug APK and checks it requests no permissions ([ADR 0003](adr/0003-no-network-access-apk-requests-no-permissions.md)). The signed release APK is built only locally (signing key stays off CI); `npm run release` uploads it as a draft GitHub Release ([ADR 0005](adr/0005-apk-on-github-releases.md)).
 - **Fonts and icons** are bundled: `@fontsource/barlow`, `@fontsource/barlow-condensed`, `lucide-static`, all in `dependencies` so that `npm run notices` covers them. [ADR 0006](adr/0006-own-colours-and-bundled-fonts.md), [`visual-language.md`](visual-language.md)
 - Capacitor plugins: `@capacitor/preferences`, `@capacitor/filesystem`, `@capacitor/share`, `@capacitor/app` (back button).
@@ -621,7 +621,7 @@ Three sections, **Nabíjení doma**, **Ceníky veřejného nabíjení** and **Z�
 
 ## 8. Done when: automated tests (Vitest)
 
-Seams: domain core commands and queries through `src/core/index.ts` only.
+Seams: domain core commands and queries through `src/core/index.ts` only. Outside the core: the keyboard detection (case 64) and the CSP check.
 
 Calculations:
 
@@ -738,7 +738,11 @@ Start:
 
 63. Whether the charging intro plays: the first start of the day → yes; a second start that day → no; the next day → yes; first run, unreadable data, animations off, a start elsewhere than Zápis / Home, an unreadable stored day → no.
 
-Build checks (scripts, not Vitest): `check:csp` passes, and fails on a build with a `data:` asset; `check:apk-permissions` and the notices check pass.
+Keyboard:
+
+64. Whether the on-screen keyboard counts as open: once the page shrinks under a focused text field, not on focus alone; closed when the height returns, not on blur.
+
+Build checks: `check:csp` passes on the build, and fails on one with a `data:` asset (`scripts/check-csp.test.mjs`); `check:apk-permissions` and the notices check pass.
 
 Existing tests that build v2 documents or Public Sessions use the current shapes.
 

@@ -15,12 +15,9 @@ export function setPressed(chip: HTMLButtonElement, pressed: boolean): void {
   chip.setAttribute("aria-pressed", String(pressed));
 }
 
-/**
- * A chip that is an action, not a toggle: never pressed.
- * `modifier` adds a `chip--<modifier>` class for a variant look.
- */
-export function actionChip(label: string, onTap: () => void, modifier?: string): HTMLButtonElement {
-  return chipButton(label, onTap, { class: modifier ? `chip chip--${modifier}` : "chip" });
+/** A chip that is an action, not a toggle: never pressed. */
+export function actionChip(label: string, onTap: () => void): HTMLButtonElement {
+  return chipButton(label, onTap, { class: "chip" });
 }
 
 function chipButton(label: string, onTap: () => void, attributes: Record<string, string>): HTMLButtonElement {

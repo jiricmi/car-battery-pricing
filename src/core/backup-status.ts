@@ -1,4 +1,4 @@
-// The automatic Backup's outcome as the Záloha card shows it (docs/spec.md §5.5).
+// The automatic Backup's outcome as the Záloha section shows it (docs/spec.md §5.5).
 import { backupFolderView, DEFAULT_FOLDER_NAME, type PickedBackupFolder } from "./backup-folder.ts";
 import { formatDateTime } from "./format.ts";
 
@@ -51,7 +51,7 @@ export function backupStatusAfterCheck(status: BackupStatus, available: boolean)
   return status;
 }
 
-/** The status line, or the warning box in its place when the last attempt failed. */
+/** The status line, or the warning panel in its place when the last attempt failed. */
 export type BackupStatusView =
   | { kind: "status"; text: string }
   | {
@@ -59,14 +59,14 @@ export type BackupStatusView =
       /** Shown bold. */
       title: string;
       text: string;
-      /** The pick button inside the box; `null`: no button. */
+      /** The pick button inside the panel; `null`: no button. */
       pickLabel: string | null;
     };
 
 const DATA_SAVED = "Data v aplikaci jsou uložená.";
 
 /**
- * The warning box replaces the status when the last attempt failed, or
+ * The warning panel replaces the status when the last attempt failed, or
  * when the picked folder was found unavailable (also by the check at start).
  */
 export function backupStatusView(status: BackupStatus, folder: PickedBackupFolder | null): BackupStatusView {

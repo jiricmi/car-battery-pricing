@@ -1,7 +1,7 @@
 // The automatic Backup: after every persisted change the whole document is
 // written to the Backup folder (docs/spec.md §6): the picked folder, or
 // `Documents/Nabijeni/` until the user picks one. A failure only warns
-// (toast + Nastavení's warning box); the change itself is already saved.
+// (toast + Nastavení's warning panel); the change itself is already saved.
 // It is retried on the next change and at app start.
 import { isFolderAvailable, releaseFolder } from "../adapters/backup-folder.ts";
 import {
@@ -51,7 +51,7 @@ export async function loadBackupStatus(): Promise<void> {
 
 /**
  * At app start: checks a picked folder (after D2D it is unavailable: the
- * grant isn't copied) and flags it unavailable so the Záloha card asks
+ * grant isn't copied) and flags it unavailable so the warning panel asks
  * for a new pick. Otherwise, when the last attempt failed, backs up the
  * current data again (no background job); skipped while stored data is
  * unreadable.

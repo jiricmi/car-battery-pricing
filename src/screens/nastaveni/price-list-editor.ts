@@ -15,7 +15,7 @@ import { button } from "../../app/button.ts";
 import { dock } from "../../app/dock.ts";
 import { h } from "../../app/dom.ts";
 import { errorLine } from "../../app/error-line.ts";
-import { field, setInvalid } from "../../app/field.ts";
+import { field, setInvalid, textInput } from "../../app/field.ts";
 import { pageHeader } from "../../app/page-header.ts";
 import type { Page, ScreenContext } from "../../app/screen.ts";
 import { section } from "../../app/section.ts";
@@ -136,7 +136,7 @@ function bandSection(band: PriceBandDraft, index: number, onChange: () => void):
   const inputs = new Map<TermKey, HTMLInputElement>();
   const cells = TERMS.map(({ key, label, inputmode }) => {
     const id = `price-list-${index}-${key}`;
-    const input = h("input", { class: "field__input", id, type: "text", inputmode, autocomplete: "off", value: band[key] });
+    const input = textInput(id, { inputmode, value: band[key] });
     input.addEventListener("input", () => {
       band[key] = input.value;
       onChange();

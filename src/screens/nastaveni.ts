@@ -13,7 +13,7 @@ export const nastaveniScreen: TabScreen = {
     h(
       "section",
       { class: "screen" },
-      h("h1", { class: "screen__title" }, "Nastavení"),
+      h("h1", {}, "Nastavení"),
       homeChargingSection(ctx),
       priceListsSection(ctx),
       backupSection(ctx),

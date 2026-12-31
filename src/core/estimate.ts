@@ -1,7 +1,7 @@
 // Working out the amount of a Public Session from a Price list
 // (docs/spec.md §4): the Price band, the amount, and why there's no
 // Estimate. When in doubt the Estimate errs high.
-import { rejected, rejectedOnCards, type Rejection } from "./command.ts";
+import { rejected, type Rejection } from "./command.ts";
 import type { PriceBand, PriceList, PublicPricing, Settings } from "./doc.ts";
 import { formatDay, formatPriceListPrice } from "./format.ts";
 import { round2 } from "./money.ts";
@@ -70,7 +70,7 @@ export function estimateBy(
   charged: Charged,
 ): { ok: true; estimate: Estimate } | Rejection {
   const workedOut = workOutAmount(pricing, charged);
-  if (workedOut === null) return rejectedOnCards(missingDurationText(pricing));
+  if (workedOut === null) return rejected(missingDurationText(pricing));
   return { ok: true, estimate: { amount: workedOut.amount, idle: charged.idle, pricing } };
 }
 
