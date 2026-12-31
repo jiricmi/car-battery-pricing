@@ -1,165 +1,223 @@
-/* Měsíce: the month list and the month detail. */
-.month-summary {
-  text-align: center;
+/* Měsíce: the months and the month detail. */
+
+/* Shrinks only when a long amount or a large system font wouldn't fit. */
+.month-summary,
+.month-kind,
+.month-tile {
+  container-type: inline-size;
 }
 
-.month-summary__label,
-.month-summary__kwh,
-.current-month__label,
-.current-month__kwh,
-.current-month__empty {
-  color: var(--muted);
+.month-summary > .amount {
+  --amount-max: var(--type-60);
 }
 
-.month-summary__total,
-.current-month__total {
-  font-family: var(--font-condensed);
-  font-size: var(--type-60);
-  font-weight: 700;
-  line-height: 1.05;
+.month-kind > .amount {
+  --amount-max: var(--type-27);
 }
 
-/* An amount never breaks. */
-.month-row__sum > *,
-.session-row__cost,
-.current-month__total,
-.month-summary__total {
-  white-space: nowrap;
+.month-tile > .amount {
+  --amount-max: var(--type-34);
 }
 
-.month-list {
-  display: grid;
-  gap: var(--space-8);
+:is(.month-summary, .month-kind, .month-tile) > .amount {
+  --amount-size: min(var(--amount-max), 100cqi / (var(--amount-length) * 0.5));
 }
 
-.month-row {
-  --fill: var(--control);
-  display: grid;
-  grid-template-columns: minmax(min-content, 1fr) minmax(0, auto);
-  align-items: baseline;
-  gap: 2px var(--space-12);
+.kind-label--home {
+  color: var(--home);
+}
+
+.kind-label--public {
+  color: var(--public);
+}
+
+/* The large summary: the current month, and "Celkem" of the detail. */
+.current-month,
+.month-detail__summary {
   width: 100%;
-  padding: var(--space-12);
+  padding-bottom: var(--space-20);
+  border-bottom: 5px solid var(--text);
   text-align: start;
 }
 
-.month-row__name {
+.month-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.month-summary__title,
+.month-summary__kwh,
+.month-summary__empty,
+.month-kind__kwh,
+.month-tile__kwh {
+  color: var(--muted);
+}
+
+.month-summary__title {
   font-weight: 600;
 }
 
-.month-row__sum {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: end;
-  gap: 0 var(--space-8);
-}
-
-.month-row__total {
+.month-summary__kwh {
   font-family: var(--font-condensed);
-  font-size: var(--type-27);
+  font-size: var(--type-21);
   font-weight: 700;
   line-height: 1.15;
 }
 
-.month-row__kwh {
-  color: var(--muted);
-  font-size: var(--type-14);
-}
-
-.month-row .split-bar,
-.month-row .kind-table {
-  grid-column: 1 / -1;
-}
-
-.month-row .split-bar {
-  margin: 6px 0 2px;
-}
-
-/* The current month on top of Měsíce. */
-.current-month {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  width: 100%;
-  padding-bottom: var(--space-20);
-  border-bottom: 5px solid var(--text);
-  text-align: center;
-}
-
-.current-month .split-bar,
-.month-summary .split-bar {
+.month-summary > .cell-bar {
   margin: var(--space-8) 0;
 }
 
-/* Home / Public split bar (by Kč), unlit when the month is empty. */
-.split-bar {
-  display: flex;
-  height: 12px;
-  background: var(--line);
-}
-
-.split-bar__home,
-.kind-dot--home {
-  background: var(--home);
-}
-
-.split-bar__public,
-.kind-dot--public {
-  background: var(--public);
-}
-
-/* Doma / Veřejně × kWh / Kč. */
-.kind-table {
+.month-summary__kinds {
   display: grid;
-  grid-template-columns: 1fr auto auto;
-  gap: 2px var(--space-12);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-12);
+}
+
+.month-kind {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.month-kind__label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  font-weight: 600;
+}
+
+.month-kind__kwh,
+.month-tile__kwh,
+.month-tile__kind {
   font-size: var(--type-14);
+}
+
+/* The other months. */
+.month-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-8);
+}
+
+.month-tiles > li {
+  display: grid;
+}
+
+.month-tile {
+  --fill: var(--control);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-4);
+  padding: var(--space-12);
   text-align: start;
 }
 
-.kind-table > * {
+.month-tile__name {
+  font-weight: 600;
+}
+
+.month-tile .cell-bar {
+  margin: var(--space-4) 0;
+}
+
+.month-tile .cell-bar__cells {
+  gap: 2px;
+  height: 12px;
+}
+
+/* A long amount moves under its label. */
+.month-tile__kind {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-4);
+}
+
+.month-tile__kind > :first-child {
+  font-weight: 600;
+}
+
+.month-tile__cost {
+  margin-inline-start: auto;
   white-space: nowrap;
 }
 
-.kind-table__kwh,
-.kind-table__cost {
-  text-align: end;
+/* The month's Sessions. */
+.session-list {
+  margin-top: calc(-1 * var(--space-12));
 }
 
-.kind-table__kwh {
-  color: var(--muted);
-}
-
-.kind-dot {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-inline-end: 6px;
-}
-
-/* Month detail */
 .session-row {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: flex-start;
+  gap: var(--space-12);
   width: 100%;
-  padding: var(--space-12);
+  padding: var(--space-12) 0;
   border-bottom: 1px solid var(--line);
   text-align: start;
 }
 
+.session-row__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+}
+
+.session-row--home .session-row__icon {
+  background: var(--home);
+  color: var(--on-home);
+}
+
+.session-row--public .session-row__icon {
+  background: var(--public);
+  color: var(--on-public);
+}
+
+.session-row__body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  min-width: 0;
+}
+
+/* The cost moves under the date line only when it doesn't fit next to a wrapped one. */
 .session-row__head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--space-4) var(--space-12);
+  gap: 0 var(--space-12);
+}
+
+.session-row__date {
+  flex-grow: 1;
+  width: min-content;
+}
+
+.session-row__date > * {
+  white-space: nowrap;
+}
+
+/* Before a mark; at the end, so a wrapped one isn't indented. */
+.session-row__date > :nth-child(n + 2):not(:last-child) {
+  margin-inline-end: var(--space-4);
+}
+
+.session-row .amount {
+  --amount-size: var(--type-27);
+  margin-inline-start: auto;
+}
+
+.session-row__place {
   font-weight: 600;
 }
 
-/* A long Place wraps instead of pushing the cost off the row. */
-.session-row__date {
-  min-width: 0;
+.session-row__place,
+.session-row__note {
   overflow-wrap: anywhere;
 }
 
@@ -167,21 +225,4 @@
 .session-row__note {
   color: var(--muted);
   font-size: var(--type-14);
-}
-
-.session-row__cost {
-  margin-inline-start: auto;
-  font-family: var(--font-condensed);
-  font-size: var(--type-27);
-  font-weight: 700;
-  line-height: 1.15;
-}
-
-/* The kind as a coloured left stripe. */
-.session-row--home {
-  border-inline-start: 5px solid var(--home);
-}
-
-.session-row--public {
-  border-inline-start: 5px solid var(--public);
 }
