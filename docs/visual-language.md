@@ -76,7 +76,7 @@ Buttons such as `Uložit` and `Smazat nabíjení` have none.
 | State | Look |
 |---|---|
 | Pressed | the surface darkens or lightens at once, no ripple |
-| Focused | a 2 px frame in the text colour; a field: underline in the action colour |
+| Focused | a 2 px frame in the text colour; a field: underline in the action colour; an invalid field: the frame, and the underline stays red |
 | Selected | inverted; Home / Public switch: the kind's colour; tab: the action colour |
 | Disabled | raised surface, muted text, the reason always written nearby |
 | Invalid | red label and underline, only once the field has a value |
