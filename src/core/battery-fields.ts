@@ -1,7 +1,7 @@
 // Capacity and losses as typed, checked into a Battery (docs/spec.md §5.5
 // validation): Nastavení's Battery, or the snapshot of a pct Session in
 // the Session editor.
-import { rejected } from "./command.ts";
+import { rejected, type CheckedNumber } from "./command.ts";
 import type { SessionMode } from "./doc.ts";
 import { parseDecimal } from "./parse.ts";
 
@@ -15,8 +15,6 @@ export function checkCapLoss(input: { cap: string; loss: string }): CheckedCapLo
   if (!loss.ok) return loss;
   return { ok: true, cap: cap.value, loss: loss.value };
 }
-
-type CheckedNumber = { ok: true; value: number } | { ok: false; error: string };
 
 export function checkCap(raw: string): CheckedNumber {
   if (raw.trim() === "") return rejected("Zadejte kapacitu baterie.");

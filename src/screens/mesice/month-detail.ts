@@ -7,7 +7,7 @@ import {
   type MonthSessionRow,
 } from "../../core/index.ts";
 import { amount } from "../../app/amount.ts";
-import { h } from "../../app/dom.ts";
+import { h, unbroken } from "../../app/dom.ts";
 import { dock } from "../../app/dock.ts";
 import { icon } from "../../app/icon.ts";
 import { pageHeader } from "../../app/page-header.ts";
@@ -87,15 +87,10 @@ function sessionRow(row: MonthSessionRow, onOpen: (row: MonthSessionRow) => void
         amount(row.costText),
       ),
       row.place ? h("span", { class: "session-row__place" }, row.place) : null,
-      h("span", { class: "session-row__detail" }, keepUnits(row.detail)),
+      h("span", { class: "session-row__detail" }, unbroken(row.detail)),
       row.note ? h("span", { class: "session-row__note" }, row.note) : null,
     ),
   );
   button.addEventListener("click", () => onOpen(row));
   return h("li", {}, button);
-}
-
-/** No line break between a number and its unit. */
-function keepUnits(text: string): string {
-  return text.replace(/ (?=(Kč|kWh|kW|%))/g, "\u00a0");
 }

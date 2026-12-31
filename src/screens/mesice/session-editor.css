@@ -8,21 +8,6 @@
   scroll-padding-top: calc(var(--inset-top) + var(--page-header-height) + var(--pinned-height, 0px) + 16px);
 }
 
-/* The active kind's part of the form, as in Zápis. */
-.session-editor__fields {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-20);
-}
-
-/* Side by side as they fit. */
-.session-editor__row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
-  align-items: end;
-  gap: var(--space-20) var(--space-16);
-}
-
 /* Something with a note right under it. */
 .session-editor__noted {
   display: grid;

@@ -17,8 +17,6 @@ export type SessionSide = {
   /** Unrounded. */
   cost: number;
   estimate: boolean;
-  /** 2 dp. */
-  kwh: number;
 };
 
 /** A sum on both sides of the edit, unrounded. */
@@ -65,7 +63,7 @@ export function sessionEditImpact(doc: Doc, input: EditSessionInput, ctx: Comman
 }
 
 function side(session: Session): SessionSide {
-  return { kind: session.kind, cost: sessionCost(session), estimate: isEstimate(session), kwh: session.kwh };
+  return { kind: session.kind, cost: sessionCost(session), estimate: isEstimate(session) };
 }
 
 /** The costs differ as shown, at 2 dp, so nothing shows as "X → X". */

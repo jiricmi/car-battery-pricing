@@ -3,6 +3,7 @@
 // saves it, "Smazat nabíjení" deletes the Session. The form is the one of
 // Zápis without the Receipt; the pinned display shows the new cost against
 // the one before, the dock what saving does to the Session's month(s).
+import "../session-form.css";
 import "./session-editor.css";
 import {
   bandCards,
@@ -26,6 +27,7 @@ import {
   withDraftField,
   withDraftKind,
   withDraftMode,
+  type HomeField,
   type MonthImpact,
   type SessionEditDraft,
 } from "../../core/index.ts";
@@ -34,7 +36,7 @@ import { button } from "../../app/button.ts";
 import { dock } from "../../app/dock.ts";
 import { h, unbroken } from "../../app/dom.ts";
 import { errorLine } from "../../app/error-line.ts";
-import { field, largeField, setInvalid } from "../../app/field.ts";
+import { field, largeField, setInvalid, setValue, textInput } from "../../app/field.ts";
 import { pageHeader } from "../../app/page-header.ts";
 import { panel } from "../../app/panel.ts";
 import type { Page, ScreenContext } from "../../app/screen.ts";
@@ -45,11 +47,11 @@ import { bandCardsView } from "../band-cards.ts";
 import { idleFieldView } from "../idle-field.ts";
 import { besideKwh, publicDetailsView } from "../public-details.ts";
 import { sessionDisplay } from "../session-display.ts";
-import { MODE_FIELDS, PUBLIC_FIELDS, type ModeField, type PublicField } from "../session-modes.ts";
+import { MODE_FIELDS, PUBLIC_FIELDS, type PublicField } from "../session-modes.ts";
 import { sessionSwitches } from "../session-switches.ts";
 
 type SnapshotField = "price" | "cap" | "loss";
-type TextField = ModeField | PublicField | SnapshotField | "note";
+type TextField = HomeField | PublicField | SnapshotField | "note";
 
 export function sessionEditorPage(sessionId: string): Page {
   // The draft lives as long as the page, so re-renders keep what is typed.
@@ -82,13 +84,9 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
     update();
   };
 
-  const textInput = (name: TextField, placeholder: string, describedBy?: string): HTMLInputElement => {
-    const input = h("input", {
-      class: "field__input",
-      id: `session-${name}`,
-      type: "text",
+  const formInput = (name: TextField, placeholder: string, describedBy?: string): HTMLInputElement => {
+    const input = textInput(`session-${name}`, {
       inputmode: name === "note" ? undefined : "decimal",
-      autocomplete: "off",
       placeholder,
       value: draft[name],
       "aria-describedby": describedBy,
@@ -120,19 +118,19 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
   });
   date.addEventListener("input", () => set(withDraftEdit(draft, { date: date.value })));
   const dateField = field("session-date", "Datum", date);
-  const noteField = field("session-note", "Poznámka", textInput("note", ""));
+  const noteField = field("session-note", "Poznámka", formInput("note", ""));
 
   // Home: the active mode's inputs and "Platilo při zápisu".
-  let modeInputs: { name: ModeField; input: HTMLInputElement }[] = [];
-  const modeFields = h("div", { class: "session-editor__row" });
+  let modeInputs: { name: HomeField; input: HTMLInputElement }[] = [];
+  const modeFields = h("div", { class: "session-form__row" });
   const snapshotNote = h("p", { class: "field__hint", id: "session-snapshot-note" });
-  const snapshotInput = (name: SnapshotField, placeholder: string) => ({ name, input: textInput(name, placeholder, snapshotNote.id) });
+  const snapshotInput = (name: SnapshotField, placeholder: string) => ({ name, input: formInput(name, placeholder, snapshotNote.id) });
   const price = snapshotInput("price", "např. 4,03");
   const cap = snapshotInput("cap", "např. 77");
   const loss = snapshotInput("loss", "např. 12");
   const capLossFields = h(
     "div",
-    { class: "session-editor__row" },
+    { class: "session-form__row" },
     field(cap.input.id, "Kapacita baterie (kWh)", cap.input),
     field(loss.input.id, "Ztráty při nabíjení (%)", loss.input),
   );
@@ -166,7 +164,7 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
   const publicInputs = PUBLIC_FIELDS.map(({ field: name, label, placeholder, hint = "" }) => {
     const note = name === "publicKwh" ? kwhNote : amountHint;
     if (name === "amount") note.textContent = isEstimate ? `Nahradí odhad i s prostojem. ${hint}` : hint;
-    const input = textInput(name, placeholder, note.id);
+    const input = formInput(name, placeholder, note.id);
     return { name, input, element: largeField(input.id, name === "amount" && isEstimate ? "Částka z faktury (Kč)" : label, input, note) };
   });
 
@@ -179,7 +177,7 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
   const estimatePanel = panel({}, calculation, h("div", { class: "field" }, confirmButton, confirmHint));
   estimatePanel.hidden = !isEstimate;
 
-  const fields = h("div", { class: "session-editor__fields" });
+  const fields = h("div", { class: "session-form" });
   const impactList = h("div", { class: "session-editor__impact", "aria-live": "polite" });
   const error = errorLine();
   // The display already says it.
@@ -193,7 +191,7 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
     snapshot.hidden = !home;
     fields.replaceChildren(
       ...(home
-        ? [modeFields, h("div", { class: "session-editor__row" }, dateField, noteField)]
+        ? [modeFields, h("div", { class: "session-form__row" }, dateField, noteField)]
         : [dateField, details.element, ...publicInputs.flatMap(publicField), noteField]),
     );
     renderMode();
@@ -207,14 +205,14 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
   /** Shows the active Home mode's inputs, in pct mode with the capacity and losses. */
   function renderMode(): void {
     switches.show(draft.kind, draft.mode);
-    modeInputs = MODE_FIELDS[draft.mode].map(({ field: name, placeholder }) => ({ name, input: textInput(name, placeholder) }));
+    modeInputs = MODE_FIELDS[draft.mode].map(({ field: name, placeholder }) => ({ name, input: formInput(name, placeholder) }));
     modeFields.replaceChildren(...MODE_FIELDS[draft.mode].map(({ label }, index) => largeField(modeInputs[index]!.input.id, label, modeInputs[index]!.input)));
     capLossFields.hidden = draft.mode !== "pct";
   }
 
   /** Puts the draft into the inputs; those that already show it aren't touched. */
   function showValues(): void {
-    for (const { name, input } of [...publicInputs, price, cap, loss]) if (input.value !== draft[name]) input.value = draft[name];
+    for (const { name, input } of [...publicInputs, price, cap, loss]) setValue(input, draft[name]);
     details.show(draft.details);
   }
 

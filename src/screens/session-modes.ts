@@ -1,10 +1,7 @@
 // The inputs of the Session modes and of a Public Session in the Zápis form
 // and the Session editor. The kinds, modes and their labels come from the
 // core (`SESSION_KINDS`, `SESSION_MODES`).
-import type { SessionMode } from "../core/index.ts";
-
-/** The text fields of the modes' inputs. */
-export type ModeField = "p1" | "p2" | "kwh" | "start" | "end";
+import type { HomeField, SessionMode } from "../core/index.ts";
 
 /** The text fields of a Public Session. */
 export type PublicField = "publicKwh" | "amount";
@@ -12,7 +9,7 @@ export type PublicField = "publicKwh" | "amount";
 type FieldSpec<Field> = { field: Field; label: string; placeholder: string; hint?: string };
 
 /** The inputs of each mode: field, label, placeholder. */
-export const MODE_FIELDS: Record<SessionMode, readonly FieldSpec<ModeField>[]> = {
+export const MODE_FIELDS: Record<SessionMode, readonly FieldSpec<HomeField>[]> = {
   pct: [
     { field: "p1", label: "Baterie před nabitím (%)", placeholder: "např. 20" },
     { field: "p2", label: "Baterie po nabití (%)", placeholder: "např. 80" },

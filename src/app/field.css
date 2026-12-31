@@ -46,12 +46,6 @@
   border-color: var(--action);
 }
 
-.field__input:disabled {
-  background: var(--control);
-  color: var(--muted);
-  opacity: 1;
-}
-
 .field--large {
   container-type: inline-size;
 }

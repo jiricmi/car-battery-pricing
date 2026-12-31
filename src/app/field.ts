@@ -1,5 +1,5 @@
 import "./field.css";
-import { h } from "./dom.ts";
+import { h, type Attributes } from "./dom.ts";
 
 /**
  * A labelled form field: the label for `id`, the input with that ID (class
@@ -14,6 +14,16 @@ export function largeField(...args: Parameters<typeof field>): HTMLElement {
   const element = field(...args);
   element.classList.add("field--large");
   return element;
+}
+
+/** A text input for a field; `attributes` add its value, placeholder, `inputmode`, … */
+export function textInput(id: string, attributes: Attributes = {}): HTMLInputElement {
+  return h("input", { class: "field__input", id, type: "text", autocomplete: "off", ...attributes });
+}
+
+/** Leaves an input that already shows `value` alone, so typing in it goes on undisturbed. */
+export function setValue(input: HTMLInputElement, value: string): void {
+  if (input.value !== value) input.value = value;
 }
 
 /** Shows the input as invalid, but an empty one never: nothing is wrong with it yet. */

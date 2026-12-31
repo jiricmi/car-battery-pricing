@@ -36,8 +36,3 @@
   color: var(--on-selected);
   font-weight: 600;
 }
-
-.chip:disabled {
-  --fill: var(--control);
-  color: var(--muted);
-}

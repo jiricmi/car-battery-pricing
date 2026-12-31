@@ -87,18 +87,18 @@ function madePublic(doc: Doc, change: Partial<SessionEditDraft>): SessionEditImp
 }
 
 describe("the Session's cost", () => {
-  it("is given before and after the edit, with the kind and kWh", () => {
+  it("is given before and after the edit, with the kind", () => {
     expect(impact(november(), { p2: "90" })).toMatchObject({
       ok: true,
-      before: { kind: "home", cost: 51.74 * 10.92, estimate: false, kwh: 51.74 },
-      after: { kind: "home", cost: 60.37 * 10.92, estimate: false, kwh: 60.37 },
+      before: { kind: "home", cost: 51.74 * 10.92, estimate: false },
+      after: { kind: "home", cost: 60.37 * 10.92, estimate: false },
     });
   });
 
   it("is given before the edit, with why it can't be saved, while the form is invalid", () => {
     expect(impact(november(), { p2: "10" })).toEqual({
       ok: false,
-      before: { kind: "home", cost: 51.74 * 10.92, estimate: false, kwh: 51.74 },
+      before: { kind: "home", cost: 51.74 * 10.92, estimate: false },
       error: "Konečná procenta musí být větší než počáteční.",
     });
   });
@@ -106,7 +106,7 @@ describe("the Session's cost", () => {
   it("has both kinds after a kind change", () => {
     expect(madePublic(december(), { amount: "494,95" })).toMatchObject({
       before: { kind: "home", cost: 51.74 * 4.03 },
-      after: { kind: "public", cost: 494.95, kwh: 51.74 },
+      after: { kind: "public", cost: 494.95 },
     });
   });
 });

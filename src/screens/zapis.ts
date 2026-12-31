@@ -1,3 +1,4 @@
+import "./session-form.css";
 import "./zapis/zapis.css";
 import {
   bandCards,
@@ -15,19 +16,20 @@ import {
   RECEIPT_FIELDS,
   takeOffered,
   withReceiptDraftEdit,
+  type HomeField,
   type LogDraft,
   type ReceiptField,
 } from "../core/index.ts";
 import { setActionColour } from "../app/action-colour.ts";
 import { button } from "../app/button.ts";
 import { h } from "../app/dom.ts";
-import { field, largeField, setInvalid } from "../app/field.ts";
+import { field, largeField, setInvalid, setValue, textInput } from "../app/field.ts";
 import type { ScreenContext, TabScreen } from "../app/screen.ts";
 import { showToast } from "../app/toast.ts";
 import { bandCardsView } from "./band-cards.ts";
 import { idleFieldView } from "./idle-field.ts";
 import { besideKwh, publicDetailsView } from "./public-details.ts";
-import { MODE_FIELDS, PUBLIC_FIELDS, type ModeField, type PublicField } from "./session-modes.ts";
+import { MODE_FIELDS, PUBLIC_FIELDS, type PublicField } from "./session-modes.ts";
 import { sessionDisplay } from "./session-display.ts";
 import { sessionSwitches } from "./session-switches.ts";
 import { firstRunCard } from "./zapis/first-run.ts";
@@ -85,8 +87,8 @@ function logForm(ctx: ScreenContext): HTMLElement {
   const notes = Object.fromEntries(RECEIPT_FIELDS.map((name) => [name, noteView(name)])) as Record<ReceiptField, ReceiptNoteView>;
 
   // The active kind's part of the form.
-  const fields = h("div", { class: "zapis__fields" });
-  const modeFields = h("div", { class: "zapis__row" });
+  const fields = h("div", { class: "session-form" });
+  const modeFields = h("div", { class: "session-form__row" });
   // Kept in the draft while on Doma, cleared with the other inputs after logging.
   const publicDetails = publicDetailsView({
     idPrefix: "zapis",
@@ -117,20 +119,14 @@ function logForm(ctx: ScreenContext): HTMLElement {
   });
   date.addEventListener("input", () => edit({ date: date.value }));
 
-  const note = h("input", {
-    class: "field__input",
-    id: "zapis-note",
-    type: "text",
-    autocomplete: "off",
-    value: draft().note,
-  });
+  const note = textInput("zapis-note", { value: draft().note });
   note.addEventListener("input", () => edit({ note: note.value }));
   const dateField = field("zapis-date", "Datum", date, notes.date.element);
   const noteField = field("zapis-note", "Poznámka", note);
 
   /** The active Home mode's inputs. */
-  let homeInputs: { name: ModeField; input: HTMLInputElement }[] = [];
-  const homeField = ({ field: name, label, placeholder }: NumberFieldSpec<ModeField>): HTMLElement => {
+  let homeInputs: { name: HomeField; input: HTMLInputElement }[] = [];
+  const homeField = ({ field: name, label, placeholder }: NumberFieldSpec<HomeField>): HTMLElement => {
     const input = numberInput({ field: name, placeholder }, draft()[name]);
     input.addEventListener("input", () => edit({ [name]: input.value }));
     homeInputs.push({ name, input });
@@ -168,7 +164,7 @@ function logForm(ctx: ScreenContext): HTMLElement {
     setActionColour(kind);
     fields.replaceChildren(
       ...(kind === "home"
-        ? [modeFields, h("div", { class: "zapis__row" }, dateField, noteField), batteryLine]
+        ? [modeFields, h("div", { class: "session-form__row" }, dateField, noteField), batteryLine]
         : [receipt.element, dateField, publicDetails.element, ...publicInputs.flatMap(publicField), noteField]),
     );
     renderMode();
@@ -213,7 +209,7 @@ function logForm(ctx: ScreenContext): HTMLElement {
     for (const { name, input } of [...homeInputs, ...publicInputs]) setInvalid(input, result.invalid.includes(name));
   }
 
-  const form = h("form", { class: "zapis__form", novalidate: true }, display.element, switches.modeSwitch, fields, submit);
+  const form = h("form", { class: "session-form", novalidate: true }, display.element, switches.modeSwitch, fields, submit);
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -248,20 +244,11 @@ function logForm(ctx: ScreenContext): HTMLElement {
 type NumberFieldSpec<Name> = { field: Name; label: string; placeholder: string; hint?: string };
 
 function numberInput(
-  { field: name, placeholder }: Pick<NumberFieldSpec<ModeField | PublicField>, "field" | "placeholder">,
+  { field: name, placeholder }: Pick<NumberFieldSpec<HomeField | PublicField>, "field" | "placeholder">,
   value: string,
   describedBy?: string,
 ): HTMLInputElement {
-  return h("input", {
-    class: "field__input",
-    id: `zapis-${name}`,
-    type: "text",
-    inputmode: "decimal",
-    autocomplete: "off",
-    placeholder,
-    value,
-    "aria-describedby": describedBy,
-  });
+  return textInput(`zapis-${name}`, { inputmode: "decimal", placeholder, value, "aria-describedby": describedBy });
 }
 
 function numberField(
@@ -270,11 +257,6 @@ function numberField(
   note: HTMLElement,
 ): HTMLElement {
   return largeField(input.id, label, input, note, hint ? h("p", { class: "field__hint" }, hint) : null);
-}
-
-/** Leaves an input that already shows `value` alone, so typing in it goes on undisturbed. */
-function setValue(input: HTMLInputElement, value: string): void {
-  if (input.value !== value) input.value = value;
 }
 
 /** pct mode only: "Baterie 77 kWh, ztráty 12 % · Změnit" ("Změnit" → Nastavení). */

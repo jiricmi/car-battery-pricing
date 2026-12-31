@@ -21,7 +21,7 @@ import {
 } from "../core/index.ts";
 import { actionChip, chip, chipRow, chipStrip, setPressed } from "../app/chip.ts";
 import { h } from "../app/dom.ts";
-import { field, largeField, setInvalid } from "../app/field.ts";
+import { field, largeField, setInvalid, setValue, textInput } from "../app/field.ts";
 
 export type PublicDetailsViewOptions = {
   /** Prefix of the inputs' IDs, e.g. "zapis" or "session". */
@@ -115,14 +115,7 @@ function placeInput({
   note,
 }: DetailsPartOptions & { doc: Doc; onPrefilled: () => void }): DetailsPart {
   const placeId = `${idPrefix}-place`;
-  const input = h("input", {
-    class: "field__input",
-    id: placeId,
-    type: "text",
-    autocomplete: "off",
-    placeholder: "např. Humpolec, Shell u D1",
-    "aria-describedby": note?.id,
-  });
+  const input = textInput(placeId, { placeholder: "např. Humpolec, Shell u D1", "aria-describedby": note?.id });
   const suggestions = h("div");
 
   const pick = (place: string): void => {
@@ -138,7 +131,7 @@ function placeInput({
 
   function renderSuggestions(): void {
     const places = placeSuggestions(doc, details().place);
-    const chips = places.map((place) => actionChip(place, () => pick(place), "place"));
+    const chips = places.map((place) => actionChip(place, () => pick(place)));
     suggestions.replaceChildren(...(chips.length > 0 ? [chipRow(...chips)] : []));
   }
 
@@ -189,11 +182,7 @@ function operatorField({ idPrefix, doc, details, change, note }: DetailsPartOpti
     render();
     if (details().operatorOther) other.focus();
   });
-  const other = h("input", {
-    class: "field__input",
-    id: `${idPrefix}-operator-other`,
-    type: "text",
-    autocomplete: "off",
+  const other = textInput(`${idPrefix}-operator-other`, {
     placeholder: "název provozovatele",
     "aria-label": "Jiný provozovatel",
     "aria-describedby": note?.id,
@@ -227,7 +216,7 @@ function operatorField({ idPrefix, doc, details, change, note }: DetailsPartOpti
     for (const { option, element } of options) setPressed(element, isPickedOperator(option, current));
     setPressed(otherChip, current.operatorOther);
     other.hidden = !current.operatorOther;
-    if (current.operatorOther && other.value !== current.operator) other.value = current.operator;
+    if (current.operatorOther) setValue(other, current.operator);
     if (!expanded) strip.reveal();
   }
 
@@ -275,12 +264,8 @@ function ratedPowerInput({ idPrefix, details, change, note }: DetailsPartOptions
   });
   const strip = chipStrip(...picks.map(({ element }) => element), otherChip);
 
-  const input = h("input", {
-    class: "field__input",
-    id: `${idPrefix}-power`,
-    type: "text",
+  const input = textInput(`${idPrefix}-power`, {
     inputmode: "decimal",
-    autocomplete: "off",
     placeholder: "např. 150",
     "aria-label": "Výkon stanice v kW",
     "aria-describedby": note?.id,
@@ -294,7 +279,7 @@ function ratedPowerInput({ idPrefix, details, change, note }: DetailsPartOptions
     setPressed(otherChip, current.powerOther);
     other.hidden = !current.powerOther;
     const typed = current.powerOther ? current.power : "";
-    if (input.value !== typed) input.value = typed;
+    setValue(input, typed);
     strip.reveal();
   }
 
@@ -313,14 +298,7 @@ function ratedPowerInput({ idPrefix, details, change, note }: DetailsPartOptions
 /** Doba: a text field, as the decimal keyboard has no colon. */
 function durationInput({ idPrefix, details, change, note }: DetailsPartOptions): InputPart {
   const id = `${idPrefix}-duration`;
-  const input = h("input", {
-    class: "field__input",
-    id,
-    type: "text",
-    autocomplete: "off",
-    placeholder: "např. 34 nebo 1:55",
-    "aria-describedby": note?.id,
-  });
+  const input = textInput(id, { placeholder: "např. 34 nebo 1:55", "aria-describedby": note?.id });
   input.addEventListener("input", () => change({ duration: input.value }));
   const render = (): void => {
     input.value = details().duration;

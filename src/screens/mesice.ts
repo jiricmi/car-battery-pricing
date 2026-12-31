@@ -15,7 +15,7 @@ export const mesiceScreen: TabScreen = {
     return h(
       "section",
       { class: "screen" },
-      h("h1", { class: "screen__title" }, "Měsíce"),
+      h("h1", {}, "Měsíce"),
       currentMonth(ctx, current),
       others.length > 0 ? h("ul", { class: "month-tiles" }, ...others.map((month) => monthTile(ctx, month))) : null,
     );

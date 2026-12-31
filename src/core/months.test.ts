@@ -125,7 +125,7 @@ describe("month detail", () => {
 
     const detail = monthDetail(doc, "2026-11");
 
-    expect(detail.sessions.map(({ id: _id, session: _session, ...row }) => row)).toEqual([
+    expect(detail.sessions.map(({ id: _id, ...row }) => row)).toEqual([
       { date: "2026-11-02", day: "2. 11. 2026", kindText: "doma", kind: "home", place: "", detail: "12,50 kWh · 4,03 Kč/kWh", cost: expect.closeTo(50.375, 9), costText: "50,38 Kč", note: "", edited: false, estimate: false },
       { date: "2026-11-30", day: "30. 11. 2026", kindText: "doma", kind: "home", place: "", detail: "1250,5 → 1268,9 · 18,40 kWh · 4,03 Kč/kWh", cost: expect.closeTo(74.152, 9), costText: "74,15 Kč", note: "", edited: false, estimate: false },
       { date: "2026-11-30", day: "30. 11. 2026", kindText: "doma", kind: "home", place: "", detail: "20 → 80 % · 51,74 kWh · 4,03 Kč/kWh", cost: expect.closeTo(208.5122, 9), costText: "208,51 Kč", note: "přes noc", edited: false, estimate: false },
@@ -145,7 +145,7 @@ describe("month detail", () => {
     doc = log(doc, new Date(2026, 11, 1), { date: "2026-11-10", note: "Ionity", inputs: { kind: "public", kwh: "38,40", amount: "364,80", details: emptyPublicDetails() } });
     doc = log(doc, new Date(2026, 11, 1), { date: "2026-11-11", note: "", inputs: { kind: "public", kwh: "20", amount: "0", details: emptyPublicDetails() } });
 
-    expect(monthDetail(doc, "2026-11").sessions.map(({ id: _id, session: _session, ...row }) => row)).toEqual([
+    expect(monthDetail(doc, "2026-11").sessions.map(({ id: _id, ...row }) => row)).toEqual([
       { date: "2026-11-10", day: "10. 11. 2026", kindText: "veřejně", kind: "public", place: "", detail: "38,40 kWh · 9,50 Kč/kWh", cost: 364.8, costText: "364,80 Kč", note: "Ionity", edited: false, estimate: false },
       { date: "2026-11-11", day: "11. 11. 2026", kindText: "veřejně", kind: "public", place: "", detail: "20,00 kWh", cost: 0, costText: "zdarma", note: "", edited: false, estimate: false },
     ]);

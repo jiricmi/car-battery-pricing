@@ -3,7 +3,7 @@ import { formatDecimal, formatTyped, homeChargingToast, invalidHomeCharging, sav
 import { button } from "../../app/button.ts";
 import { h } from "../../app/dom.ts";
 import { errorLine } from "../../app/error-line.ts";
-import { field, largeField, setInvalid } from "../../app/field.ts";
+import { field, largeField, setInvalid, textInput } from "../../app/field.ts";
 import type { ScreenContext } from "../../app/screen.ts";
 import { section } from "../../app/section.ts";
 import { showToast } from "../../app/toast.ts";
@@ -19,15 +19,7 @@ export function homeChargingSection(ctx: ScreenContext): HTMLElement {
   const { price, battery } = ctx.app.doc.settings;
 
   const input = (id: string, value: string, placeholder: string): HTMLInputElement =>
-    h("input", {
-      class: "field__input",
-      id,
-      type: "text",
-      inputmode: "decimal",
-      autocomplete: "off",
-      placeholder,
-      value,
-    });
+    textInput(id, { inputmode: "decimal", placeholder, value });
   const priceInput = input("home-price", price === null ? "" : formatDecimal(price, 2), "např. 4,03");
   const capInput = input("home-cap", formatTyped(battery.cap), "např. 77");
   const lossInput = input("home-loss", formatTyped(battery.loss), "např. 12");
