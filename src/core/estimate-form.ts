@@ -16,6 +16,11 @@ const IDLE_HINTS: Readonly<Record<string, string>> = {
   "ČEZ": "ČEZ účtuje 2 Kč/min od 11. minuty po konci nabíjení.",
 };
 
+/** The same for Ceníky (docs/spec.md §5.7): a fee that can come before the free minutes run out. */
+export const LEAVE_AFTER_CHARGING: Readonly<Record<string, string>> = {
+  "ČEZ": "Po dobití odjeďte do 10 min, pak 2 Kč/min, i když minuty zdarma ještě běží.",
+};
+
 export type IdleField = {
   /** `false`: only "＋ Přidat prostoj (Kč)", which opens it by setting `idle` to "". */
   open: boolean;

@@ -11,6 +11,7 @@ import history from "lucide-static/icons/history.svg?raw";
 import house from "lucide-static/icons/house.svg?raw";
 import scanText from "lucide-static/icons/scan-text.svg?raw";
 import settings2 from "lucide-static/icons/settings-2.svg?raw";
+import tag from "lucide-static/icons/tag.svg?raw";
 import triangleAlert from "lucide-static/icons/triangle-alert.svg?raw";
 import zap from "lucide-static/icons/zap.svg?raw";
 
@@ -26,6 +27,7 @@ const ICONS = {
   house,
   "scan-text": scanText,
   "settings-2": settings2,
+  tag,
   "triangle-alert": triangleAlert,
   zap,
 };

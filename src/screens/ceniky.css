@@ -1,0 +1,58 @@
+/* Ceníky (ceniky.ts): a filled block for each Price band. */
+.rates {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-20);
+}
+
+.rates__bands {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+}
+
+.rate {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-12) var(--space-16);
+  background: var(--public);
+  color: var(--on-public);
+}
+
+.rate__price,
+.rate__free {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+
+.rate__price {
+  gap: 0 var(--space-4);
+  font-family: var(--font-condensed);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.rate__value {
+  font-size: var(--type-60);
+}
+
+.rate__unit {
+  font-size: var(--type-21);
+}
+
+.rate__change {
+  font-size: var(--type-14);
+}
+
+/* The terms move under the time when they don't fit next to it. */
+.rate__free {
+  gap: 0 var(--space-12);
+}
+
+.rate__until {
+  font-family: var(--font-condensed);
+  font-size: var(--type-27);
+  font-weight: 700;
+  line-height: 1.15;
+}

@@ -35,7 +35,7 @@ In short: a dashboard with a large filled display and bars of lit cells, warm bl
 
 | Size | Font | Use |
 |---|---|---|
-| 60 | Barlow Condensed 700 | amount in the display and of the current month |
+| 60 | Barlow Condensed 700 | amount in the display and of the current month, price in Ceníky |
 | 34 | Barlow Condensed 700 | month tiles, one-line display, large fields |
 | 27 | Barlow Condensed 700 | titles, amounts in rows |
 | 21 | Barlow Condensed 700 | buttons, Home / Public switch, subheadings, kWh in the display |
@@ -63,7 +63,7 @@ Lucide (`lucide-static`, only the used ones), outline, 24 / 20 / 16 px, as inlin
 
 | Where | Icon |
 |---|---|
-| Tabs Zápis, Měsíce, Nastavení | `zap`, `calendar-days`, `settings-2` |
+| Tabs Zápis, Ceníky, Měsíce, Nastavení | `zap`, `tag`, `calendar-days`, `settings-2` |
 | Home, Public | `house`, `ev-charger` |
 | Receipt | `scan-text` |
 | Back, row that opens a page | `arrow-left`, `chevron-right` |
@@ -107,7 +107,8 @@ Only as feedback: colours 150 ms, cells 200 ms, toast 150 ms, the running bar wh
 - **Error banner**: red, full width, on top of the screen. **Error line**: red text with an icon.
 - **Toast**: inverted (error: red), full width with the screen margin, above the tab bar or the dock, with an icon.
 - **Tag** (`platí teď`, `upraveno`, `novější`…): small, raised; `platí teď` filled green. **`odhad`**: framed in the current text colour.
-- **Tab bar**: 3 equal columns, icon above the label.
+- **Rate block** (Ceníky): one for each Price band, filled with the Public colour: its name (27), the price (60) with the unit (21), a price change (14), until when standing is free (27) with the terms next to it, or under it when they don't fit.
+- **Tab bar**: 4 equal columns, icon above the label.
 
 ## Build constraints
 

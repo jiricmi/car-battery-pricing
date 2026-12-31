@@ -2,7 +2,7 @@
 
 Offline Android app **Nabito** for logging electric car charging at home and at public chargers, and showing what it cost per month: Home Sessions priced at the night (low) tariff price, Public Sessions at the amount on the receipt.
 
-When the receipt shows no amount, the app estimates it from the operator's price list and marks it as an estimate. Price lists (PRE, E.ON, ČEZ, Shell) are bundled with the app; it never downloads them, so they can be out of date. You can correct them and add new ones in Nastavení → Ceníky veřejného nabíjení.
+When the receipt shows no amount, the app estimates it from the operator's price list and marks it as an estimate. Price lists (PRE, E.ON, ČEZ, Shell) are bundled with the app; it never downloads them, so they can be out of date. You can correct them and add new ones in Nastavení → Ceníky veřejného nabíjení. The Ceníky tab shows what an operator charges right now and until when standing at the charger is free.
 
 Planning happens in [GitHub Issues](https://github.com/jiricmi/car-battery-pricing/issues/1); the detailed spec is [`docs/spec.md`](docs/spec.md), terms are in [`GLOSSARY.md`](GLOSSARY.md), decisions in [`docs/adr/`](docs/adr/).
 
