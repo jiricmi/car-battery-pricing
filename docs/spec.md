@@ -191,7 +191,7 @@ When the Receipt shows no amount (PRE bills monthly), the amount of a Public Ses
 - **Without a Duration** there's no Estimate, unless the band has no minute fee.
 - **Night rates** (E.ON, PRE NIGHT) are only shown; the Estimate uses the day rate for kWh and minutes.
 - The Plan's monthly fee is never part of a cost.
-- **Settling** an Estimate: confirming keeps the amount and `pricing`; the invoiced amount replaces it and sets `pricing` and `idle` to `null`. Both set `estimate: false`; the Duration stays.
+- **Settling** an Estimate: confirming keeps the amount and `pricing`; the invoiced amount replaces it and sets `pricing` and `idle` to `null`. Both set `estimate: false`; the Duration stays. A confirmed Estimate keeps `pricing` and `idle` until its amount changes or it becomes a Home Session.
 
 Bundled Price lists, CZK incl. VAT, own network. Checked against the Operators' own price lists 12/2026 (research [#127](https://github.com/jiricmi/car-battery-pricing/issues/127)); check them again before a release.
 
@@ -421,7 +421,7 @@ Only on Veřejně in Zápis, not in the Session editor. Values are read by the r
     - **`Odhad sedí`**, which confirms it on `Uložit`. It is a toggle: it clears an amount typed in `Částka z faktury (Kč)`, and is off again once anything the amount comes from changes.
     - Changing the kWh, Duration or Idle amount recalculates from the stored `pricing`. Changing the Operator, Rated power or date, or picking another band, takes the Price list valid on that date.
     - The band cards are the same as in Zápis. When the valid Price list no longer has the terms in `pricing`, the Estimate's band shows them marked `podle zápisu`, titled `Pásmo: ceník PRE START, podle zápisu`.
-  - Public, a confirmed Estimate looks like an entered amount. It keeps `pricing` and `idle` while the amount, kWh, Duration, Operator, Rated power and date stay the same; changing any of them sets both to `null` and the amount stays as entered.
+  - Public, a confirmed Estimate looks like an entered amount. It keeps `pricing` and `idle` until the user changes the amount, which sets both to `null`. Changing anything else never recalculates the amount.
 - Card 2 `Platilo při zápisu`: price per kWh; in pct mode also capacity and losses. Home only, always visible and editable. Not filled from current Nastavení except by the prefill rules below.
 - Prefill rules:
   - **Home → Public**: kWh prefilled from the Home calculation with the hint `Převzato z výpočtu Doma, zkontrolujte podle dokladu.`; amount empty (0 allowed) and required unless there is an Estimate, as in Zápis.
@@ -802,7 +802,7 @@ Settled while writing [#135](https://github.com/jiricmi/car-battery-pricing/issu
 10. When no Price list of a Plan is valid today, its row says `Dnes žádný ceník neplatí`; the note and monthly fee are those of the next one, else of the last one.
 11. When the document is on a Plan the app doesn't know, the Operator's Plans are offered even if there's only one.
 12. `Odhad sedí` takes effect on `Uložit`, like everything else in the editor; the prototype saved at once.
-13. A confirmed Estimate loses its calculation once an edit makes it no longer explain the amount.
+13. A confirmed Estimate keeps its calculation and Idle amount until the user changes the amount, even when another edit (e.g. of the kWh) makes them no longer add up to it: the amount still includes the idle.
 14. The Idle amount field is hidden in Zápis while an amount is entered or there's no Price list, as it would be dropped.
 15. The end a later Price list gives an earlier one is worked out, never stored, whichever of them is bundled. Deleting the later one brings the end back.
 16. `upraveno` / `vlastní` is worked out too: an added Price list that an app update later bundles with the same start turns into `upraveno`, and one whose bundled original an update dropped into `vlastní`.

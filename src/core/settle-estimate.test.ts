@@ -18,6 +18,7 @@ import {
   type Doc,
   type PublicDetailsDraft,
   type PublicInputs,
+  type Session,
   type SessionEditDraft,
 } from "./index.ts";
 
@@ -127,8 +128,9 @@ describe("a confirmed Estimate", () => {
     });
   });
 
-  it("loses them once the amount or what it was worked out from changes; the amount is never recalculated", () => {
+  it("keeps them when what it was worked out from changes; the amount is never recalculated", () => {
     const { doc, draft } = confirmed();
+    const { pricing } = doc.sessions[0] as Extract<Session, { kind: "public" }>;
 
     for (const changed of [
       withDraftEdit(draft, { publicKwh: "40" }),
@@ -136,10 +138,32 @@ describe("a confirmed Estimate", () => {
       withDetails(draft, { duration: "50" }),
       withDetails(draft, { power: "50" }),
       withDetails(draft, { operator: "ČEZ" }),
+      withDraftKind(doc, withDraftKind(doc, draft, "home"), "public"),
     ]) {
-      expect(saved(doc, changed)).toMatchObject({ amount: 585.6, idle: null, pricing: null, estimate: false });
+      expect(saved(doc, changed)).toMatchObject({ amount: 585.6, idle: 40, pricing, estimate: false });
     }
+  });
+
+  it("loses them with another amount, or saved as Home", () => {
+    const { doc, draft } = confirmed();
+
     expect(saved(doc, withDraftEdit(draft, { amount: "600" }))).toMatchObject({ amount: 600, idle: null, pricing: null });
+    const priced = { ...doc, settings: { ...doc.settings, price: 4 } };
+    const home = save(priced, withDraftKind(priced, draft, "home"));
+    expect(home.doc.sessions[0]).not.toHaveProperty("pricing");
+    const back = withDraftEdit(withDraftKind(home.doc, home.draft, "public"), { amount: "585,6" });
+    expect(saved(home.doc, back)).toMatchObject({ amount: 585.6, idle: null, pricing: null });
+  });
+
+  it("shows no bands, calculation or Idle amount, edited too", () => {
+    const first = confirmed();
+    const { doc, draft } = save(first.doc, withDraftEdit(first.draft, { publicKwh: "40" }));
+
+    for (const form of [draft, withDraftEdit(draft, { amount: "" }), withDetails(draft, { power: "50" })]) {
+      expect(bandCards(doc, form)).toBeNull();
+      expect(idleField(doc, form)).toBeNull();
+      expect(estimateCalculation(doc, form)).toBeNull();
+    }
   });
 
   it("can't be left without an amount", () => {

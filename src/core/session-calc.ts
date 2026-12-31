@@ -148,7 +148,8 @@ export type PublicCalculation =
  * always wins; without one it is worked out from the Price list valid on
  * `date` as an Estimate. `edited` is the Public Session being edited, if any:
  * its Estimate is recalculated by its own terms, its entered amount can't
- * be left out, and a confirmed Estimate keeps its calculation.
+ * be left out, and a confirmed Estimate keeps its calculation and Idle
+ * amount until its amount changes.
  */
 export function calculatePublic(
   settings: Settings,
@@ -164,9 +165,10 @@ export function calculatePublic(
   if (!checked.ok) return checked;
   const { details } = checked;
   if (entered) {
-    const entry = { kwh: kwh.kwh, amount: entered.amount, details };
-    const settled = edited && isStillConfirmed(edited, date, entry) ? edited : { idle: null, pricing: null };
-    return { ok: true, ...entry, idle: settled.idle, pricing: settled.pricing, estimate: false };
+    const { amount } = entered;
+    // A confirmed Estimate's amount isn't an entered one until the user changes it.
+    const { idle, pricing } = edited && !edited.estimate && edited.amount === amount ? edited : { idle: null, pricing: null };
+    return { ok: true, kwh: kwh.kwh, amount, idle, pricing, estimate: false, details };
   }
   if (edited && !edited.estimate) return rejected("Zadejte zaplacenou částku.");
   const idle = checkIdle(inputs.idle ?? "");
@@ -176,25 +178,6 @@ export function calculatePublic(
   const estimated = estimateBy(priced.pricing, { kwh: kwh.kwh, duration: details.duration, idle: idle.idle });
   if (!estimated.ok) return estimated;
   return { ok: true, kwh: kwh.kwh, ...estimated.estimate, estimate: !(edited && inputs.confirmed), details };
-}
-
-/**
- * A confirmed Estimate saved with the same amount and all it was worked out
- * from: only then its calculation still explains the amount.
- */
-function isStillConfirmed(
-  edited: PublicSession,
-  date: string,
-  { kwh, amount, details }: { kwh: number; amount: number; details: PublicDetails },
-): boolean {
-  return (
-    !edited.estimate &&
-    edited.pricing !== null &&
-    edited.amount === amount &&
-    edited.kwh === kwh &&
-    edited.duration === details.duration &&
-    samePick(edited, date, details)
-  );
 }
 
 /** The Operator, Rated power and date, which pick the Price list and band, are still the edited Session's. */
