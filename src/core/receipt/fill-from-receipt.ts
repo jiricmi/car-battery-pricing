@@ -14,7 +14,7 @@ import { canonicalOperator } from "../operators.ts";
 import { isBlank, parseDecimal } from "../parse.ts";
 import { prefillFromPlace } from "../places.ts";
 import { ratedPowerDraft } from "../public-details.ts";
-import { withoutStaleBand } from "../session-draft.ts";
+import { withoutBeatenAmount, withoutStaleBand } from "../session-draft.ts";
 import type { ReceiptText } from "./layout.ts";
 import { readReceipt, RECEIPT_FIELDS, type EmptyReason, type ReceiptField, type ReceiptFields } from "./read-receipt.ts";
 
@@ -142,7 +142,7 @@ export function takeOffered(doc: Doc, draft: ReceiptDraft, field: ReceiptField):
  * so does a tapped Price band with another Operator, Rated power or date.
  */
 export function withReceiptDraftEdit(draft: ReceiptDraft, change: Partial<LogDraft>): ReceiptDraft {
-  const edited = { ...draft, ...change };
+  const edited = { ...draft, ...withoutBeatenAmount(change) };
   const receiptNotes = { ...draft.receiptNotes };
   for (const field of RECEIPT_FIELDS) if (!sameField(draft, edited, field)) delete receiptNotes[field];
   const noted = { ...edited, receiptNotes };

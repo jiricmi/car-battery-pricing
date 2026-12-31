@@ -3,11 +3,10 @@
 import { rejected } from "./command.ts";
 import { localDate, shiftDay } from "./dates.ts";
 import type { Doc, PriceBand, PriceList } from "./doc.ts";
-import type { Terms } from "./estimate.ts";
 import { formatTyped } from "./format.ts";
 import { decimalPlaces, isBlank, parseDecimal } from "./parse.ts";
 import { checkPrice } from "./price-field.ts";
-import { currentPlan, findPriceList, planPriceLists, type PriceListId } from "./price-lists.ts";
+import { currentPlan, findPriceList, planPriceLists, type PriceListId, type Terms } from "./price-lists.ts";
 
 /** One Price band's terms as typed. */
 export type PriceBandDraft = {
@@ -21,7 +20,7 @@ export type PriceBandDraft = {
 };
 
 /** A Price list's form as typed; the Price bands in the Price list's order. */
-export type PriceListDraft = Pick<PriceList, "operator" | "plan" | "validFrom"> & { bands: PriceBandDraft[] };
+export type PriceListDraft = PriceListId & { bands: PriceBandDraft[] };
 
 /** The form of `Upravit`; `null` when there's no such Price list. */
 export function priceListDraft({ settings }: Doc, id: PriceListId): PriceListDraft | null {

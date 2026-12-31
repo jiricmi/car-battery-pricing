@@ -1,7 +1,7 @@
 // The Price lists (docs/spec.md §3, §4): the ones bundled with the app, the
 // user's own on top of them, and which one is valid for a Public Session.
 import { shiftDay } from "./dates.ts";
-import type { PriceList, Settings } from "./doc.ts";
+import type { PriceBand, PriceList, Settings } from "./doc.ts";
 import bundled from "./price-lists.json";
 
 /** The Plan of each Operator with a bundled Price list, until the user picks another. */
@@ -11,6 +11,13 @@ export const DEFAULT_PLANS: Readonly<Record<string, string>> = {
   "ČEZ": "Basic",
   Shell: "Recharge",
 };
+
+/** What a Price band charges; a stored `pricing` has the same terms. */
+export type Terms = Pick<PriceBand, "pricePerKwh" | "freeMinutes" | "feePerMinute">;
+
+export function sameTerms(a: Terms, b: Terms): boolean {
+  return a.pricePerKwh === b.pricePerKwh && a.freeMinutes === b.freeMinutes && a.feePerMinute === b.feePerMinute;
+}
 
 /** What identifies a Price list. */
 export type PriceListId = Pick<PriceList, "operator" | "plan" | "validFrom">;
@@ -46,12 +53,7 @@ export function isAsBundled(list: PriceList): boolean {
     bundledOne?.bands.length === list.bands.length &&
     bundledOne.bands.every((band, index) => {
       const own = list.bands[index]!;
-      return (
-        band.name === own.name &&
-        band.pricePerKwh === own.pricePerKwh &&
-        band.freeMinutes === own.freeMinutes &&
-        band.feePerMinute === own.feePerMinute
-      );
+      return band.name === own.name && sameTerms(band, own);
     })
   );
 }

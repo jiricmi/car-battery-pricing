@@ -2,18 +2,16 @@
 // Trvání, else the end minus the start of charging. Labels may have only
 // words known to mean the whole Session, so "Průměrná doba" or "Doba zdarma"
 // is never taken for it.
-import { hasKeyword, wordsOf } from "./keywords.ts";
+import { AVERAGE_SIGN, DURATION, hasKeyword, wordsOf } from "./keywords.ts";
 import { labelOf, meaningOf, type Cell } from "./layout.ts";
 import type { Found } from "./read-receipt.ts";
 import { datesIn, withoutDates } from "./receipt-dates.ts";
 
-const DURATION = ["doba", "trvani", "duration"];
 const START = ["start", "zahajen", "zacat"];
 const END = ["end", "konec", "ukoncen", "dokoncen"];
 const SESSION = ["nabijeni", "dobijeni", "relace", "charging", "session"];
 const DURATION_LABEL = [...DURATION, ...SESSION, "celk", "total", "hod", "h", "hh", "mm", "ss"];
 const TIME_LABEL = [...START, ...END, ...SESSION, "datum", "cas", "a", "date", "time", "of"];
-const AVERAGE_SIGN = /[ø⌀∅]/;
 
 /** "02:36:10"; "38:12" may be hours or minutes, so it isn't read. */
 const CLOCK_DURATION = /^(\d{1,2}):([0-5]\d):([0-5]\d)(?![\d:.,])/;

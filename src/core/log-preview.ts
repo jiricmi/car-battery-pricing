@@ -5,7 +5,7 @@ import { logSession, type LogSessionInput } from "./commands/log-session.ts";
 import type { CommandResult } from "./command.ts";
 import type { CommandContext } from "./context.ts";
 import type { Doc, Session } from "./doc.ts";
-import { formatKwh, formatCost, formatPricePerKwh } from "./format.ts";
+import { formatCost, formatEstimate, formatKwh, formatPricePerKwh } from "./format.ts";
 import { ESTIMATE_MARK, formatMarkedCost, isEstimate, SESSION_KIND_IN_TEXT } from "./month-format.ts";
 import { calculatePublic, calculateSession, currentSnapshot, effectivePrice, PRICE_NOT_SET } from "./session-calc.ts";
 import { draftInputs, homeDraftInputs, isUntouched, publicDraftInputs, type SessionModeDraft } from "./session-draft.ts";
@@ -90,7 +90,7 @@ function publicPreview(doc: Doc, draft: LogDraft, dryRun: CommandResult): LogPre
 }
 
 function publicPreviewText({ kwh, amount, estimate }: { kwh: number; amount: number; estimate: boolean }): string {
-  if (estimate) return `${formatKwh(kwh)} za ≈ ${formatCost(amount)}`;
+  if (estimate) return `${formatKwh(kwh)} za ${formatEstimate(amount)}`;
   const effective = effectivePrice(kwh, amount);
   return effective === null
     ? `${formatKwh(kwh)} zdarma`

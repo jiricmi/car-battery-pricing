@@ -1,9 +1,5 @@
 /* The Price band cards (band-cards.ts) and the mark of an Estimate. */
 
-.band-cards[hidden] {
-  display: none;
-}
-
 .band-cards__list {
   display: grid;
   gap: 8px;

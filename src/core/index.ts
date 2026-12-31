@@ -67,7 +67,7 @@ export { isPickedOperator, operatorPicker, type OperatorPicker } from "./operato
 export { placeSuggestions, prefillFromPlace } from "./places.ts";
 
 // Price lists and Estimates
-export { bandCards, type BandCard, type BandCards } from "./band-cards.ts";
+export { bandCards, editedPublicSession, type BandCard, type BandCards } from "./band-cards.ts";
 export {
   operatorPage,
   operatorPriceListRows,
@@ -77,6 +77,7 @@ export {
 } from "./operator-price-lists.ts";
 export { estimateCalculation, idleField, type EstimateCalculation, type IdleField } from "./estimate-form.ts";
 export { newPriceListDraft, priceListDraft, type PriceBandDraft, type PriceListDraft } from "./own-price-lists.ts";
+export { priceListName } from "./price-list-format.ts";
 export { bundledPriceLists, DEFAULT_PLANS, type PriceListId } from "./price-lists.ts";
 
 // Reading a Receipt

@@ -354,7 +354,7 @@ describe("the Price band cards", () => {
 });
 
 describe("a picked Price band", () => {
-  const picked = withReceiptDraftEdit(draft({ publicKwh: "10", amount: "500", details: PRE_UFC }), { band: "AC", amount: "" });
+  const picked = withReceiptDraftEdit(draft({ publicKwh: "10", amount: "500", details: PRE_UFC }), { band: "AC" });
   const selected = (edited: ReceiptDraft): string | undefined => bandCards(emptyDoc(), edited)!.cards.find((card) => card.selected)?.band;
 
   it("replaces the preselected one and the entered amount", () => {

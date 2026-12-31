@@ -1,5 +1,5 @@
 import { rejected, type Command } from "../command.ts";
-import { priceListName } from "../estimate.ts";
+import { priceListName } from "../price-list-format.ts";
 import { planPriceLists } from "../price-lists.ts";
 
 /** The Plan tapped on the Operator's page. */

@@ -93,9 +93,8 @@ function logForm(ctx: ScreenContext): HTMLElement {
     notes,
   });
   const cards = bandCardsView({
-    // The band wins over an entered amount.
     onPick: (band) => {
-      edit({ band, amount: "" });
+      edit({ band });
       showValues();
     },
     onDuration: (duration) => edit({ details: { ...draft().details, duration } }),

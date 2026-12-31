@@ -12,7 +12,7 @@ import { formatTyped } from "./format.ts";
 import { isBlank } from "./parse.ts";
 import { emptyPublicDetails, publicDetailsDraft } from "./public-details.ts";
 import { calculateSession } from "./session-calc.ts";
-import { draftInputs, homeDraftInputs, withoutStaleBand, type SessionModeDraft } from "./session-draft.ts";
+import { draftInputs, homeDraftInputs, withoutBeatenAmount, withoutStaleBand, type SessionModeDraft } from "./session-draft.ts";
 
 export type SessionEditDraft = SessionModeDraft & {
   /** The Session being edited. */
@@ -149,7 +149,7 @@ export function withDraftKind(doc: Doc, draft: SessionEditDraft, kind: SessionKi
  * amount typed before, and is off again once the amount may be another one.
  */
 export function withDraftEdit(before: SessionEditDraft, change: Partial<SessionEditDraft>): SessionEditDraft {
-  const after = withoutStaleBand(before, { ...before, ...change });
+  const after = withoutStaleBand(before, { ...before, ...withoutBeatenAmount(change) });
   if (change.confirmed) return { ...after, amount: "" };
   return after.confirmed && !sameAmountInputs(before, after) ? { ...after, confirmed: false } : after;
 }

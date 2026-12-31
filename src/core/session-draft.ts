@@ -42,6 +42,11 @@ export function publicDraftInputs(draft: SessionModeDraft): PublicInputs {
   return { kind: "public", kwh: publicKwh, amount, details, idle, band, current, confirmed };
 }
 
+/** A change of the form as it takes effect: a tapped Price band wins over an entered amount. */
+export function withoutBeatenAmount<Change extends Partial<SessionModeDraft>>(change: Change): Change {
+  return change.band ? { ...change, amount: "" } : change;
+}
+
 /** The form after a change: a tapped Price band stays only until the Operator, Rated power or date changes. */
 export function withoutStaleBand<Draft extends SessionModeDraft & { date: string }>(before: Draft, after: Draft): Draft {
   const same =

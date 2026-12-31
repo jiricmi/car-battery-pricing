@@ -1,10 +1,9 @@
 // Nastavení → Ceníky veřejného nabíjení (docs/spec.md §5.5): what each
 // Operator charges now and later, and its Plans to pick from.
-import { bandTerms, validity } from "./band-cards.ts";
 import { localDate } from "./dates.ts";
 import type { Doc, PriceBand, PriceList } from "./doc.ts";
-import { priceListName } from "./estimate.ts";
 import { formatDay, formatPriceListPrice } from "./format.ts";
+import { bandTerms, priceListName, validity } from "./price-list-format.ts";
 import { currentPlan, knownPriceLists, ownKind, planPriceLists, validOn, type PriceListId } from "./price-lists.ts";
 
 /** One Operator with a Price list, on its current Plan. */
@@ -39,7 +38,9 @@ export function operatorPriceListRows({ settings }: Doc, now: Date): OperatorPri
 export type PriceListVersion = {
   id: PriceListId;
   /** The user's version: an edited bundled one, or one they added; `null` for a bundled one. */
-  mark: "upraveno" | "vlastní" | null;
+  own: "edited" | "added" | null;
+  /** How the user's version is marked: "upraveno" or "vlastní". */
+  mark: string | null;
   /** "platí od 1. 12. 2025" */
   validity: string;
   state: "platí teď" | "bude platit" | "už neplatí";
@@ -52,7 +53,7 @@ export type PriceListVersion = {
   }[];
 };
 
-const OWN_MARKS = { edited: "upraveno", added: "vlastní", none: null } as const;
+const OWN_MARKS = { edited: "upraveno", added: "vlastní" } as const;
 
 export type OperatorPage = {
   /** The Plans to pick from; empty when there's nothing to pick. */
@@ -81,13 +82,17 @@ export function operatorPage({ settings }: Doc, operator: string, now: Date): Op
         }))
       : [],
     planNote: closest(lists, today)?.planNote ?? null,
-    versions: lists.map((list) => ({
-      id: { operator: list.operator, plan: list.plan, validFrom: list.validFrom },
-      mark: OWN_MARKS[ownKind(settings, list) ?? "none"],
-      validity: validity(list),
-      state: list === valid ? "platí teď" : isUpcoming(list, today) ? "bude platit" : "už neplatí",
-      bands: list.bands.map((band) => ({ name: band.name, terms: bandTerms(band), night: nightTerms(band) })),
-    })),
+    versions: lists.map((list) => {
+      const own = ownKind(settings, list);
+      return {
+        id: { operator: list.operator, plan: list.plan, validFrom: list.validFrom },
+        own,
+        mark: own && OWN_MARKS[own],
+        validity: validity(list),
+        state: list === valid ? "platí teď" : isUpcoming(list, today) ? "bude platit" : "už neplatí",
+        bands: list.bands.map((band) => ({ name: band.name, terms: bandTerms(band), night: nightTerms(band) })),
+      };
+    }),
   };
 }
 

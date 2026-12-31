@@ -1,6 +1,7 @@
 // The Duration of a Public Session (docs/spec.md §4): typed in minutes or
 // as hours, minutes and seconds, stored in whole seconds.
 import { rejected } from "./command.ts";
+import { pad } from "./dates.ts";
 import { isBlank } from "./parse.ts";
 
 /** "34" (minutes), "1:55" (h:mm) or "0:34:10" (h:mm:ss). */
@@ -25,8 +26,4 @@ export function durationDraft(duration: number | null): string {
   if (seconds === 0 && minutes < 60) return String(minutes);
   const hoursAndMinutes = `${Math.floor(minutes / 60)}:${pad(minutes % 60)}`;
   return seconds === 0 ? hoursAndMinutes : `${hoursAndMinutes}:${pad(seconds)}`;
-}
-
-function pad(value: number): string {
-  return String(value).padStart(2, "0");
 }
