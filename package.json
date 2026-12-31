@@ -19,10 +19,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.0",
-    "@fontsource-variable/ibm-plex-sans": "^6.0.2",
     "@fontsource/barlow-semi-condensed": "^6.0.2",
-    "@fontsource/ibm-plex-mono": "^6.0.2",
-    "@material-symbols/svg-400": "^0.51.0",
     "@types/node": "^24.19.5",
     "lucide-static": "^1.97.0",
     "typescript": "^7.0.2",
