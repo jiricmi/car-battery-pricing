@@ -114,7 +114,15 @@ export {
   type DraftNotes,
   type SessionEditDraft,
 } from "./session-edit-draft.ts";
-export { sessionEditImpact } from "./session-edit-impact.ts";
+export {
+  editedToast,
+  formatCostChange,
+  previousCostText,
+  sessionEditImpact,
+  type MonthImpact,
+  type SessionEditImpact,
+} from "./session-edit-impact.ts";
+export { editPreview } from "./session-edit-preview.ts";
 
 // Dates and months
 export { currentMonth, localDate } from "./dates.ts";

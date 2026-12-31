@@ -76,7 +76,8 @@ describe("confirming an Estimate", () => {
     expect(saved(doc, confirmed)).toMatchObject({ amount: 585.6, idle: 40, pricing: { band: "UFC" }, estimate: false });
     expect(sessionEditImpact(doc, editSessionInput(confirmed), testContext())).toMatchObject({
       ok: true,
-      session: "Nabíjení: ≈ 545,60 Kč odhad → 585,60 Kč (38,40 kWh)",
+      before: { cost: 545.6, estimate: true },
+      after: { cost: 585.6, estimate: false },
     });
   });
 

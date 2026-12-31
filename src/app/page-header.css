@@ -6,7 +6,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  min-height: 56px;
+  min-height: var(--page-header-height);
   padding: var(--space-4) var(--space-16) var(--space-4) var(--space-4);
   background: var(--bg);
 }

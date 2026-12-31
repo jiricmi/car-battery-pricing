@@ -12,8 +12,10 @@ import {
   monthDetail,
   serializeDocument,
   sessionEditDraft,
+  previousCostText,
   sessionEditImpact,
   statement,
+  withDraftEdit,
   withDraftField,
   withDraftKind,
   withReceiptDraftEdit,
@@ -614,17 +616,27 @@ describe("an Estimate in the Session editor", () => {
     expect(saved(doc, { ...draft, band: "AC" })).toMatchObject({ amount: 90, pricing: { band: "AC" }, estimate: true });
   });
 
-  it("is marked in the impact panel, only on the side that is an Estimate", () => {
+  it("is marked in the impact, only on the side that is an Estimate", () => {
     const { doc, draft } = estimated();
-    const line = (changed: SessionEditDraft, from = doc) => sessionEditImpact(from, editSessionInput(changed), testContext()).session;
+    const impact = (changed: SessionEditDraft, from = doc) => sessionEditImpact(from, editSessionInput(changed), testContext());
+    const before = { kind: "public", cost: 545.6, estimate: true, kwh: 38.4 };
 
-    expect(line(withDraftField(draft, "publicKwh", "10"))).toBe("Nabíjení: ≈ 545,60 Kč odhad → ≈ 148,00 Kč odhad (10,00 kWh)");
-    expect(line(withDraftField(draft, "amount", "512,3"))).toBe("Nabíjení: ≈ 545,60 Kč odhad → 512,30 Kč (38,40 kWh)");
-    expect(line(withDraftField(draft, "amount", "0"))).toBe("Nabíjení: ≈ 545,60 Kč odhad → zdarma (38,40 kWh)");
-    expect(line(withDraftField(draft, "publicKwh", ""))).toBe("Nabíjení: ≈ 545,60 Kč odhad (38,40 kWh)");
+    expect(impact(withDraftField(draft, "publicKwh", "10"))).toMatchObject({ before, after: { cost: 148, estimate: true, kwh: 10 } });
+    expect(impact(withDraftField(draft, "amount", "512,3"))).toMatchObject({ before, after: { cost: 512.3, estimate: false, kwh: 38.4 } });
+    expect(impact(withDraftField(draft, "amount", "0"))).toMatchObject({ before, after: { cost: 0, estimate: false } });
+    expect(impact(withDraftField(draft, "publicKwh", ""))).toMatchObject({ ok: false, before });
 
     const priced = { ...doc, settings: { ...doc.settings, price: 4 } };
-    expect(line(withDraftKind(priced, draft, "home"), priced)).toBe("Nabíjení: Veřejně ≈ 545,60 Kč odhad → Doma 153,60 Kč (38,40 kWh)");
+    expect(impact(withDraftKind(priced, draft, "home"), priced)).toMatchObject({ before, after: { kind: "home", cost: 153.6, estimate: false } });
+  });
+
+  it("is marked in the cost before the edit", () => {
+    const { doc, draft } = estimated();
+    const previous = (changed: SessionEditDraft) => previousCostText(sessionEditImpact(doc, editSessionInput(changed), testContext()), changed.kind);
+
+    expect(previous(withDraftField(draft, "publicKwh", "10"))).toBe("předtím ≈ 545,60 Kč");
+    expect(previous(withDraftKind(doc, draft, "home"))).toBe("předtím Veřejně ≈ 545,60 Kč");
+    expect(previous(withDraftEdit(draft, { confirmed: true }))).toBe("beze změny");
   });
 
   it("survives Public → Home → Public", () => {

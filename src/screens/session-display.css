@@ -67,7 +67,7 @@
 
 /* One line while the keyboard is open (keyboard.ts): the amount and the kWh,
    or what's wrong or missing. All of it returns with the keyboard closed. */
-:root[data-keyboard="open"] :is(.pinned > .kind-switch, .display > .cell-bar, .display > .button, .display__more) {
+:root[data-keyboard="open"] :is(.pinned > .kind-switch, .display > .cell-bar, .display > .button, .display__more, .display__previous) {
   display: none;
 }
 
