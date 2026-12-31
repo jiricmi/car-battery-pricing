@@ -15,7 +15,7 @@ export const GREENS = {
 };
 export const PUBS = {
   oranzova: colour("Oranžová", ["#b03c0c", "#ff7038"], ["#fff8ec", "#1b0a02"], { ink: ["#a8390b", "#ff7038"] }),
-  modra: colour("Modrá", ["#22509e", "#7db0ff"], ["#fff8ec", "#03122b"]),
+  modra: colour("Modrá (vybraná)", ["#22509e", "#7db0ff"], ["#fff8ec", "#03122b"]),
   zluta: colour("Žlutá", ["#f3c62f", "#f7d64f"], ["#1c1a16", "#1b1500"], { ink: ["#6b5000", "#f7d64f"], warn: ["#8a0f2c", "#8a0f2c"] }),
   fialova: colour("Fialová", ["#5b3a9e", "#bca2ff"], ["#fff8ec", "#150a33"]),
   kremova: colour("Krémová (předchozí)", ["#1c1a16", "#f4eee1"], ["#fff8ec", "#1b1b1a"], { warn: ["#ffb3c1", "#a30f35"] }),

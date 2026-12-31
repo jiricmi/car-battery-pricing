@@ -11,7 +11,7 @@ import { LOGOS, logo } from "./logos.ts";
 
 const q = new URLSearchParams(location.search);
 const st = {
-  green: GREEN_KEYS.find((k) => k === q.get("green")) ?? "zelena" as GreenKey, pub: PUB_KEYS.find((k) => k === q.get("pub")) ?? "oranzova" as PubKey,
+  green: GREEN_KEYS.find((k) => k === q.get("green")) ?? "zelena" as GreenKey, pub: PUB_KEYS.find((k) => k === q.get("pub")) ?? "modra" as PubKey,
   tab: "zapis", kind: "public", detail: false,
 };
 const SCREENS: [string, Partial<typeof st>][] = [["Zápis: Doma", { tab: "zapis", kind: "home", detail: false }], ["Zápis: Veřejně", { tab: "zapis", kind: "public", detail: false }], ["Měsíce", { tab: "mesice", detail: false }], ["Detail měsíce", { tab: "mesice", detail: true }]];

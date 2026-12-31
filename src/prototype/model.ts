@@ -10,7 +10,7 @@ const pick = <T extends string>(name: string, all: readonly T[], fallback: T): T
 
 export const S = {
   green: pick("green", GREEN_KEYS, "zelena"),
-  pub: pick("pub", PUB_KEYS, "oranzova"),
+  pub: pick("pub", PUB_KEYS, "modra"),
   scheme: pick("scheme", ["auto", "light", "dark"], "auto"),
   tab: pick("tab", ["zapis", "mesice", "nastaveni"], "zapis"),
   kind: pick("kind", ["home", "public"], "home"),
