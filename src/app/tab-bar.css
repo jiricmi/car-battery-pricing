@@ -28,3 +28,8 @@
 .tab-bar__tab:focus-visible {
   outline-offset: -4px;
 }
+
+/* On a Session form the keyboard takes its place (keyboard.ts). */
+:root[data-keyboard="open"] #app:has(.pinned) .tab-bar {
+  display: none;
+}

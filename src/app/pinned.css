@@ -8,3 +8,9 @@
   padding: var(--space-8) var(--space-16);
   background: var(--bg);
 }
+
+/* The fallback of #161: `static` here and the block isn't pinned while the
+   keyboard is open, it scrolls with the form. */
+:root[data-keyboard="open"] .pinned {
+  position: sticky;
+}

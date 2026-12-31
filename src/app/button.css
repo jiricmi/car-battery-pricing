@@ -17,6 +17,10 @@
   color: var(--on-action);
 }
 
+:root[data-keyboard="open"] .button--primary {
+  min-height: var(--touch);
+}
+
 /* A toggle that is on. */
 .button[aria-pressed="true"] {
   --fill: var(--text);
