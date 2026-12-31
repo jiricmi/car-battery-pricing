@@ -306,8 +306,7 @@ describe("The Duration and AC / DC from a Receipt (spec case 62)", () => {
     expect(notes(draft).duration).toBe(FROM_RECEIPT);
     expect(selected(draft)).toBe("AC");
     // 19,24 × 9, within the 180 free minutes.
-    expect(logPreview(docWith(), draft, { now: NOW, newId: () => "id" })).toMatchObject({ canLog: true, estimate: true });
-    expect(logPreview(docWith(), draft, { now: NOW, newId: () => "id" }).text).toContain("173,16");
+    expect(logPreview(docWith(), draft, { now: NOW, newId: () => "id" })).toMatchObject({ canLog: true, estimate: true, cost: 173.16 });
   });
 
   it("says why Doba is empty", () => {

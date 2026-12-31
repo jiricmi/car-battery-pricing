@@ -59,7 +59,7 @@ export { startEmpty } from "./commands/start-empty.ts";
 
 // Sessions
 export { calculateSession, PRICE_NOT_SET, sessionCost, type PublicInputs, type SessionInputs } from "./session-calc.ts";
-export { loggedToast, logPreview, logSessionInput, type LogDraft } from "./log-preview.ts";
+export { loggedToast, logPreview, logSessionInput, type LogDraft, type SessionPreview } from "./log-preview.ts";
 export { emptyPublicDetails, isPickedRatedPower, RATED_POWER_PICKS, type PublicDetailsDraft } from "./public-details.ts";
 export { matchingKey, sameByMatching } from "./matching.ts";
 export { operatorGroups, type OperatorGroups, type OperatorOption } from "./operators.ts";
@@ -120,6 +120,7 @@ export {
   ESTIMATE_MARK,
   formatMonth,
   formatMonthTitle,
+  formatPreviewCost,
   SESSION_KIND_IN_TEXT,
   SESSION_KINDS,
   SESSION_MODES,
@@ -127,6 +128,9 @@ export {
 
 // Statement CSV (Vyúčtování)
 export { statement, type Statement } from "./statement.ts";
+
+// Cell bar
+export { barCells, type BarSegment, type CellLook } from "./cell-bar.ts";
 
 // Numbers and money
 export {

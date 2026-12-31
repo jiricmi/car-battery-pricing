@@ -1,13 +1,24 @@
-// The live preview under the Zápis form (docs/spec.md §5.1): what logging
+// The live preview in the display of Zápis (docs/spec.md §5.1): what logging
 // the draft as typed would store, and whether it can be logged yet.
 import { logSession, type LogSessionInput } from "./commands/log-session.ts";
-import type { CommandResult } from "./command.ts";
 import type { CommandContext } from "./context.ts";
+import { pastDateError } from "./dates.ts";
 import type { Doc, Session } from "./doc.ts";
-import { formatCost, formatEstimate, formatKwh, formatPricePerKwh } from "./format.ts";
+import { formatKwh } from "./format.ts";
 import { ESTIMATE_MARK, formatMarkedCost, isEstimate, SESSION_KIND_IN_TEXT } from "./month-format.ts";
-import { calculatePublic, calculateSession, currentSnapshot, effectivePrice, PRICE_NOT_SET } from "./session-calc.ts";
-import { draftInputs, homeDraftInputs, isUntouched, publicDraftInputs, type SessionModeDraft } from "./session-draft.ts";
+import { isBlank } from "./parse.ts";
+import {
+  calculatePublic,
+  calculateSession,
+  checkAmount,
+  checkKwh,
+  currentSnapshot,
+  effectivePrice,
+  homeInputsProblem,
+  PRICE_NOT_SET,
+  type HomeField,
+} from "./session-calc.ts";
+import { draftInputs, homeDraftInputs, publicDraftInputs, type SessionModeDraft } from "./session-draft.ts";
 
 /** The Zápis form as typed. */
 export type LogDraft = SessionModeDraft & {
@@ -16,28 +27,29 @@ export type LogDraft = SessionModeDraft & {
   note: string;
 };
 
-export type LogPreview = {
-  /** "Zapsat nabíjení" is enabled. */
-  canLog: boolean;
-  /** 2 dp; `null` until the inputs are valid. Known even without a price. */
+/** What the display shows for a form as typed. */
+export type SessionPreview = {
+  /** 2 dp; `null` until the inputs are valid. Known even without a Price per kWh. */
   kwh: number | null;
-  /** The Price per kWh a Home Session would be logged at; `null` for Public, while not set or the inputs are invalid. */
+  /** Home: the Price per kWh. Public: the effective one, `null` when free. `null` until known. */
   price: number | null;
   /** The Session cost, unrounded; `null` until known. */
   cost: number | null;
-  /**
-   * Home "51,74 kWh × 4,03 Kč/kWh = 208,51 Kč", just "51,74 kWh" without a
-   * price; Public "51,74 kWh za 494,95 Kč (9,57 Kč/kWh)" or "20,00 kWh
-   * zdarma", an Estimate "51,74 kWh za ≈ 545,60 Kč"; else "".
-   */
-  text: string;
   /** The cost is an Estimate, to be marked `odhad`. */
   estimate: boolean;
-  /**
-   * What blocks logging, Czech; "" before anything is typed and for what
-   * has its own hint: the missing price, and what the Price band cards say.
-   */
-  error: string;
+  /** Home in pct mode: percent before and after charging, `null` until the inputs are valid. */
+  battery: { before: number | null; after: number | null } | null;
+  /** What is wrong or missing, Czech (`PRICE_NOT_SET` before anything else); `null` = the form is valid. */
+  problem: string | null;
+  /** The fields to show as invalid, never an empty one. */
+  invalid: PreviewField[];
+};
+
+export type PreviewField = "date" | HomeField | "publicKwh" | "amount";
+
+export type LogPreview = SessionPreview & {
+  /** "Zapsat nabíjení" is enabled. */
+  canLog: boolean;
 };
 
 /** What `logSession` would get for the draft. */
@@ -47,53 +59,42 @@ export function logSessionInput(draft: LogDraft): LogSessionInput {
 
 /** The preview of logging `draft` now (the Battery, the current price). */
 export function logPreview(doc: Doc, draft: LogDraft, ctx: CommandContext): LogPreview {
+  // Whether it can be logged and why not is what `logSession` says.
   const dryRun = logSession(doc, logSessionInput(draft), ctx);
-  return draft.kind === "public" ? publicPreview(doc, draft, dryRun) : homePreview(doc, draft, dryRun);
-}
-
-/** `dryRun`: what `logSession` returns for the draft, so whether it can be logged and why not. */
-function homePreview(doc: Doc, draft: LogDraft, dryRun: CommandResult): LogPreview {
-  const calc = calculateSession(homeDraftInputs(draft), currentSnapshot(doc.settings));
-
-  const quiet = (error: string): boolean => error === PRICE_NOT_SET || (!calc.ok && isUntouched(draft));
-  const error = dryRun.ok || quiet(dryRun.error) ? "" : dryRun.error;
-  if (calc.ok) {
-    return {
-      canLog: dryRun.ok,
-      kwh: calc.kwh,
-      price: calc.price,
-      cost: calc.cost,
-      text: `${formatKwh(calc.kwh)} × ${formatPricePerKwh(calc.price)} = ${formatCost(calc.cost)}`,
-      estimate: false,
-      error,
-    };
-  }
-  const kwh = calc.kwh ?? null;
-  return { canLog: false, kwh, price: null, cost: null, text: kwh === null ? "" : formatKwh(kwh), estimate: false, error };
-}
-
-function publicPreview(doc: Doc, draft: LogDraft, dryRun: CommandResult): LogPreview {
-  const calc = calculatePublic(doc.settings, draft.date, publicDraftInputs(draft));
-  const quiet = !calc.ok && isUntouched(draft);
-  const error = dryRun.ok || dryRun.onCards || quiet ? "" : dryRun.error;
-  if (!calc.ok) return { canLog: false, kwh: null, price: null, cost: null, text: "", estimate: false, error };
+  const needsPrice = draft.kind === "home" && doc.settings.price === null;
+  const wrongDate = draft.date !== "" && pastDateError(draft.date, ctx.now) !== null;
   return {
     canLog: dryRun.ok,
-    kwh: calc.kwh,
-    price: null,
-    cost: calc.amount,
-    text: publicPreviewText(calc),
-    estimate: calc.estimate,
-    error,
+    problem: dryRun.ok ? null : needsPrice ? PRICE_NOT_SET : dryRun.error,
+    invalid: [...(wrongDate ? (["date"] as const) : []), ...invalidInputs(draft)],
+    ...(draft.kind === "public" ? publicValues(doc, draft) : homeValues(doc, draft)),
   };
 }
 
-function publicPreviewText({ kwh, amount, estimate }: { kwh: number; amount: number; estimate: boolean }): string {
-  if (estimate) return `${formatKwh(kwh)} za ${formatEstimate(amount)}`;
-  const effective = effectivePrice(kwh, amount);
-  return effective === null
-    ? `${formatKwh(kwh)} zdarma`
-    : `${formatKwh(kwh)} za ${formatCost(amount)} (${formatPricePerKwh(effective)})`;
+type Values = Pick<SessionPreview, "kwh" | "price" | "cost" | "estimate" | "battery">;
+
+function homeValues(doc: Doc, draft: LogDraft): Values {
+  const calc = calculateSession(homeDraftInputs(draft), currentSnapshot(doc.settings));
+  const battery = draft.mode === "pct" ? { before: null, after: null } : null;
+  if (!calc.ok) return { kwh: calc.kwh ?? null, price: null, cost: null, estimate: false, battery };
+  const { kwh, price, cost, fields } = calc;
+  return { kwh, price, cost, estimate: false, battery: fields.mode === "pct" ? { before: fields.p1, after: fields.p2 } : null };
+}
+
+function publicValues(doc: Doc, draft: LogDraft): Values {
+  const calc = calculatePublic(doc.settings, draft.date, publicDraftInputs(draft));
+  if (!calc.ok) return { kwh: null, price: null, cost: null, estimate: false, battery: null };
+  const { kwh, amount, estimate } = calc;
+  return { kwh, price: effectivePrice(kwh, amount), cost: amount, estimate, battery: null };
+}
+
+function invalidInputs(draft: LogDraft): PreviewField[] {
+  if (draft.kind === "home") return homeInputsProblem(homeDraftInputs(draft))?.fields ?? [];
+  const { publicKwh, amount } = draft;
+  const invalid: PreviewField[] = [];
+  if (!isBlank(publicKwh) && !checkKwh(publicKwh).ok) invalid.push("publicKwh");
+  if (!isBlank(amount) && !checkAmount(amount).ok) invalid.push("amount");
+  return invalid;
 }
 
 /** After logging: "Zapsáno doma: 51,74 kWh · 208,51 Kč", "Zapsáno veřejně: 20,00 kWh · zdarma", an Estimate "… · ≈ 545,60 Kč (odhad)". */

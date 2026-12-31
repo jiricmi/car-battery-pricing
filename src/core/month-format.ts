@@ -76,7 +76,13 @@ export function formatSessionCost(session: Session): string {
 
 /** A Session cost with the mark of an Estimate: "≈ 545,60 Kč", otherwise as `formatSessionCost`. */
 export function formatMarkedCost(session: Session): string {
-  return isEstimate(session) ? formatEstimate(sessionCost(session)) : formatSessionCost(session);
+  return formatPreviewCost(session.kind, sessionCost(session), isEstimate(session));
+}
+
+/** The same for a Session that isn't stored yet. */
+export function formatPreviewCost(kind: SessionKind, cost: number, estimate: boolean): string {
+  if (estimate) return formatEstimate(cost);
+  return kind === "public" ? formatAmount(cost) : formatCost(cost);
 }
 
 /** The word that marks an Estimate next to its amount. */

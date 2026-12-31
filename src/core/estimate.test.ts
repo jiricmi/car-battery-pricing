@@ -391,19 +391,22 @@ describe("an Estimate on screen", () => {
     expect(logPreview(emptyDoc(), draft({ publicKwh: "38,4", details: PRE_UFC }), testContext())).toEqual({
       canLog: true,
       kwh: 38.4,
-      price: null,
+      price: 545.6 / 38.4,
       cost: 545.6,
-      text: "38,40 kWh za ≈ 545,60 Kč",
       estimate: true,
-      error: "",
+      battery: null,
+      problem: null,
+      invalid: [],
     });
   });
 
-  it("missing something isn't explained twice: the cards say it", () => {
-    for (const details of [{ operator: "Ionity" }, { operator: "PRE" }, { ...PRE_UFC, duration: "" }]) {
-      expect(logPreview(emptyDoc(), draft({ publicKwh: "10", details }), testContext())).toMatchObject({ canLog: false, text: "", error: "" });
-    }
-    expect(logPreview(emptyDoc(), draft({ publicKwh: "10", details: { ...PRE_UFC, duration: "abc" } }), testContext()).error).toMatch(/^Dobu zadejte/);
+  it.each([
+    ["a Price list", { operator: "Ionity" }, "Ceník Ionity nemám. Zadejte částku."],
+    ["a Price band", { operator: "PRE" }, "Vyberte pásmo ceníku, nebo zadejte částku."],
+    ["the Duration", { ...PRE_UFC, duration: "" }, "Zadejte dobu: po 30 min se platí 2 Kč/min."],
+    ["a valid Duration", { ...PRE_UFC, duration: "abc" }, "Dobu zadejte v minutách (34) nebo jako 1:55 či 0:34:10."],
+  ])("says what it needs: %s", (_case, details, problem) => {
+    expect(logPreview(emptyDoc(), draft({ publicKwh: "10", details }), testContext())).toMatchObject({ canLog: false, cost: null, estimate: false, problem });
   });
 
   it("is marked in the toast, an entered amount isn't", () => {

@@ -12,24 +12,23 @@ import {
   logSession,
   logSessionInput,
   monthSums,
-  PRICE_NOT_SET,
   RECEIPT_FIELDS,
   takeOffered,
   withReceiptDraftEdit,
   type LogDraft,
   type ReceiptField,
 } from "../core/index.ts";
+import { setActionColour } from "../app/action-colour.ts";
 import { button } from "../app/button.ts";
 import { h } from "../app/dom.ts";
-import { errorLine } from "../app/error-line.ts";
-import { field } from "../app/field.ts";
+import { field, largeField, setInvalid } from "../app/field.ts";
 import type { ScreenContext, TabScreen } from "../app/screen.ts";
-import { estimateMark } from "../app/tag.ts";
 import { showToast } from "../app/toast.ts";
 import { bandCardsView } from "./band-cards.ts";
 import { idleFieldView } from "./idle-field.ts";
 import { besideKwh, publicDetailsView } from "./public-details.ts";
 import { MODE_FIELDS, PUBLIC_FIELDS, type ModeField, type PublicField } from "./session-modes.ts";
+import { sessionDisplay } from "./session-display.ts";
 import { sessionSwitches } from "./session-switches.ts";
 import { firstRunCard } from "./zapis/first-run.ts";
 import { clearDraft, currentDraft, setDraft, type ZapisDraft } from "./zapis/draft.ts";
@@ -44,8 +43,7 @@ export const zapisScreen: TabScreen = {
     h(
       "section",
       { class: "screen" },
-      h("h1", { class: "screen__title" }, "Zápis"),
-      monthLine(ctx),
+      h("div", { class: "zapis__heading" }, h("h1", {}, "Zápis"), monthLine(ctx)),
       firstRunCard(ctx),
       logForm(ctx),
     ),
@@ -59,7 +57,7 @@ function monthLine(ctx: ScreenContext): HTMLElement {
     "p",
     { class: "zapis__month" },
     "Tento měsíc: ",
-    h("strong", {}, `${formatKwh(sums.kwh)} · ${formatCost(sums.total)}`),
+    h("strong", {}, h("span", {}, formatKwh(sums.kwh)), " · ", h("span", {}, formatCost(sums.total))),
   );
 }
 
@@ -67,7 +65,6 @@ function logForm(ctx: ScreenContext): HTMLElement {
   const { doc } = ctx.app;
   // Read anew each time: every edit and a Receipt read replace it.
   const draft = (): ZapisDraft => currentDraft(ctx.app.context().now);
-  const priceSet = doc.settings.price !== null;
   let logging = false;
 
   /** Every change the user makes goes through here, so the field's Receipt note goes too. */
@@ -87,7 +84,9 @@ function logForm(ctx: ScreenContext): HTMLElement {
     });
   const notes = Object.fromEntries(RECEIPT_FIELDS.map((name) => [name, noteView(name)])) as Record<ReceiptField, ReceiptNoteView>;
 
-  const kindFields = h("div", { class: "zapis__mode-fields" });
+  // The active kind's part of the form.
+  const fields = h("div", { class: "zapis__fields" });
+  const modeFields = h("div", { class: "zapis__row" });
   // Kept in the draft while on Doma, cleared with the other inputs after logging.
   const publicDetails = publicDetailsView({
     idPrefix: "zapis",
@@ -105,11 +104,8 @@ function logForm(ctx: ScreenContext): HTMLElement {
   });
   const idle = idleFieldView("zapis", (typed) => edit({ idle: typed }));
   const batteryLine = batteryInfo(ctx);
-  const preview = h("p", { class: "zapis__preview", "aria-live": "polite" });
-  const error = errorLine();
   const submit = button("Zapsat nabíjení", "primary");
   submit.type = "submit";
-  const missingPrice = priceSet ? null : priceHint(ctx);
 
   const date = h("input", {
     class: "field__input",
@@ -129,11 +125,16 @@ function logForm(ctx: ScreenContext): HTMLElement {
     value: draft().note,
   });
   note.addEventListener("input", () => edit({ note: note.value }));
+  const dateField = field("zapis-date", "Datum", date, notes.date.element);
+  const noteField = field("zapis-note", "Poznámka", note);
 
-  const homeField = (spec: NumberFieldSpec<ModeField>): HTMLElement => {
-    const input = numberInput(spec, draft()[spec.field]);
-    input.addEventListener("input", () => edit({ [spec.field]: input.value }));
-    return numberField(spec, input);
+  /** The active Home mode's inputs. */
+  let homeInputs: { name: ModeField; input: HTMLInputElement }[] = [];
+  const homeField = ({ field: name, label, placeholder }: NumberFieldSpec<ModeField>): HTMLElement => {
+    const input = numberInput({ field: name, placeholder }, draft()[name]);
+    input.addEventListener("input", () => edit({ [name]: input.value }));
+    homeInputs.push({ name, input });
+    return largeField(input.id, label, input);
   };
 
   const publicInputs = PUBLIC_FIELDS.map((spec) => {
@@ -152,28 +153,39 @@ function logForm(ctx: ScreenContext): HTMLElement {
     },
     (mode) => {
       edit({ mode });
-      renderKind();
+      renderMode();
+      update();
     },
   );
+  const display = sessionDisplay({
+    kindSwitch: switches.kindSwitch,
+    onSetPrice: () => ctx.nav.selectTab("nastaveni"),
+  });
 
-  /** Shows the active kind's inputs (for Home the active mode's), each kind's typed values kept. */
+  /** Shows the active kind's fields, each kind's typed values kept. */
   function renderKind(): void {
-    const { kind, mode } = draft();
-    const home = kind === "home";
-    switches.show(kind, mode);
-    kindFields.replaceChildren(
-      ...(home
-        ? MODE_FIELDS[mode].map(homeField)
-        : publicInputs.map(({ name, element }) =>
-            name === "publicKwh" ? besideKwh(element, publicDetails.duration) : element,
-          )),
+    const { kind } = draft();
+    setActionColour(kind);
+    fields.replaceChildren(
+      ...(kind === "home"
+        ? [modeFields, h("div", { class: "zapis__row" }, dateField, noteField), batteryLine]
+        : [receipt.element, dateField, publicDetails.element, ...publicInputs.flatMap(publicField), noteField]),
     );
-    kindFields.classList.toggle("zapis__mode-fields--public", !home);
-    if (!home) kindFields.children[0]!.after(cards.element, idle.element);
-    receipt.element.hidden = home;
-    publicDetails.element.hidden = home;
-    batteryLine.hidden = !home || mode !== "pct";
-    if (missingPrice) missingPrice.hidden = !home;
+    renderMode();
+  }
+
+  /** The kWh with Doba next to it, then what the amount is worked out from. */
+  function publicField({ name, element }: (typeof publicInputs)[number]): HTMLElement[] {
+    return name === "publicKwh" ? [besideKwh(element, publicDetails.duration), cards.element, idle.element] : [element];
+  }
+
+  /** Shows the active Home mode's inputs. */
+  function renderMode(): void {
+    const { kind, mode } = draft();
+    switches.show(kind, mode);
+    homeInputs = [];
+    modeFields.replaceChildren(...MODE_FIELDS[mode].map(homeField));
+    batteryLine.hidden = mode !== "pct";
   }
 
   /** Shows the values a Receipt may have changed; the inputs it didn't aren't touched. */
@@ -195,26 +207,12 @@ function logForm(ctx: ScreenContext): HTMLElement {
     submit.disabled = logging || !result.canLog;
     cards.show(bandCards(doc, current));
     idle.show(idleField(doc, current), current.idle ?? "");
-    preview.replaceChildren(result.text, ...(result.estimate ? [" ", estimateMark()] : []));
-    error.show(result.error);
+    display.show(current.kind, result);
+    setInvalid(date, result.invalid.includes("date"));
+    for (const { name, input } of [...homeInputs, ...publicInputs]) setInvalid(input, result.invalid.includes(name));
   }
 
-  const form = h(
-    "form",
-    { class: "stack", novalidate: true },
-    switches.kindSwitch,
-    switches.modeSwitch,
-    receipt.element,
-    field("zapis-date", "Datum", date, notes.date.element),
-    publicDetails.element,
-    kindFields,
-    batteryLine,
-    field("zapis-note", "Poznámka", note),
-    preview,
-    error.element,
-    submit,
-    missingPrice,
-  );
+  const form = h("form", { class: "zapis__form", novalidate: true }, display.element, switches.modeSwitch, fields, submit);
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -249,7 +247,7 @@ function logForm(ctx: ScreenContext): HTMLElement {
 type NumberFieldSpec<Name> = { field: Name; label: string; placeholder: string; hint?: string };
 
 function numberInput(
-  { field: name, placeholder }: NumberFieldSpec<ModeField | PublicField>,
+  { field: name, placeholder }: Pick<NumberFieldSpec<ModeField | PublicField>, "field" | "placeholder">,
   value: string,
   describedBy?: string,
 ): HTMLInputElement {
@@ -266,9 +264,9 @@ function numberInput(
 }
 
 function numberField(
-  { label, hint }: NumberFieldSpec<ModeField | PublicField>,
+  { label, hint }: NumberFieldSpec<PublicField>,
   input: HTMLInputElement,
-  note: HTMLElement | null = null,
+  note: HTMLElement,
 ): HTMLElement {
   return field(input.id, label, input, note, hint ? h("p", { class: "field__hint" }, hint) : null);
 }
@@ -289,11 +287,4 @@ function batteryInfo(ctx: ScreenContext): HTMLElement {
     `Baterie ${formatUpTo2Decimals(cap)} kWh, ztráty ${formatUpTo2Decimals(loss)} % · `,
     change,
   );
-}
-
-/** Shown on Doma instead of a usable button while the price isn't set; Veřejně logs without it. */
-function priceHint(ctx: ScreenContext): HTMLElement {
-  const link = button(PRICE_NOT_SET, "link");
-  link.addEventListener("click", () => ctx.nav.selectTab("nastaveni"));
-  return h("p", {}, link);
 }
