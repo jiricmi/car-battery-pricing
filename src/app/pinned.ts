@@ -4,9 +4,7 @@ import "./pinned.css";
 import { h, type Child } from "./dom.ts";
 
 const observer = new ResizeObserver(() => {
-  const pinned = document.querySelector<HTMLElement>(".pinned");
-  // It may scroll with the form while the keyboard is open (pinned.css).
-  const height = pinned && getComputedStyle(pinned).position === "sticky" ? pinned.offsetHeight : 0;
+  const height = document.querySelector<HTMLElement>(".pinned")?.offsetHeight ?? 0;
   document.documentElement.style.setProperty("--pinned-height", `${height}px`);
 });
 
