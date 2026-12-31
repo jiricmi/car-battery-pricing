@@ -1,16 +1,23 @@
 // PROTOTYPE (#148), throwaway, never merge.
 // B (Dashboard), the direction the user picked, being tuned: Zápis, Měsíce and the month detail on the app's own route,
-// `?tab=zapis|mesice&kind=home|public&detail=1&scheme=auto|light|dark`.
+// `?variant=B|B1|B2&tab=zapis|mesice&kind=home|public&detail=1&scheme=auto|light|dark`.
 // Ruled out by the user, in this branch's history: A (Material You), C (Receipt), D (A + B).
 import "./base.css";
+import "@fontsource/barlow/400.css";
+import "@fontsource/barlow/500.css";
+import "@fontsource/barlow/600.css";
+import "@fontsource/barlow/700.css";
+import "@fontsource/barlow-condensed/600.css";
+import "@fontsource/barlow-condensed/700.css";
 import "./b.css";
+import "./warm.css";
 import { h } from "../app/dom.ts";
 import { btn, onDraw, resetLives, S, set } from "./model.ts";
 import { B } from "./b.ts";
 
 export type Direction = { name: string; zapis(): HTMLElement; mesice(): HTMLElement; detail(): HTMLElement; tab(label: string, tab: string, active: boolean): (Node | string)[] };
-const ALL = { B } satisfies Record<string, Direction>;
-const KEYS = ["B"] as const;
+const ALL = { B: { ...B, name: "B · původní" }, B1: { ...B, name: "B1 · oranžová" }, B2: { ...B, name: "B2 · zelená" } } satisfies Record<string, Direction>;
+const KEYS = ["B", "B1", "B2"] as const;
 const TABS = [["zapis", "Zápis"], ["mesice", "Měsíce"], ["nastaveni", "Nastavení"]] as const;
 const SCHEMES = { auto: "podle systému", light: "světlý", dark: "tmavý" };
 

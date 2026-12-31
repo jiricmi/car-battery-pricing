@@ -8,7 +8,7 @@ const q = new URLSearchParams(location.search);
 const pick = <T extends string>(name: string, all: readonly T[], fallback: T): T => all.find((x) => x === q.get(name)) ?? fallback;
 
 export const S = {
-  variant: pick("variant", ["B"], "B"),
+  variant: pick("variant", ["B", "B1", "B2"], "B1"),
   scheme: pick("scheme", ["auto", "light", "dark"], "auto"),
   tab: pick("tab", ["zapis", "mesice", "nastaveni"], "zapis"),
   kind: pick("kind", ["home", "public"], "home"),

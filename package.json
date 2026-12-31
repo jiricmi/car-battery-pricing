@@ -19,6 +19,8 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.0",
+    "@fontsource/barlow": "^6.0.2",
+    "@fontsource/barlow-condensed": "^6.0.2",
     "@fontsource/barlow-semi-condensed": "^6.0.2",
     "@types/node": "^24.19.5",
     "lucide-static": "^1.97.0",
