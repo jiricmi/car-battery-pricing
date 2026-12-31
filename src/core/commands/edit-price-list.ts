@@ -1,6 +1,6 @@
 import { rejected, type Command } from "../command.ts";
-import { priceListName } from "../estimate.ts";
 import { withTypedTerms, type PriceListDraft } from "../own-price-lists.ts";
+import { priceListName } from "../price-list-format.ts";
 import { findPriceList, isAsBundled, withOwnPriceList, withoutOwnPriceList } from "../price-lists.ts";
 
 /**

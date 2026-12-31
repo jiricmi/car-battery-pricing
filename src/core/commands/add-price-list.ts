@@ -1,8 +1,8 @@
 import { rejected, type Command } from "../command.ts";
 import { isCalendarDate } from "../dates.ts";
-import { priceListName } from "../estimate.ts";
 import { formatDay } from "../format.ts";
 import { withTypedTerms, type PriceListDraft } from "../own-price-lists.ts";
+import { priceListName } from "../price-list-format.ts";
 import { planPriceLists, withOwnPriceList } from "../price-lists.ts";
 
 /**

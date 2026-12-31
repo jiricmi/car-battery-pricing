@@ -2,11 +2,12 @@
 // what saving the form would do to the Session's cost and to its month's
 // Home / Public sums and total. It dry-runs `editSession`, so the panel
 // always matches what "Uložit" would store.
+import type { Rejection } from "./command.ts";
 import type { CommandContext } from "./context.ts";
 import { editSession, type EditSessionInput } from "./commands/edit-session.ts";
 import type { Doc, Session } from "./doc.ts";
 import { formatCost, formatDecimal, formatKwh } from "./format.ts";
-import { formatMonthTitle, formatSessionCost, SESSION_KINDS, sessionKindLabel } from "./month-format.ts";
+import { ESTIMATE_MARK, formatMarkedCost, formatMonthTitle, isEstimate, SESSION_KINDS, sessionKindLabel } from "./month-format.ts";
 import { monthSums } from "./month-sums.ts";
 import { sessionMonth } from "./months.ts";
 import { sessionCost } from "./session-calc.ts";
@@ -27,7 +28,8 @@ export type SessionEditImpact =
       ok: true;
       /**
        * "Nabíjení: 208,51 → 243,29 Kč (60,37 kWh)", the new kWh in brackets;
-       * on a kind change "Nabíjení: Doma 208,51 Kč → Veřejně 494,95 Kč (51,74 kWh)".
+       * on a kind change "Nabíjení: Doma 208,51 Kč → Veřejně 494,95 Kč (51,74 kWh)",
+       * an Estimate marked "≈ 545,60 Kč odhad".
        */
       session: string;
       /** The Session's month; when the date moves it, that month and then the new one. */
@@ -36,7 +38,7 @@ export type SessionEditImpact =
       toast: string;
     }
   /** The form can't be saved: the Session as it is now, and why. */
-  | { ok: false; session: string; error: string };
+  | (Rejection & { session: string });
 
 /** What saving `input` would change, or why it can't be saved. */
 export function sessionEditImpact(doc: Doc, input: EditSessionInput, ctx: CommandContext): SessionEditImpact {
@@ -46,9 +48,8 @@ export function sessionEditImpact(doc: Doc, input: EditSessionInput, ctx: Comman
   const result = editSession(doc, input, ctx);
   if (!result.ok) {
     return {
-      ok: false,
-      session: `Nabíjení: ${formatSessionCost(before)} (${formatKwh(before.kwh)})`,
-      error: result.error,
+      ...result,
+      session: `Nabíjení: ${panelCost(before)} (${formatKwh(before.kwh)})`,
     };
   }
 
@@ -70,19 +71,26 @@ export function sessionEditImpact(doc: Doc, input: EditSessionInput, ctx: Comman
 }
 
 /**
- * "Nabíjení: 208,51 → 243,29 Kč (60,37 kWh)"; a free side in full,
- * "364,80 Kč → zdarma"; with the kinds when it changes.
+ * "Nabíjení: 208,51 → 243,29 Kč (60,37 kWh)"; a free side or an Estimate in
+ * full, "364,80 Kč → zdarma", "≈ 545,60 Kč odhad → 512,30 Kč"; with the
+ * kinds when it changes.
  */
 function sessionLine(before: Session, after: Session): string {
+  const isPlain = (session: Session): boolean => sessionCost(session) !== 0 && !isEstimate(session);
   let costs: string;
   if (before.kind !== after.kind) {
-    costs = `${sessionKindLabel(before.kind)} ${formatSessionCost(before)} → ${sessionKindLabel(after.kind)} ${formatSessionCost(after)}`;
-  } else if (sessionCost(before) !== 0 && sessionCost(after) !== 0) {
+    costs = `${sessionKindLabel(before.kind)} ${panelCost(before)} → ${sessionKindLabel(after.kind)} ${panelCost(after)}`;
+  } else if (isPlain(before) && isPlain(after)) {
     costs = formatCostChange(sessionCost(before), sessionCost(after));
   } else {
-    costs = `${formatSessionCost(before)} → ${formatSessionCost(after)}`;
+    costs = `${panelCost(before)} → ${panelCost(after)}`;
   }
   return `Nabíjení: ${costs} (${formatKwh(after.kwh)})`;
+}
+
+/** "512,30 Kč", "zdarma", an Estimate "≈ 545,60 Kč odhad". */
+function panelCost(session: Session): string {
+  return `${formatMarkedCost(session)}${isEstimate(session) ? ` ${ESTIMATE_MARK}` : ""}`;
 }
 
 /** "565,00 → 600,05 Kč" */

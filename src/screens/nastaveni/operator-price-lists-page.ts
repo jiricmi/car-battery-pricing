@@ -58,7 +58,7 @@ function addButton(ctx: ScreenContext, operator: string): HTMLElement {
   return add;
 }
 
-function versionCard(ctx: ScreenContext, { id, mark, validity, state, bands }: PriceListVersion): HTMLElement {
+function versionCard(ctx: ScreenContext, { id, own, mark, validity, state, bands }: PriceListVersion): HTMLElement {
   const edit = h("button", { class: "button", type: "button" }, "Upravit");
   edit.addEventListener("click", () => ctx.nav.push(editPriceListPage(id)));
 
@@ -89,8 +89,8 @@ function versionCard(ctx: ScreenContext, { id, mark, validity, state, bands }: P
       "div",
       { class: "price-list__actions" },
       edit,
-      mark === "upraveno" ? revert : null,
-      mark === "vlastní" ? twoStepButton({ label: "Smazat", onConfirm: () => drop("Ceník smazán") }) : null,
+      own === "edited" ? revert : null,
+      own === "added" ? twoStepButton({ label: "Smazat", onConfirm: () => drop("Ceník smazán") }) : null,
     ),
   );
 }

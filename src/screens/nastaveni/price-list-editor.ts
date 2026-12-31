@@ -4,6 +4,7 @@ import {
   editPriceList,
   newPriceListDraft,
   priceListDraft,
+  priceListName,
   type PriceBandDraft,
   type PriceListDraft,
   type PriceListId,
@@ -24,6 +25,7 @@ const TERMS: { key: Exclude<keyof PriceBandDraft, "name">; label: string; inputm
 export function editPriceListPage(id: PriceListId): Page {
   return editorPage({
     title: "Upravit ceník",
+    withStart: false,
     open: (ctx) => priceListDraft(ctx.app.doc, id),
     command: editPriceList,
     toast: "Ceník uložen",
@@ -34,6 +36,7 @@ export function editPriceListPage(id: PriceListId): Page {
 export function newPriceListPage(operator: string): Page {
   return editorPage({
     title: "Nový ceník",
+    withStart: true,
     open: (ctx) => newPriceListDraft(ctx.app.doc, operator, ctx.app.context().now),
     command: addPriceList,
     toast: "Ceník přidán",
@@ -42,6 +45,8 @@ export function newPriceListPage(operator: string): Page {
 
 type EditorOptions = {
   title: string;
+  /** Has "Platí od", as a new Price list needs a start. */
+  withStart: boolean;
   open(ctx: ScreenContext): PriceListDraft | null;
   command: typeof addPriceList;
   toast: string;
@@ -61,7 +66,7 @@ function editorPage(options: EditorOptions): Page {
 }
 
 /** The form; what is typed goes straight to `draft`. */
-function editor(ctx: ScreenContext, { title, command, toast }: EditorOptions, draft: PriceListDraft): HTMLElement {
+function editor(ctx: ScreenContext, { title, withStart, command, toast }: EditorOptions, draft: PriceListDraft): HTMLElement {
   const save = h("button", { class: "button button--primary", type: "button" }, "Uložit");
   const error = h("p", { class: "field__error price-list__error", "aria-live": "polite" });
 
@@ -91,8 +96,8 @@ function editor(ctx: ScreenContext, { title, command, toast }: EditorOptions, dr
     h(
       "div",
       { class: "screen" },
-      h("p", { class: "price-lists__note" }, `${draft.operator} ${draft.plan}`),
-      command === addPriceList ? startCard(draft, update) : null,
+      h("p", { class: "price-lists__note" }, priceListName(draft)),
+      withStart ? startCard(draft, update) : null,
       ...draft.bands.map((band, index) => bandCard(band, index, update)),
       error,
       h("p", { class: "card__hint" }, "Změna neovlivní už zapsaná nabíjení."),

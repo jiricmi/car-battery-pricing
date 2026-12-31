@@ -2,18 +2,16 @@
 // Trvání, else the end minus the start of charging. Labels may have only
 // words known to mean the whole Session, so "Průměrná doba" or "Doba zdarma"
 // is never taken for it.
-import { hasKeyword, wordsOf } from "./keywords.ts";
+import { AVERAGE_SIGN, DURATION, hasKeyword, wordsOf } from "./keywords.ts";
 import { labelOf, meaningOf, type Cell } from "./layout.ts";
 import type { Found } from "./read-receipt.ts";
 import { datesIn, withoutDates } from "./receipt-dates.ts";
 
-const DURATION = ["doba", "trvani", "duration"];
 const START = ["start", "zahajen", "zacat"];
 const END = ["end", "konec", "ukoncen", "dokoncen"];
 const SESSION = ["nabijeni", "dobijeni", "relace", "charging", "session"];
 const DURATION_LABEL = [...DURATION, ...SESSION, "celk", "total", "hod", "h", "hh", "mm", "ss"];
 const TIME_LABEL = [...START, ...END, ...SESSION, "datum", "cas", "a", "date", "time", "of"];
-const AVERAGE_SIGN = /[ø⌀∅]/;
 
 /** "02:36:10"; "38:12" may be hours or minutes, so it isn't read. */
 const CLOCK_DURATION = /^(\d{1,2}):([0-5]\d):([0-5]\d)(?![\d:.,])/;
@@ -39,8 +37,8 @@ export function findDuration(cells: Cell[]): Found<number> {
   const [value] = labelled;
   const elapsed = startToEnd(cells);
   if (value === undefined || value === null) return elapsed;
-  const contradicted = elapsed.value !== null && Math.abs(elapsed.value - value) > TOLERANCE_SECONDS;
-  return contradicted ? { value: null, reason: "unclear" } : { value };
+  if (elapsed.value === null) return elapsed.reason === "missing" ? { value } : elapsed;
+  return Math.abs(elapsed.value - value) > TOLERANCE_SECONDS ? { value: null, reason: "unclear" } : { value };
 }
 
 /** OCR reads 0 as O: "O2:36:1O", "5O min". */
@@ -114,13 +112,15 @@ function parseDuration(value: string): number | null {
   return total > 0 && total <= MAX_SECONDS ? total : null;
 }
 
+/** `missing` when a date or time isn't there, another reason when they contradict each other. */
 function startToEnd(cells: Cell[]): Found<number> {
   const starts = momentsOf(cells, START, END);
   const ends = momentsOf(cells, END, START);
   const [start] = starts;
   const [end] = ends;
+  if (starts.size > 1 || ends.size > 1) return { value: null, reason: "unclear" };
   if (start === undefined || end === undefined) return { value: null, reason: "missing" };
-  if (starts.size > 1 || ends.size > 1 || end <= start) return { value: null, reason: "unclear" };
+  if (end <= start) return { value: null, reason: "unclear" };
   const seconds = (end - start) / 1000;
   return seconds <= MAX_SECONDS ? { value: seconds } : { value: null, reason: "unreadable" };
 }

@@ -1,7 +1,7 @@
 // Czech display of months, Session modes, inputs and costs
 // (docs/spec.md §2, §5.2).
 import type { HomeSession, Session, SessionKind, SessionMode } from "./doc.ts";
-import { formatCost, formatTyped } from "./format.ts";
+import { formatCost, formatEstimate, formatTyped } from "./format.ts";
 import { sessionCost } from "./session-calc.ts";
 
 const MONTH_NAMES = [
@@ -76,7 +76,7 @@ export function formatSessionCost(session: Session): string {
 
 /** A Session cost with the mark of an Estimate: "≈ 545,60 Kč", otherwise as `formatSessionCost`. */
 export function formatMarkedCost(session: Session): string {
-  return isEstimate(session) ? `≈ ${formatCost(sessionCost(session))}` : formatSessionCost(session);
+  return isEstimate(session) ? formatEstimate(sessionCost(session)) : formatSessionCost(session);
 }
 
 /** The word that marks an Estimate next to its amount. */

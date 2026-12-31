@@ -27,6 +27,11 @@ export function formatCost(cost: number): string {
   return `${formatDecimal(cost, 2)} Kč`;
 }
 
+/** An amount that is an Estimate: "≈ 545,60 Kč". */
+export function formatEstimate(amount: number): string {
+  return `≈ ${formatCost(amount)}`;
+}
+
 /** Price per kWh as shown in the UI: "4,03 Kč/kWh". */
 export function formatPricePerKwh(price: number): string {
   return `${formatDecimal(price, 2)} Kč/kWh`;

@@ -1,15 +1,13 @@
 // Working out the amount of a Public Session from a Price list
 // (docs/spec.md §4): the Price band, the amount, and why there's no
 // Estimate. When in doubt the Estimate errs high.
-import { rejected } from "./command.ts";
+import { rejected, rejectedOnCards, type Rejection } from "./command.ts";
 import type { PriceBand, PriceList, PublicPricing, Settings } from "./doc.ts";
 import { formatDay, formatPriceListPrice } from "./format.ts";
 import { round2 } from "./money.ts";
 import { decimalPlaces, isBlank, parseDecimal } from "./parse.ts";
-import { knownPriceLists, priceListOn } from "./price-lists.ts";
-
-/** What a Price band charges; a stored `pricing` has the same terms. */
-export type Terms = Pick<PriceBand, "pricePerKwh" | "freeMinutes" | "feePerMinute">;
+import { priceListName } from "./price-list-format.ts";
+import { knownPriceLists, type Terms } from "./price-lists.ts";
 
 export type CurrentKind = NonNullable<PriceBand["current"]>;
 
@@ -66,35 +64,21 @@ export type Estimate = { amount: number; idle: number | null; pricing: PublicPri
 export function estimateBy(
   pricing: PublicPricing,
   charged: Charged,
-): { ok: true; estimate: Estimate } | { ok: false; error: string } {
+): { ok: true; estimate: Estimate } | Rejection {
   const workedOut = workOutAmount(pricing, charged);
-  if (workedOut === null) return rejected(missingDurationText(pricing));
+  if (workedOut === null) return rejectedOnCards(missingDurationText(pricing));
   return { ok: true, estimate: { amount: workedOut.amount, idle: charged.idle, pricing } };
 }
 
-/** The terms for a Public Session by the Price list valid on its date, or why there are none (Czech). */
-export function pricingFor(
-  settings: Settings,
-  { operator, date, ...choice }: BandChoice & { operator: string; date: string },
-): { ok: true; pricing: PublicPricing } | { ok: false; error: string } {
-  const list = priceListOn(settings, operator, date);
-  if (list === null) return rejected(missingPriceListText(settings, operator, date));
-  const band = chosenBand(list, choice);
-  if (band === null) return rejected(PICK_BAND);
-  const { name, pricePerKwh, freeMinutes, feePerMinute } = band;
-  return { ok: true, pricing: { priceList: priceListName(list), band: name, pricePerKwh, freeMinutes, feePerMinute } };
-}
-
-/** "PRE START" */
-export function priceListName({ operator, plan }: Pick<PriceList, "operator" | "plan">): string {
-  return `${operator} ${plan}`;
+/** The snapshot of one of the Price list's bands. */
+export function pricingBy(list: PriceList, { name, pricePerKwh, freeMinutes, feePerMinute }: PriceBand): PublicPricing {
+  return { priceList: priceListName(list), band: name, pricePerKwh, freeMinutes, feePerMinute };
 }
 
 export const PICK_BAND = "Vyberte pásmo ceníku, nebo zadejte částku.";
 
 /** There's no Price list, so the amount has to be entered. */
 export function missingPriceListText(settings: Settings, operator: string, date: string): string {
-  if (operator === "") return "Zadejte zaplacenou částku.";
   return knownPriceLists(settings).some((list) => list.operator === operator)
     ? `Pro ${formatDay(date)} ceník ${operator} nemám. Zadejte částku.`
     : `Ceník ${operator} nemám. Zadejte částku.`;

@@ -1,6 +1,11 @@
 // Keywords on a Receipt (docs/spec.md §4), compared without case and
 // diacritics. OCR misreads letters, so words of 6+ letters allow one wrong.
 
+/** Labels of the Duration. */
+export const DURATION: readonly string[] = ["doba", "trvani", "duration"];
+/** In a plain text: "Ø", "prům." */
+export const AVERAGE_SIGN = /[ø⌀∅]|\bprum\b/;
+
 /** Lower case without diacritics; unlike the Matching key it keeps whitespace. */
 export function plainText(text: string): string {
   return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();

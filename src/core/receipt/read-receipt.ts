@@ -9,7 +9,7 @@ import { round2 } from "../money.ts";
 import { builtInOperatorAtStart } from "../operators.ts";
 import { earlierPlace } from "../places.ts";
 import { evseOperators } from "./evse-id.ts";
-import { hasKeyword, plainText } from "./keywords.ts";
+import { AVERAGE_SIGN, DURATION, hasKeyword, plainText } from "./keywords.ts";
 import { labelOf, meaningOf, pageRows, type Cell, type ReceiptText } from "./layout.ts";
 import { datesIn, daysBetween, hasDay } from "./receipt-dates.ts";
 import { findDuration } from "./receipt-duration.ts";
@@ -77,13 +77,11 @@ const DATE_GOOD = ["plneni", "nabijeni", "date"];
 const DATE_BAD = ["vystaven", "platby", "payment", "issue", "issued", "invoice", "tisk", "printed", "konec", "ukonc", "end"];
 /** When to pay by or how long something is valid: never the day of charging. */
 const DATE_NEVER = ["splatn", "due", "uhrad do", "zaplat do", "pay by", "platnost", "platne do", "valid until", "expir"];
-const DURATION = ["doba", "trvani", "duration"];
 const POWER_GOOD = ["typ 2", "typ2", "type 2", "type2", "ccs", "ccs2", "chademo", "ac", "dc", "vykon stanice"];
 const POWER_BAD = ["prumer", "spick", "average", "avg", "peak", "dosazen", "max", "maximal", "maximum", "rychlost", "speed"];
 /** What a line about the charger has besides AC / DC. */
 const CHARGER = ["typ", "type", "ccs", "ccs2", "chademo", "konektor", "connector", "nabijeni", "dobijeni", "charging", "proud", "vykon", "power"];
 const CAR = ["vozidl", "vehicle", "baterie", "battery"];
-const AVERAGE_SIGN = /[ø⌀∅]|\bprum\b/;
 
 /** More than any car takes: a lost decimal point. */
 const MAX_KWH = 200;

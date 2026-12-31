@@ -11,7 +11,8 @@ export function localTime(now: Date): string {
   return `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
 }
 
-function pad(value: number): string {
+/** At least 2 digits: 5 → "05". */
+export function pad(value: number): string {
   return String(value).padStart(2, "0");
 }
 

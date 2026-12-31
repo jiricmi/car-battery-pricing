@@ -643,6 +643,22 @@ describe("Reading a Receipt: Duration (spec case 62)", () => {
       expect(between(`${times}Doba 01:50:00`)).toEqual(unclear);
       expect(between(`${times}Doba 50:00`)).toEqual(unreadable);
     });
+
+    it("leave no labelled one either when they contradict each other", () => {
+      const labelled = (times: string) => between(`${times}\nDoba 00:50:00`);
+      expect(labelled("Začátek 03.12.2026 21:10\nKonec 03.12.2026 06:55")).toEqual(unclear);
+      expect(labelled("Začátek 03.12.2026 21:10\nZačátek 03.12.2026 21:40\nKonec 03.12.2026 22:00")).toEqual(unclear);
+      expect(labelled("Začátek 03.12.2026 21:10\nZačátek 03.12.2026 21:40")).toEqual(unclear);
+      expect(labelled("Začátek 01.12.2026 00:00\nKonec 20.12.2026 23:59")).toEqual(unreadable);
+    });
+
+    it("don't matter for a labelled one when they are missing or past midnight", () => {
+      const labelled = (times: string) => between(`${times}\nDoba 00:50:00`);
+      expect(labelled("Začátek 03.12.2026 21:10")).toBe(3000);
+      expect(labelled("Začátek 03.12.2026 21:10\nKonec 22:00")).toBe(3000);
+      expect(labelled("Začátek 03.12.2026\nKonec 03.12.2026")).toBe(3000);
+      expect(labelled("Začátek 03.12.2026 23:30\nKonec 04.12.2026 00:20")).toBe(3000);
+    });
   });
 });
 

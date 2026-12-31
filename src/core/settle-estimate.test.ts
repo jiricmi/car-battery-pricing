@@ -18,6 +18,7 @@ import {
   type Doc,
   type PublicDetailsDraft,
   type PublicInputs,
+  type Session,
   type SessionEditDraft,
 } from "./index.ts";
 
@@ -75,7 +76,7 @@ describe("confirming an Estimate", () => {
     expect(saved(doc, confirmed)).toMatchObject({ amount: 585.6, idle: 40, pricing: { band: "UFC" }, estimate: false });
     expect(sessionEditImpact(doc, editSessionInput(confirmed), testContext())).toMatchObject({
       ok: true,
-      session: "Nabíjení: 545,60 → 585,60 Kč (38,40 kWh)",
+      session: "Nabíjení: ≈ 545,60 Kč odhad → 585,60 Kč (38,40 kWh)",
     });
   });
 
@@ -127,8 +128,9 @@ describe("a confirmed Estimate", () => {
     });
   });
 
-  it("loses them once the amount or what it was worked out from changes; the amount is never recalculated", () => {
+  it("keeps them when what it was worked out from changes; the amount is never recalculated", () => {
     const { doc, draft } = confirmed();
+    const { pricing } = doc.sessions[0] as Extract<Session, { kind: "public" }>;
 
     for (const changed of [
       withDraftEdit(draft, { publicKwh: "40" }),
@@ -136,10 +138,32 @@ describe("a confirmed Estimate", () => {
       withDetails(draft, { duration: "50" }),
       withDetails(draft, { power: "50" }),
       withDetails(draft, { operator: "ČEZ" }),
+      withDraftKind(doc, withDraftKind(doc, draft, "home"), "public"),
     ]) {
-      expect(saved(doc, changed)).toMatchObject({ amount: 585.6, idle: null, pricing: null, estimate: false });
+      expect(saved(doc, changed)).toMatchObject({ amount: 585.6, idle: 40, pricing, estimate: false });
     }
+  });
+
+  it("loses them with another amount, or saved as Home", () => {
+    const { doc, draft } = confirmed();
+
     expect(saved(doc, withDraftEdit(draft, { amount: "600" }))).toMatchObject({ amount: 600, idle: null, pricing: null });
+    const priced = { ...doc, settings: { ...doc.settings, price: 4 } };
+    const home = save(priced, withDraftKind(priced, draft, "home"));
+    expect(home.doc.sessions[0]).not.toHaveProperty("pricing");
+    const back = withDraftEdit(withDraftKind(home.doc, home.draft, "public"), { amount: "585,6" });
+    expect(saved(home.doc, back)).toMatchObject({ amount: 585.6, idle: null, pricing: null });
+  });
+
+  it("shows no bands, calculation or Idle amount, edited too", () => {
+    const first = confirmed();
+    const { doc, draft } = save(first.doc, withDraftEdit(first.draft, { publicKwh: "40" }));
+
+    for (const form of [draft, withDraftEdit(draft, { amount: "" }), withDetails(draft, { power: "50" })]) {
+      expect(bandCards(doc, form)).toBeNull();
+      expect(idleField(doc, form)).toBeNull();
+      expect(estimateCalculation(doc, form)).toBeNull();
+    }
   });
 
   it("can't be left without an amount", () => {
@@ -168,7 +192,7 @@ describe("the Price bands in the Session editor", () => {
     const changed = repriced(doc);
 
     expect(bandCards(changed, draft)).toEqual({
-      title: "Pásmo: ceník PRE START, podle zápisu",
+      title: "Pásmo: ceník PRE START, platí od 1. 12. 2025",
       cards: [
         {
           band: "UFC",
@@ -198,6 +222,18 @@ describe("the Price bands in the Session editor", () => {
     expect(bandCards(withoutList, draft)).toMatchObject({ title: "Pásmo: ceník PRE START, podle zápisu", cards: [{ band: "AC", selected: true }] });
   });
 
+  it("are titled by the valid Price list after a Plan change, the Estimate's own card marked", () => {
+    const { doc, draft } = logged();
+
+    const cards = bandCards(withPlan(doc, "GOLD"), draft)!;
+    expect(cards.title).toBe("Pásmo: ceník PRE GOLD, platí od 1. 12. 2025");
+    expect(cards.cards.map(({ terms, selected }) => [terms, selected])).toEqual([
+      ["7 Kč/kWh · 180 min zdarma, pak 0,50 Kč/min", false],
+      ["10 Kč/kWh · 60 min zdarma, pak 1 Kč/min", false],
+      ["14 Kč/kWh · 30 min zdarma, pak 2 Kč/min · podle zápisu", true],
+    ]);
+  });
+
   it("each show what saving with them would store", () => {
     const { doc, draft } = logged();
     const changed = repriced(withPlan(doc, "GOLD"), "GOLD");
@@ -209,12 +245,14 @@ describe("the Price bands in the Session editor", () => {
     }
   });
 
-  it("keep the band picked back then when only the date changes, as saving does", () => {
+  it("have none selected after a date change without a Rated power, until one is tapped or the date is back", () => {
     const { doc, draft } = logged({ power: "", band: "UFC" });
     const moved = withDraftEdit(draft, { date: "2026-12-16" });
 
-    expect(card(doc, moved, "UFC")).toMatchObject({ selected: true });
-    expect(saved(doc, moved)).toMatchObject({ pricing: { band: "UFC" } });
+    expect(bandCards(doc, moved)!.cards.map(({ selected }) => selected)).toEqual([false, false, false]);
+    expect(bandCards(doc, moved)!.hint).toBe("Vyberte pásmo ceníku, nebo zadejte částku.");
+    expect(card(doc, withDraftEdit(moved, { band: "DC" }), "DC")).toMatchObject({ selected: true });
+    expect(card(doc, withDraftEdit(moved, { date: "2026-12-15" }), "UFC")).toMatchObject({ selected: true });
   });
 
   it("drop a band picked in this edit with another Rated power", () => {

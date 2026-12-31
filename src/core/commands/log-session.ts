@@ -35,7 +35,7 @@ export const logSession: Command<LogSessionInput> = (doc, input, ctx) => {
   };
   if (isPublicInputs(input.inputs)) {
     const calc = calculatePublic(doc.settings, input.date, input.inputs);
-    if (!calc.ok) return rejected(calc.error);
+    if (!calc.ok) return calc;
     return withSession(doc, publicSession(common, calc));
   }
 

@@ -8,6 +8,7 @@ import {
   bandCards,
   deleteSession,
   draftNotes,
+  editedPublicSession,
   editSession,
   editSessionInput,
   estimateCalculation,
@@ -77,9 +78,8 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
     },
   });
   const cards = bandCardsView({
-    // The band wins over an entered amount.
     onPick: (band) => {
-      set(withDraftEdit(draft, { band, amount: "" }));
+      set(withDraftEdit(draft, { band }));
       showAmount();
       update();
     },
@@ -158,8 +158,7 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
    * amount, for an Estimate with what it's worked out from and settled by.
    */
   function renderKind(): void {
-    const edited = ctx.app.doc.sessions.find((session) => session.id === draft.id);
-    const estimate = edited?.kind === "public" && edited.estimate;
+    const estimate = editedPublicSession(ctx.app.doc, draft)?.estimate;
     const home = draft.kind === "home";
     switches.show(draft.kind, draft.mode);
     snapshotCard.hidden = !home;
@@ -202,10 +201,9 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
     const impact = sessionEditImpact(ctx.app.doc, editSessionInput(draft), ctx.app.context());
     save.disabled = !impact.ok;
     const { doc } = ctx.app;
-    const bands = bandCards(doc, draft);
     // What the cards already say isn't repeated.
-    error.textContent = impact.ok || impact.error === bands?.hint ? "" : impact.error;
-    cards.show(bands);
+    error.textContent = impact.ok || impact.onCards ? "" : impact.error;
+    cards.show(bandCards(doc, draft));
     idle.show(idleField(doc, draft), draft.idle ?? "");
     const worked = estimateCalculation(doc, draft);
     calculation.hidden = worked === null;
