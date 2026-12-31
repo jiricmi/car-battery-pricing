@@ -5,7 +5,7 @@ import { localDate } from "./dates.ts";
 import type { Doc, PriceBand, PriceList } from "./doc.ts";
 import { priceListName } from "./estimate.ts";
 import { formatDay, formatPriceListPrice } from "./format.ts";
-import { currentPlan, knownPriceLists, planPriceLists, validOn } from "./price-lists.ts";
+import { currentPlan, knownPriceLists, ownKind, planPriceLists, validOn, type PriceListId } from "./price-lists.ts";
 
 /** One Operator with a Price list, on its current Plan. */
 export type OperatorPriceListRow = {
@@ -37,6 +37,9 @@ export function operatorPriceListRows({ settings }: Doc, now: Date): OperatorPri
 
 /** One Price list on the Operator's page. */
 export type PriceListVersion = {
+  id: PriceListId;
+  /** The user's version: an edited bundled one, or one they added; `null` for a bundled one. */
+  mark: "upraveno" | "vlastní" | null;
   /** "platí od 1. 12. 2025" */
   validity: string;
   state: "platí teď" | "bude platit" | "už neplatí";
@@ -48,6 +51,8 @@ export type PriceListVersion = {
     night: string | null;
   }[];
 };
+
+const OWN_MARKS = { edited: "upraveno", added: "vlastní", none: null } as const;
 
 export type OperatorPage = {
   /** The Plans to pick from; empty when there's nothing to pick. */
@@ -77,6 +82,8 @@ export function operatorPage({ settings }: Doc, operator: string, now: Date): Op
       : [],
     planNote: closest(lists, today)?.planNote ?? null,
     versions: lists.map((list) => ({
+      id: { operator: list.operator, plan: list.plan, validFrom: list.validFrom },
+      mark: OWN_MARKS[ownKind(settings, list) ?? "none"],
       validity: validity(list),
       state: list === valid ? "platí teď" : isUpcoming(list, today) ? "bude platit" : "už neplatí",
       bands: list.bands.map((band) => ({ name: band.name, terms: bandTerms(band), night: nightTerms(band) })),

@@ -451,9 +451,9 @@ Removed in v2 (tab, list, Car editor, delete rules). The Battery lives in Nastav
   - Tap → the **Operator's page** (full screen, back arrow):
     - `Váš tarif`: the Plans as chips, when there are more, each with its monthly fee (`GOLD · 150 Kč/měs.`), then the picked Plan's note and `V Zápisu se počítá s tímto tarifem. Měsíční poplatek se do ceny nabíjení nezapočítává.`
     - The Plan's Price lists, newest first: validity, `platí teď` / `bude platit` / `už neplatí`, the Price bands with their terms. Night rates (`V noci 20:00–08:00: 10 Kč/kWh, 2 Kč/min`) with the note `Odhad počítá s denní sazbou.` The user's are marked `upraveno` (an edited bundled one) or `vlastní` (an added one).
-    - **`Upravit`** (full screen): price per kWh, free minutes and fee per minute of each Price band. Note: `Změna neovlivní už zapsaná nabíjení.`
+    - **`Upravit`** (full screen): price per kWh, free minutes and fee per minute of each Price band. Note: `Změna neovlivní už zapsaná nabíjení.` Validation: price > 0, fee ≥ 0, both ≤ 2 dp, free minutes a whole number ≥ 0; Uložit disabled while invalid, the error names the band.
     - **`Vrátit původní`** on `upraveno`; two-step **`Smazat`** on `vlastní`.
-    - **`＋ Nový ceník od…`**: a copy of the newest one with a new start, which must be later than the newest one's. The previous one ends the day before.
+    - **`＋ Nový ceník od…`**: a copy of the newest one with a new start, which must be later than the newest one's. The previous one ends the day before (or on its own `validTo` when earlier). Prefilled with tomorrow, or the first day it can start on.
 - **Záloha** card (prototype variant A), top to bottom:
   1. **Status**: `Poslední záloha: 22. 12. 2026 14:05.` (`Zatím žádná automatická záloha.` before the first). When the last attempt failed, or the picked folder was found unavailable (also by the check at app start), a **warning box** shows in its place (below).
   2. **Folder line**: `Složka pro zálohy: <name> (<where>)`.
@@ -798,6 +798,9 @@ Settled while writing [#135](https://github.com/jiricmi/car-battery-pricing/issu
 9. A tapped Plan is stored even when it's the default one, so an app update that changes the default doesn't move the user.
 10. When no Price list of a Plan is valid today, its row says `Dnes žádný ceník neplatí`; the note and monthly fee are those of the next one, else of the last one.
 11. When the document is on a Plan the app doesn't know, the Operator's Plans are offered even if there's only one.
+12. The end a later Price list gives an earlier one is worked out, never stored, whichever of them is bundled. Deleting the later one brings the end back.
+13. `upraveno` / `vlastní` is worked out too: an added Price list that an app update later bundles with the same start turns into `upraveno`, and one whose bundled original an update dropped into `vlastní`.
+14. Saving terms equal to the bundled ones leaves no edited version.
 
 ### Receipt
 

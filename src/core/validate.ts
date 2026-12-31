@@ -10,6 +10,7 @@ import {
   type PublicPricing,
   type Session,
 } from "./doc.ts";
+import { isCalendarDate } from "./dates.ts";
 import type { RawDoc } from "./migrations.ts";
 
 /** Thrown inside this module only; `validateDocument` turns it into `null`. */
@@ -61,8 +62,8 @@ function readPriceList(value: unknown): PriceList {
     plan: string(priceList.plan),
     monthlyFee: number(priceList.monthlyFee),
     planNote: string(priceList.planNote),
-    validFrom: orNull(priceList.validFrom, day),
-    validTo: orNull(priceList.validTo, day),
+    validFrom: orNull(priceList.validFrom, realDay),
+    validTo: orNull(priceList.validTo, realDay),
     source: orNull(priceList.source, string),
     bands: list(priceList.bands).map(readPriceBand),
   };
@@ -182,6 +183,13 @@ function string(value: unknown): string {
 function day(value: unknown): string {
   const text = string(value);
   if (!DATE.test(text)) throw new Invalid();
+  return text;
+}
+
+/** A `day` that exists, as Price lists' ends are worked out from their starts. */
+function realDay(value: unknown): string {
+  const text = day(value);
+  if (!isCalendarDate(text)) throw new Invalid();
   return text;
 }
 
