@@ -48,11 +48,15 @@ export type WorkedOut = {
   fee: number;
 };
 
+/** The started minutes over the free ones, of a Duration in seconds; none without a minute fee. */
+export function minutesOver({ freeMinutes, feePerMinute }: Terms, duration: number): number {
+  return feePerMinute === 0 ? 0 : Math.max(0, Math.ceil((duration - freeMinutes * 60) / 60));
+}
+
 /** The amount by the terms, or `null` when they need a Duration and there's none. */
 export function workOutAmount(terms: Terms, { kwh, duration, idle }: Charged): WorkedOut | null {
   if (terms.feePerMinute !== 0 && duration === null) return null;
-  const over =
-    duration === null || terms.feePerMinute === 0 ? 0 : Math.max(0, Math.ceil((duration - terms.freeMinutes * 60) / 60));
+  const over = duration === null ? 0 : minutesOver(terms, duration);
   const fee = over * terms.feePerMinute;
   return { amount: round2(kwh * terms.pricePerKwh + fee + (idle ?? 0)), over, fee };
 }

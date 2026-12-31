@@ -205,9 +205,10 @@ function logForm(ctx: ScreenContext): HTMLElement {
     receipt.show(Object.keys(current.receiptNotes).length > 0);
     const result = logPreview(doc, current, ctx.app.context());
     submit.disabled = logging || !result.canLog;
-    cards.show(bandCards(doc, current));
-    idle.show(idleField(doc, current), current.idle ?? "");
+    cards.show(bandCards(doc, current), result.problem);
+    idle.show(idleField(doc, current), current.idle ?? "", result.invalid.includes("idle"));
     display.show(current.kind, result);
+    publicDetails.showInvalid(result.invalid);
     setInvalid(date, result.invalid.includes("date"));
     for (const { name, input } of [...homeInputs, ...publicInputs]) setInvalid(input, result.invalid.includes(name));
   }
@@ -268,7 +269,7 @@ function numberField(
   input: HTMLInputElement,
   note: HTMLElement,
 ): HTMLElement {
-  return field(input.id, label, input, note, hint ? h("p", { class: "field__hint" }, hint) : null);
+  return largeField(input.id, label, input, note, hint ? h("p", { class: "field__hint" }, hint) : null);
 }
 
 /** Leaves an input that already shows `value` alone, so typing in it goes on undisturbed. */

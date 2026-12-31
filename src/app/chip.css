@@ -1,8 +1,24 @@
-/* Chips (chip.ts): toggle and action buttons in a wrapping row. */
+/* Chips (chip.ts): toggle and action buttons in a row that wraps or scrolls sideways. */
 .chips {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-8);
+}
+
+/* Over the screen margin, so a cut chip shows there's more. The block padding is for the focus frame. */
+.chips--strip {
+  flex-wrap: nowrap;
+  margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-16));
+  padding: var(--space-4) var(--space-16);
+  scroll-padding-inline: var(--space-16);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.chips--strip .chip {
+  flex: none;
+  white-space: nowrap;
 }
 
 .chip {

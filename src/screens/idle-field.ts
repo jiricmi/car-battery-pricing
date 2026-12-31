@@ -4,12 +4,12 @@
 import type { IdleField } from "../core/index.ts";
 import { actionChip, chipRow } from "../app/chip.ts";
 import { h } from "../app/dom.ts";
-import { field } from "../app/field.ts";
+import { field, setInvalid } from "../app/field.ts";
 
 export type IdleFieldView = {
   element: HTMLElement;
-  /** Shows the field with `value`; `null` hides it. */
-  show(state: IdleField | null, value: string): void;
+  /** Shows the field with `value`, `invalid` in red; `null` hides it. */
+  show(state: IdleField | null, value: string, invalid?: boolean): void;
 };
 
 /** `onChange` gets the text typed, "" when the field was just opened. */
@@ -40,12 +40,13 @@ export function idleFieldView(idPrefix: string, onChange: (idle: string) => void
 
   return {
     element,
-    show(state, value) {
+    show(state, value, invalid = false) {
       element.hidden = state === null;
       if (state === null) return;
       closed.hidden = state.open;
       opened.hidden = !state.open;
       if (input.value !== value) input.value = value;
+      setInvalid(input, invalid);
       hint.textContent = state.hint ?? "";
       hint.hidden = state.hint === null;
     },

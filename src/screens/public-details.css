@@ -1,14 +1,18 @@
-/* The optional Public Session details (public-details.ts): Place chips and the titled chip groups of Provozovatel. */
+/* The optional Public Session details (public-details.ts), laid out by the form they are in. */
 .public-details {
+  display: contents;
+}
+
+/* Provozovatel: one row of chips, or the titled groups and the field of "＋ Jiný…". */
+.public-details__operators {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-16);
+  gap: var(--space-12);
 }
 
 .chip-group {
   display: grid;
   gap: var(--space-4);
-  margin-bottom: var(--space-8);
 }
 
 .chip-group__title {
@@ -21,5 +25,5 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-column: 1 / -1;
-  column-gap: var(--space-12);
+  column-gap: var(--space-16);
 }

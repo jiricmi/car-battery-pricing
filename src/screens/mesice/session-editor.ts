@@ -27,7 +27,7 @@ import { button } from "../../app/button.ts";
 import { dock } from "../../app/dock.ts";
 import { h } from "../../app/dom.ts";
 import { errorLine } from "../../app/error-line.ts";
-import { field } from "../../app/field.ts";
+import { field, largeField } from "../../app/field.ts";
 import { pageHeader } from "../../app/page-header.ts";
 import type { Page, ScreenContext } from "../../app/screen.ts";
 import { section } from "../../app/section.ts";
@@ -153,7 +153,8 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
       set(withDraftField(draft, name, input.value));
       update();
     });
-    return field(id, label, input, ...extra);
+    const shape = name === "publicKwh" || name === "amount" ? largeField : field;
+    return shape(id, label, input, ...extra);
   };
 
   /**

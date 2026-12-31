@@ -1,16 +1,13 @@
 // The bar of lit cells: battery before → after, free minutes used, a
 // month's Home / Public split. Which cells are filled is decided in core.
 import "./cell-bar.css";
-import { barCells, type BarSegment } from "../core/index.ts";
+import { barCells, type BarLabel, type BarSegment } from "../core/index.ts";
 import { h } from "./dom.ts";
-
-/** A text under the bar; `at`: where, from 0 (left end) to 1 (right end). */
-export type CellBarLabel = { text: string; at: number; over?: boolean };
 
 export type CellBar = {
   element: HTMLElement;
   /** The cells aren't recreated, so they light up and go out smoothly. */
-  show(segments: readonly BarSegment[], labels?: readonly CellBarLabel[]): void;
+  show(segments: readonly BarSegment[], labels?: readonly BarLabel[]): void;
 };
 
 /** 30 cells, 14 in a month tile. Only the labels are read by a screen reader. */

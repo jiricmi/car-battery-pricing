@@ -1,6 +1,11 @@
 /* The Price band cards (band-cards.ts). */
+.band-cards {
+  gap: var(--space-8);
+}
+
 .band-cards__list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-8);
 }
 
@@ -9,7 +14,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
-  gap: 2px var(--space-12);
+  gap: var(--space-4) var(--space-12);
   min-height: var(--touch);
   padding: var(--space-12);
   text-align: start;
@@ -28,6 +33,10 @@
   line-height: 1.15;
 }
 
+.band-card__name {
+  overflow-wrap: anywhere;
+}
+
 .band-card__amount {
   white-space: nowrap;
 }
@@ -41,9 +50,12 @@
   color: var(--muted);
 }
 
+.band-card .band-card__terms--over {
+  font-weight: 600;
+}
+
 .band-card:not([aria-pressed="true"]) .band-card__terms--over {
   color: var(--warn);
-  font-weight: 600;
 }
 
 .band-card[aria-pressed="true"] .band-card__terms--over {

@@ -52,6 +52,10 @@
   opacity: 1;
 }
 
+.field--large {
+  container-type: inline-size;
+}
+
 .field--large .field__input {
   min-height: 56px;
   font-family: var(--font-condensed);
@@ -60,9 +64,9 @@
   line-height: 1.15;
 }
 
-/* Fits next to another field. */
+/* Fits next to another field, the longest one also with a large system font. */
 .field--large .field__input::placeholder {
-  font-size: var(--type-21);
+  font-size: min(var(--type-21), 14cqi);
 }
 
 .field:has(.field__input[aria-invalid="true"]) .field__label {
