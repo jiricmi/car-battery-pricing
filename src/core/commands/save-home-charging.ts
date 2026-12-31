@@ -1,5 +1,5 @@
 import type { Command } from "../command.ts";
-import { checkCapLoss } from "../battery-fields.ts";
+import { checkCap, checkCapLoss, checkLoss } from "../battery-fields.ts";
 import type { Doc } from "../doc.ts";
 import { formatDecimal, formatPricePerKwh, formatUpTo2Decimals } from "../format.ts";
 import { checkPrice } from "../price-field.ts";
@@ -29,6 +29,12 @@ export const saveHomeCharging: Command<SaveHomeChargingInput> = (doc, input) => 
     doc: { ...doc, settings: { ...doc.settings, price: price.price, battery: { cap: battery.cap, loss: battery.loss } } },
   };
 };
+
+/** Which fields `saveHomeCharging` rejects, not only the first one its error names. */
+export function invalidHomeCharging(input: SaveHomeChargingInput): (keyof SaveHomeChargingInput)[] {
+  const checks = { price: checkPrice(input.price), cap: checkCap(input.cap), loss: checkLoss(input.loss) };
+  return (["price", "cap", "loss"] as const).filter((key) => !checks[key].ok);
+}
 
 /**
  * The toast after saving: what changed between `before` and `after`,

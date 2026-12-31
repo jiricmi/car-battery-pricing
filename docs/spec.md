@@ -476,7 +476,7 @@ Three sections, **Nabíjení doma**, **Ceníky veřejného nabíjení** and **Z�
   - `Cena za kWh` (Kč, včetně DPH), a large field, with the hint `Kolik platíte za 1 kWh v nízkém tarifu, včetně distribuce, poplatků a DPH. Stálé měsíční platby (jistič) nepočítejte.`
   - A group `Baterie (jen pro zápis v procentech)` with `Kapacita baterie (kWh)` and `Ztráty při nabíjení (%)` side by side.
   - One shared **Uložit**, one note at the bottom: `Změna se týká jen nových nabíjení, zapsaná se nepřepočítají.`
-- Validation: price > 0 and ≤ 2 dp, capacity 1–200, losses 0–50, decimal comma accepted. Uložit disabled while invalid, error line above it. A valid price is required even when only the Battery changes.
+- Validation: price > 0 and ≤ 2 dp, capacity 1–200, losses 0–50, decimal comma accepted. Uložit disabled while invalid, error line above it (a plain hint until something is typed, so the first run doesn't open on an error); every invalid field is marked, not only the one in the error. A valid price is required even when only the Battery changes.
 - Toast lists what changed: `Uloženo: cena 4,03 → 4,20 Kč/kWh, ztráty 12 → 10 %`; `Beze změny` when nothing changed.
 - **Ceníky veřejného nabíjení**:
   - One row with a chevron per Operator with a Price list: Operator and Plan, prices per kWh, validity, and an upcoming one (`Nový ceník od 1. 1. 2027`). Hint: `Ceníky jsou součástí appky a obnoví se s její novou verzí. Použije se ten, který platil v den nabíjení.`
@@ -484,7 +484,7 @@ Three sections, **Nabíjení doma**, **Ceníky veřejného nabíjení** and **Z�
     - `Váš tarif`: the Plans as chips, when there are more, each with its monthly fee (`GOLD · 150 Kč/měs.`), then the picked Plan's note and `V Zápisu se počítá s tímto tarifem. Měsíční poplatek se do ceny nabíjení nezapočítává.`
     - The Plan's Price lists, newest first, each a section: its validity as the title, the tag `platí teď` / `bude platit` / `už neplatí`, a row per Price band with its terms, the price on the right. Night rates (`V noci 20:00–08:00: 10 Kč/kWh, 2 Kč/min`) with the note `Odhad počítá s denní sazbou.` The user's are tagged `upraveno` (an edited bundled one) or `vlastní` (an added one).
     - Under each Price list `Upravit`, and `Vrátit původní` or `Smazat` where they apply; `＋ Nový ceník od…` last.
-    - **`Upravit`** (full screen): a heading per Price band with three fields side by side (price per kWh, free minutes, fee per minute), `Uložit` in the dock. Note: `Změna neovlivní už zapsaná nabíjení.` Validation: price > 0, fee ≥ 0, both ≤ 2 dp, free minutes a whole number ≥ 0; Uložit disabled while invalid, the error names the band.
+    - **`Upravit`** (full screen): a heading per Price band with three fields side by side (price per kWh, free minutes, fee per minute), `Uložit` in the dock. Note: `Změna neovlivní už zapsaná nabíjení.` Validation: price > 0, fee ≥ 0, both ≤ 2 dp, free minutes a whole number ≥ 0; Uložit disabled while invalid, the error names the band and shows in the dock, every invalid field is marked.
     - **`Vrátit původní`** on `upraveno`; two-step **`Smazat`** on `vlastní`.
     - **`＋ Nový ceník od…`**: a copy of the newest one with a new start, which must be later than the newest one's. The previous one ends the day before (or on its own `validTo` when earlier). Prefilled with tomorrow, or the first day it can start on.
 - **Záloha**, top to bottom:

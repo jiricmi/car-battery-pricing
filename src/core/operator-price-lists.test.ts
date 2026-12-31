@@ -31,21 +31,23 @@ describe("the Operators in Ceníky veřejného nabíjení", () => {
 
   it("are shown with their Plan, prices, validity and upcoming Price list", () => {
     expect(operatorPriceListRows(docWith(), on(2026, 12, 15).now)).toEqual([
-      { operator: "PRE", name: "PRE START", terms: "9 / 12 / 14 Kč/kWh · platí od 1. 12. 2025", upcoming: null },
-      { operator: "E.ON", name: "E.ON Drive", terms: "9,50 / 9,50 / 13 / 16,90 Kč/kWh · platí od 1. 12. 2026", upcoming: null },
+      { operator: "PRE", name: "PRE START", prices: "9 / 12 / 14 Kč/kWh", validity: "platí od 1. 12. 2025", upcoming: null },
+      { operator: "E.ON", name: "E.ON Drive", prices: "9,50 / 9,50 / 13 / 16,90 Kč/kWh", validity: "platí od 1. 12. 2026", upcoming: null },
       {
         operator: "ČEZ",
         name: "ČEZ Basic",
-        terms: expect.stringMatching(/ Kč\/kWh · platí 1\. 11\. 2026 – 31\. 12\. 2026$/),
+        prices: expect.stringMatching(/ Kč\/kWh$/),
+        validity: "platí 1. 11. 2026 – 31. 12. 2026",
         upcoming: "Nový ceník od 1. 1. 2027",
       },
-      { operator: "Shell", name: "Shell Recharge", terms: "15 Kč/kWh · bez uvedeného data", upcoming: null },
+      { operator: "Shell", name: "Shell Recharge", prices: "15 Kč/kWh", validity: "bez uvedeného data", upcoming: null },
     ]);
   });
 
   it("show an Operator whose Plan has no Price list valid today", () => {
     expect(row("ČEZ", docWith(), on(2026, 10, 15))).toMatchObject({
-      terms: "Dnes žádný ceník neplatí",
+      prices: null,
+      validity: "Dnes žádný ceník neplatí",
       upcoming: "Nový ceník od 1. 11. 2026",
     });
   });
@@ -53,7 +55,8 @@ describe("the Operators in Ceníky veřejného nabíjení", () => {
   it("are on the picked Plan", () => {
     expect(row("PRE", docWith({ plans: { PRE: "SILVER" } }), on(2026, 12, 15))).toMatchObject({
       name: "PRE SILVER",
-      terms: "8 / 11 / 13 Kč/kWh · platí od 1. 12. 2025",
+      prices: "8 / 11 / 13 Kč/kWh",
+      validity: "platí od 1. 12. 2025",
     });
   });
 });
@@ -120,9 +123,9 @@ describe("an Operator's page", () => {
 
   it("shows the terms of each Price band, and night rates apart", () => {
     expect(page("PRE").versions[0]!.bands).toEqual([
-      { name: "AC", terms: "9 Kč/kWh · 180 min zdarma, pak 1 Kč/min", night: null },
-      { name: "DC", terms: "12 Kč/kWh · 60 min zdarma, pak 2 Kč/min", night: null },
-      { name: "UFC", terms: "14 Kč/kWh · 30 min zdarma, pak 2 Kč/min", night: null },
+      { name: "AC", price: "9 Kč/kWh", terms: "180 min zdarma, pak 1 Kč/min", night: null },
+      { name: "DC", price: "12 Kč/kWh", terms: "60 min zdarma, pak 2 Kč/min", night: null },
+      { name: "UFC", price: "14 Kč/kWh", terms: "30 min zdarma, pak 2 Kč/min", night: null },
     ]);
     const [ac, , upTo200] = page("E.ON").versions[0]!.bands;
     expect(ac!.night).toBe("V noci 20:00–08:00: 8 Kč/kWh, bez poplatku za minuty");

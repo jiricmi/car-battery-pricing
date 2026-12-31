@@ -10,11 +10,20 @@ export function priceListName({ operator, plan }: Pick<PriceList, "operator" | "
 }
 
 /** "14 Kč/kWh · 30 min zdarma, pak 2 Kč/min" */
-export function bandTerms({ pricePerKwh, freeMinutes, feePerMinute }: Terms): string {
-  const price = `${formatPriceListPrice(pricePerKwh)} Kč/kWh`;
-  if (feePerMinute === 0) return `${price} · poplatek za minuty neuvádí`;
+export function bandTerms(terms: Terms): string {
+  return `${bandPrice(terms)} · ${minuteTerms(terms)}`;
+}
+
+/** "14 Kč/kWh" */
+export function bandPrice({ pricePerKwh }: Pick<Terms, "pricePerKwh">): string {
+  return `${formatPriceListPrice(pricePerKwh)} Kč/kWh`;
+}
+
+/** "30 min zdarma, pak 2 Kč/min" */
+export function minuteTerms({ freeMinutes, feePerMinute }: Omit<Terms, "pricePerKwh">): string {
+  if (feePerMinute === 0) return "poplatek za minuty neuvádí";
   const fee = `${formatPriceListPrice(feePerMinute)} Kč/min`;
-  return freeMinutes === 0 ? `${price} · ${fee}` : `${price} · ${freeMinutes} min zdarma, pak ${fee}`;
+  return freeMinutes === 0 ? fee : `${freeMinutes} min zdarma, pak ${fee}`;
 }
 
 /** "platí od 1. 12. 2025", "platí 1. 11. 2026 – 31. 12. 2026", "bez uvedeného data". */

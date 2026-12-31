@@ -5,6 +5,8 @@ import {
   deleteOwnPriceList,
   editPriceList,
   emptyPublicDetails,
+  invalidTerms,
+  isPriceListStartValid,
   loadDocument,
   logSession,
   newPriceListDraft,
@@ -281,5 +283,23 @@ describe("the user's Price lists", () => {
   it("are rejected in a Backup when they start on a day that doesn't exist", () => {
     const text = serializeDocument(docWith({ priceLists: [ownBasic("2027-02-30")] }));
     expect(restoreBackup(docWith(), { text }, ctx)).toMatchObject({ ok: false });
+  });
+});
+
+describe("the invalid fields of a Price list's form", () => {
+  it.each<[Partial<PriceBandDraft>, string[]]>([
+    [{}, []],
+    [{ pricePerKwh: "0" }, ["pricePerKwh"]],
+    [{ freeMinutes: "1,5" }, ["freeMinutes"]],
+    [{ feePerMinute: "0,125" }, ["feePerMinute"]],
+    [{ pricePerKwh: "x", feePerMinute: "-2" }, ["pricePerKwh", "feePerMinute"]],
+  ])("with %j typed are %j", (change, invalid) => {
+    expect(invalidTerms({ name: "DC", pricePerKwh: "12", freeMinutes: "60", feePerMinute: "2", ...change })).toEqual(invalid);
+  });
+
+  it("include a start that isn't later than the newest one's", () => {
+    const draft = newPriceListDraft(docWith(), "ČEZ", ctx.now)!;
+    expect(isPriceListStartValid(docWith(), draft)).toBe(true);
+    expect(isPriceListStartValid(docWith(), { ...draft, validFrom: "2027-01-01" })).toBe(false);
   });
 });
