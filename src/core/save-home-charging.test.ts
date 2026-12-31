@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   homeChargingToast,
+  invalidHomeCharging,
   loadDocument,
   saveHomeCharging,
   type CommandContext,
@@ -118,5 +119,19 @@ describe("the toast after saving Nastavení", () => {
     const after = apply(saveHomeCharging(saved, input({ price: "4.03", cap: "77,0" }), testContext()));
 
     expect(homeChargingToast(saved, after)).toBe("Beze změny");
+  });
+});
+
+describe("the invalid fields of Nabíjení doma", () => {
+  it.each<[Partial<SaveHomeChargingInput>, string[]]>([
+    [{}, []],
+    [{ price: "0" }, ["price"]],
+    [{ price: "4,033" }, ["price"]],
+    [{ cap: "201" }, ["cap"]],
+    [{ loss: "51" }, ["loss"]],
+    [{ price: "x", cap: "77", loss: "-1" }, ["price", "loss"]],
+    [{ price: "x", cap: "0", loss: "x" }, ["price", "cap", "loss"]],
+  ])("with %j typed are %j", (fields, invalid) => {
+    expect(invalidHomeCharging(input(fields))).toEqual(invalid);
   });
 });

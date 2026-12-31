@@ -2,6 +2,8 @@ import "./price-lists.css";
 import {
   addPriceList,
   editPriceList,
+  invalidTerms,
+  isPriceListStartValid,
   newPriceListDraft,
   priceListDraft,
   priceListName,
@@ -10,15 +12,18 @@ import {
   type PriceListId,
 } from "../../core/index.ts";
 import { button } from "../../app/button.ts";
+import { dock } from "../../app/dock.ts";
 import { h } from "../../app/dom.ts";
 import { errorLine } from "../../app/error-line.ts";
-import { field } from "../../app/field.ts";
+import { field, setInvalid } from "../../app/field.ts";
 import { pageHeader } from "../../app/page-header.ts";
 import type { Page, ScreenContext } from "../../app/screen.ts";
 import { section } from "../../app/section.ts";
 import { showToast } from "../../app/toast.ts";
 
-const TERMS: { key: Exclude<keyof PriceBandDraft, "name">; label: string; inputmode: string }[] = [
+type TermKey = Exclude<keyof PriceBandDraft, "name">;
+
+const TERMS: { key: TermKey; label: string; inputmode: string }[] = [
   { key: "pricePerKwh", label: "Kč/kWh", inputmode: "decimal" },
   { key: "freeMinutes", label: "Min zdarma", inputmode: "numeric" },
   { key: "feePerMinute", label: "Kč/min pak", inputmode: "decimal" },
@@ -73,11 +78,16 @@ function editor(ctx: ScreenContext, { title, withStart, command, toast }: Editor
   const save = button("Uložit", "primary");
   const error = errorLine();
 
+  const start = withStart ? startField(draft, update) : null;
+  const bands = draft.bands.map((band, index) => bandSection(band, index, update));
+
   /** Dry-runs the save: Uložit is enabled only for a valid form. */
   function update(): void {
     const result = command(ctx.app.doc, draft, ctx.app.context());
     save.disabled = !result.ok;
     error.show(result.ok ? "" : result.error);
+    start?.mark(isPriceListStartValid(ctx.app.doc, draft));
+    for (const band of bands) band.mark();
   }
 
   save.addEventListener("click", async () => {
@@ -95,31 +105,35 @@ function editor(ctx: ScreenContext, { title, withStart, command, toast }: Editor
   const element = h(
     "section",
     {},
-    pageHeader(ctx, title, save),
+    pageHeader(ctx, title),
     h(
       "div",
       { class: "screen" },
       h("p", {}, priceListName(draft)),
-      withStart ? startField(draft, update) : null,
-      ...draft.bands.map((band, index) => bandSection(band, index, update)),
-      error.element,
+      start?.element,
+      ...bands.map(({ element }) => element),
       h("p", { class: "hint" }, "Změna neovlivní už zapsaná nabíjení."),
     ),
+    dock(error.element, save),
   );
   update();
   return element;
 }
 
-function startField(draft: PriceListDraft, onChange: () => void): HTMLElement {
+function startField(draft: PriceListDraft, onChange: () => void): { element: HTMLElement; mark(valid: boolean): void } {
   const input = h("input", { class: "field__input", id: "price-list-from", type: "date", value: draft.validFrom ?? "" });
   input.addEventListener("input", () => {
     draft.validFrom = input.value;
     onChange();
   });
-  return field("price-list-from", "Platí od", input, h("p", { class: "field__hint" }, "Dosavadní ceník skončí den předtím."));
+  return {
+    element: field("price-list-from", "Platí od", input, h("p", { class: "field__hint" }, "Dosavadní ceník skončí den předtím.")),
+    mark: (valid) => setInvalid(input, !valid),
+  };
 }
 
-function bandSection(band: PriceBandDraft, index: number, onChange: () => void): HTMLElement {
+function bandSection(band: PriceBandDraft, index: number, onChange: () => void): { element: HTMLElement; mark(): void } {
+  const inputs = new Map<TermKey, HTMLInputElement>();
   const cells = TERMS.map(({ key, label, inputmode }) => {
     const id = `price-list-${index}-${key}`;
     const input = h("input", { class: "field__input", id, type: "text", inputmode, autocomplete: "off", value: band[key] });
@@ -127,10 +141,17 @@ function bandSection(band: PriceBandDraft, index: number, onChange: () => void):
       band[key] = input.value;
       onChange();
     });
+    inputs.set(key, input);
     return field(id, label, input);
   });
   const element = section(band.name, h("div", { class: "price-list__cells" }, ...cells));
   element.setAttribute("role", "group");
   element.setAttribute("aria-label", band.name);
-  return element;
+  return {
+    element,
+    mark() {
+      const invalid = invalidTerms(band);
+      for (const [key, input] of inputs) setInvalid(input, invalid.includes(key));
+    },
+  };
 }

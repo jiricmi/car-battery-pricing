@@ -1,3 +1,4 @@
+import "./price-lists.css";
 import { deleteOwnPriceList, operatorPage, pickPlan, type OperatorPage, type PriceListVersion } from "../../core/index.ts";
 import { chip, chipRow } from "../../app/chip.ts";
 import { button, buttonRow } from "../../app/button.ts";
@@ -33,7 +34,7 @@ export function operatorPriceListsPage(operator: string): Page {
 }
 
 function planCard(ctx: ScreenContext, operator: string, { plans, planNote }: OperatorPage): HTMLElement | null {
-  const note = planNote === null ? null : h("p", {}, planNote);
+  const note = planNote ? h("p", {}, planNote) : null;
   if (plans.length === 0) return note;
 
   async function pick(plan: string): Promise<void> {
@@ -56,7 +57,8 @@ function planCard(ctx: ScreenContext, operator: string, { plans, planNote }: Ope
 function addButton(ctx: ScreenContext, operator: string): HTMLElement {
   const add = button("＋ Nový ceník od…");
   add.addEventListener("click", () => ctx.nav.push(newPriceListPage(operator)));
-  return add;
+  // Apart from the last Price list's own buttons.
+  return h("div", { class: "section" }, add);
 }
 
 function versionCard(ctx: ScreenContext, { id, own, mark, validity, state, bands }: PriceListVersion): HTMLElement {
@@ -73,13 +75,34 @@ function versionCard(ctx: ScreenContext, { id, own, mark, validity, state, bands
   revert.addEventListener("click", () => void drop("Ceník vrácen na původní"));
 
   return section(
-    h("span", {}, validity, " ", tag(state, state === "platí teď"), " ", mark && tag(mark)),
-    h("div", {}, ...bands.map(({ name, terms, night }) => row(rowTitle(name), rowText(terms), night && rowText(night)))),
+    h(
+      "span",
+      { class: "price-list__title" },
+      h("span", {}, validity),
+      " ",
+      h("span", { class: "price-list__tags" }, tag(state, state === "platí teď"), " ", mark && tag(mark)),
+    ),
+    h("div", {}, ...bands.map(bandRow)),
     bands.some(({ night }) => night !== null) ? h("p", { class: "hint" }, "Odhad počítá s denní sazbou.") : null,
     buttonRow(
       edit,
       own === "edited" ? revert : null,
       own === "added" ? twoStepButton({ label: "Smazat", onConfirm: () => drop("Ceník smazán") }) : null,
     ),
+  );
+}
+
+function bandRow({ name, price, terms, night }: PriceListVersion["bands"][number]): HTMLElement {
+  const [amount, unit] = price.split(" ");
+  return row(
+    h(
+      "span",
+      { class: "price-list__band" },
+      rowTitle(name),
+      " ",
+      h("span", { class: "price-list__price" }, amount, " ", h("span", { class: "price-list__unit" }, unit)),
+    ),
+    rowText(terms),
+    night && rowText(night),
   );
 }

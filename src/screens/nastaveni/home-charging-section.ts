@@ -1,8 +1,9 @@
-import { formatDecimal, formatTyped, homeChargingToast, saveHomeCharging } from "../../core/index.ts";
+import "./home-charging.css";
+import { formatDecimal, formatTyped, homeChargingToast, invalidHomeCharging, saveHomeCharging } from "../../core/index.ts";
 import { button } from "../../app/button.ts";
 import { h } from "../../app/dom.ts";
 import { errorLine } from "../../app/error-line.ts";
-import { field } from "../../app/field.ts";
+import { field, largeField, setInvalid } from "../../app/field.ts";
 import type { ScreenContext } from "../../app/screen.ts";
 import { section } from "../../app/section.ts";
 import { showToast } from "../../app/toast.ts";
@@ -32,9 +33,12 @@ export function homeChargingSection(ctx: ScreenContext): HTMLElement {
   const lossInput = input("home-loss", formatTyped(battery.loss), "např. 12");
 
   const error = errorLine();
+  // Why Uložit is disabled before anything is typed, as on the first run.
+  const missing = h("p", { class: "hint" });
   const save = button("Uložit", "primary");
   save.type = "submit";
 
+  const inputs = { price: priceInput, cap: capInput, loss: lossInput };
   const formInput = () => ({ price: priceInput.value, cap: capInput.value, loss: lossInput.value });
   // Quiet until something is typed, so a first run doesn't open on an error.
   let touched = false;
@@ -44,9 +48,13 @@ export function homeChargingSection(ctx: ScreenContext): HTMLElement {
     const result = saveHomeCharging(ctx.app.doc, formInput(), ctx.app.context());
     save.disabled = !result.ok;
     error.show(result.ok || !touched ? "" : result.error);
+    missing.textContent = result.ok || touched ? "" : result.error;
+    missing.hidden = missing.textContent === "";
+    const invalid = invalidHomeCharging(formInput());
+    for (const [key, each] of Object.entries(inputs)) setInvalid(each, invalid.includes(key as keyof typeof inputs));
   }
 
-  for (const each of [priceInput, capInput, lossInput]) {
+  for (const each of Object.values(inputs)) {
     each.addEventListener("input", () => {
       touched = true;
       update();
@@ -56,11 +64,20 @@ export function homeChargingSection(ctx: ScreenContext): HTMLElement {
   const form = h(
     "form",
     { class: "stack", novalidate: true },
-    field("home-price", "Cena za kWh (Kč, včetně DPH)", priceInput, h("p", { class: "hint" }, PRICE_HINT)),
-    h("h3", {}, "Baterie (jen pro zápis v procentech)"),
-    field("home-cap", "Kapacita baterie (kWh)", capInput),
-    field("home-loss", "Ztráty při nabíjení (%)", lossInput),
+    largeField("home-price", "Cena za kWh (Kč, včetně DPH)", priceInput, h("p", { class: "field__hint" }, PRICE_HINT)),
+    h(
+      "div",
+      { class: "stack", role: "group", "aria-labelledby": "home-battery" },
+      h("h3", { id: "home-battery" }, "Baterie (jen pro zápis v procentech)"),
+      h(
+        "div",
+        { class: "home-charging__battery" },
+        field("home-cap", "Kapacita baterie (kWh)", capInput),
+        field("home-loss", "Ztráty při nabíjení (%)", lossInput),
+      ),
+    ),
     error.element,
+    missing,
     save,
     h("p", { class: "hint" }, "Změna se týká jen nových nabíjení, zapsaná se nepřepočítají."),
   );

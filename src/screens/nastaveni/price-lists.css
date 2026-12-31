@@ -1,6 +1,42 @@
-/* Nastavení → Upravit / Nový ceník: the terms of a Price band side by side. */
+/* Nastavení → the Operator's page: a Price list's validity with its tags. */
+.price-list__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-8);
+}
+
+.price-list__tags {
+  display: flex;
+  gap: var(--space-8);
+}
+
+/* A Price band's name, its price on the right. */
+.price-list__band {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+
+.price-list__price {
+  flex: none;
+  font-family: var(--font-condensed);
+  font-size: var(--type-27);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.price-list__unit {
+  font-family: var(--font-text);
+  font-size: var(--type-16);
+  font-weight: 400;
+}
+
+/* Upravit / Nový ceník: the terms of a Price band side by side. */
 .price-list__cells {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
   gap: var(--space-12);
 }
