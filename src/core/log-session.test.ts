@@ -78,6 +78,10 @@ describe("logging a Public Session (spec case 5)", () => {
         place: "",
         operator: "",
         power: null,
+        duration: null,
+        idle: null,
+        pricing: null,
+        estimate: false,
       },
     ]);
     expect(sessionCost(after.sessions[0]!)).toBe(364.8);
@@ -147,6 +151,46 @@ describe("logging a Public Session (spec case 5)", () => {
     ["abc", "Výkon musí být číslo, např. 150."],
   ])("rejects the Rated power %j (spec case 26)", (power, error) => {
     expect(logSession(docWithPrice(), publicWithPower(power), testContext())).toEqual({ ok: false, error });
+  });
+
+  function publicWithDuration(duration: string): LogSessionInput {
+    return { ...publicInput("38,4", "364,8"), inputs: { kind: "public", kwh: "38,4", amount: "364,8", details: { ...emptyPublicDetails(), duration } } };
+  }
+
+  it.each([
+    ["34", 2040],
+    ["115", 6900],
+    ["1:55", 6900],
+    ["0:34", 2040],
+    ["12:05", 43500],
+    ["0:34:10", 2050],
+    ["0:00:40", 40],
+    [" 02:36:10 ", 9370],
+    ["", null],
+    ["  ", null],
+  ])("stores the Duration %j as %j seconds (spec case 56)", (duration, stored) => {
+    const after = apply(logSession(docWithPrice(), publicWithDuration(duration), testContext()));
+
+    expect(after.sessions[0]).toMatchObject({ duration: stored, amount: 364.8, estimate: false });
+  });
+
+  const DURATION_FORMAT = "Dobu zadejte v minutách (34) nebo jako 1:55 či 0:34:10.";
+  it.each([
+    ["0", "Doba musí být větší než 0."],
+    ["0:00", "Doba musí být větší než 0."],
+    ["0:00:00", "Doba musí být větší než 0."],
+    ["abc", DURATION_FORMAT],
+    ["-5", DURATION_FORMAT],
+    ["34,5", DURATION_FORMAT],
+    ["34 min", DURATION_FORMAT],
+    ["1:75", DURATION_FORMAT],
+    ["1:5", DURATION_FORMAT],
+    ["0:34:60", DURATION_FORMAT],
+    [":34", DURATION_FORMAT],
+    ["1:02:03:04", DURATION_FORMAT],
+    ["9".repeat(400), DURATION_FORMAT],
+  ])("rejects the Duration %j (spec case 56)", (duration, error) => {
+    expect(logSession(docWithPrice(), publicWithDuration(duration), testContext())).toEqual({ ok: false, error });
   });
 
   it("logs amount 0 as a free Session costing 0", () => {
@@ -459,6 +503,7 @@ describe("the live preview on Zápis", () => {
       price: 4.03,
       cost: 51.74 * 4.03,
       text: "51,74 kWh × 4,03 Kč/kWh = 208,51 Kč",
+      estimate: false,
       error: "",
     });
   });
@@ -481,6 +526,7 @@ describe("the live preview on Zápis", () => {
       price: null,
       cost: null,
       text: "51,74 kWh",
+      estimate: false,
       error: "",
     });
   });
@@ -494,6 +540,7 @@ describe("the live preview on Zápis", () => {
       price: null,
       cost: null,
       text: "",
+      estimate: false,
       error: "",
     });
   });
@@ -544,6 +591,7 @@ describe("the live preview on Zápis", () => {
     expect(logPreview(docWithPrice(), draft({ kind: "public", details: { ...emptyPublicDetails(), place: "Humpolec" } }), testContext())).toMatchObject({
       canLog: false,
       text: "",
+      estimate: false,
       error: "",
     });
   });
@@ -552,6 +600,12 @@ describe("the live preview on Zápis", () => {
     const typed = draft({ kind: "public", publicKwh: "38,4", amount: "364,8", details: { ...emptyPublicDetails(), power: "abc", powerOther: true } });
 
     expect(logPreview(docWithPrice(), typed, testContext())).toMatchObject({ canLog: false, error: "Výkon musí být číslo, např. 150." });
+  });
+
+  it("blocks logging with an invalid Duration and says why", () => {
+    const typed = draft({ kind: "public", publicKwh: "38,4", amount: "364,8", details: { ...emptyPublicDetails(), duration: "0" } });
+
+    expect(logPreview(docWithPrice(), typed, testContext())).toMatchObject({ canLog: false, error: "Doba musí být větší než 0." });
   });
 
   it("logs with jiný selected and its field empty, as no Rated power", () => {
@@ -570,6 +624,7 @@ describe("the live preview on Zápis", () => {
       price: null,
       cost: 494.95,
       text: "51,74 kWh za 494,95 Kč (9,57 Kč/kWh)",
+      estimate: false,
       error: "",
     });
   });
@@ -593,6 +648,7 @@ describe("the live preview on Zápis", () => {
     expect(logPreview(docWithPrice(), draft({ kind: "public", p1: "20", p2: "80" }), testContext())).toMatchObject({
       canLog: false,
       text: "",
+      estimate: false,
       error: "",
     });
   });

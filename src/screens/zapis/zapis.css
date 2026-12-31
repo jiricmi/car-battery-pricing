@@ -15,6 +15,11 @@
   column-gap: 12px;
 }
 
+/* Veřejně: one under another, only Nabito and Doba share a row. */
+.zapis__mode-fields--public {
+  display: block;
+}
+
 .zapis__preview {
   min-height: 1.4em;
   margin: 4px 0 12px;

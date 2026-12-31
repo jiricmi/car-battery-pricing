@@ -14,14 +14,14 @@ export type LogSessionInput = {
   /** "YYYY-MM-DD" from the date field. */
   date: string;
   note: string;
-  /** Home: the active mode and its fields; Public: kWh, amount and details. As typed. */
+  /** Home: the active mode and its fields; Public: kWh, amount, details and what picks the Price band. As typed. */
   inputs: SessionInputs;
 };
 
 /**
  * Logs a new Session. Home is priced at the current Price per kWh (and in
  * pct mode snapshots the Battery's capacity and losses); Public stores the
- * amount from the receipt and doesn't need the price.
+ * amount entered, or an Estimate from the Price list, and doesn't need the price.
  */
 export const logSession: Command<LogSessionInput> = (doc, input, ctx) => {
   const dateError = pastDateError(input.date, ctx.now);
@@ -34,8 +34,8 @@ export const logSession: Command<LogSessionInput> = (doc, input, ctx) => {
     created: ctx.now.toISOString(),
   };
   if (isPublicInputs(input.inputs)) {
-    const calc = calculatePublic(input.inputs);
-    if (!calc.ok) return rejected(calc.error);
+    const calc = calculatePublic(doc.settings, input.date, input.inputs);
+    if (!calc.ok) return calc;
     return withSession(doc, publicSession(common, calc));
   }
 

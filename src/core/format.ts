@@ -1,4 +1,4 @@
-// Czech display of numbers (docs/spec.md §2). Rounding goes through the
+// Czech display of numbers and days (docs/spec.md §2). Rounding goes through the
 // core's float-safe rounding first, so display matches the domain rules.
 import { roundHalfAwayFromZero } from "./money.ts";
 
@@ -27,6 +27,11 @@ export function formatCost(cost: number): string {
   return `${formatDecimal(cost, 2)} Kč`;
 }
 
+/** An amount that is an Estimate: "≈ 545,60 Kč". */
+export function formatEstimate(amount: number): string {
+  return `≈ ${formatCost(amount)}`;
+}
+
 /** Price per kWh as shown in the UI: "4,03 Kč/kWh". */
 export function formatPricePerKwh(price: number): string {
   return `${formatDecimal(price, 2)} Kč/kWh`;
@@ -50,6 +55,17 @@ export function formatUpTo2Decimals(value: number): string {
 /** A Rated power, no trailing zeros: "150 kW", "7,4 kW". */
 export function formatPower(kw: number): string {
   return `${formatUpTo2Decimals(kw)} kW`;
+}
+
+/** A Price list's price or fee, decimals only when it has some: 14 → "14", 0.5 → "0,50". */
+export function formatPriceListPrice(price: number): string {
+  return formatDecimal(price, Number.isInteger(price) ? 0 : 2);
+}
+
+/** "2026-12-05" → "5. 12. 2026". */
+export function formatDay(date: string): string {
+  const [year, month, day] = date.split("-");
+  return `${Number(day)}. ${Number(month)}. ${year}`;
 }
 
 const dateTime = new Intl.DateTimeFormat("cs-CZ", { dateStyle: "medium", timeStyle: "short" });

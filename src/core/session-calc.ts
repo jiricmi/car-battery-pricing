@@ -1,11 +1,14 @@
 // How a Session's energy and cost follow from the form (docs/spec.md §4).
 // Shared by logging on Zápis and the Session editor: Home passes the mode's
 // raw field strings plus what it is priced with (Price per kWh, and the
-// capacity and losses for pct mode); Public passes its kWh and amount.
-import { rejected } from "./command.ts";
-import type { PublicDetails, PublicSession, Session, Settings } from "./doc.ts";
+// capacity and losses for pct mode); Public passes its kWh and
+// amount, or what the amount is worked out from (estimate.ts).
+import { rejected, rejectedOnCards, type Rejection } from "./command.ts";
+import type { PriceList, PublicDetails, PublicPricing, PublicSession, Session, Settings } from "./doc.ts";
+import { checkIdle, chosenBand, estimateBy, missingPriceListText, PICK_BAND, pricingBy, type CurrentKind } from "./estimate.ts";
 import { round2 } from "./money.ts";
 import { decimalPlaces, isBlank, parseDecimal } from "./parse.ts";
+import { priceListOn } from "./price-lists.ts";
 import { checkPublicDetails, type PublicDetailsDraft } from "./public-details.ts";
 
 /** A Home Session's active mode and its fields, as typed (decimal comma or dot). */
@@ -14,8 +17,21 @@ export type HomeInputs =
   | { mode: "kwh"; kwh: string }
   | { mode: "meter"; start: string; end: string };
 
-/** A Public Session's fields, as typed: the kWh charged, the amount paid and its optional details. */
-export type PublicInputs = { kind: "public"; kwh: string; amount: string; details: PublicDetailsDraft };
+/** A Public Session's fields, as typed. */
+export type PublicInputs = {
+  kind: "public";
+  kwh: string;
+  /** The amount paid; "" = work it out from the Price list. */
+  amount: string;
+  details: PublicDetailsDraft;
+  /** Prostoj (Kč); used only when the amount is worked out. */
+  idle?: string;
+  /** What else picks the Price band: the one the user tapped, and AC or DC from the Receipt. */
+  band?: string | null;
+  current?: CurrentKind | null;
+  /** The Estimate being edited is right (Odhad sedí): it keeps its amount and calculation, without the mark. */
+  confirmed?: boolean;
+};
 
 /** The fields of either kind of Session, as typed. */
 export type SessionInputs = HomeInputs | PublicInputs;
@@ -103,7 +119,7 @@ function calculateEnergy(inputs: HomeInputs, snapshot: PricingSnapshot): Energy 
 }
 
 /** kWh as typed (Odečet, Public): required, rounded to 2 dp, more than 0. */
-function checkKwh(raw: string): { ok: true; kwh: number } | { ok: false; error: string } {
+export function checkKwh(raw: string): { ok: true; kwh: number } | { ok: false; error: string } {
   if (isBlank(raw)) return rejected("Zadejte množství v kWh.");
   const entered = parseDecimal(raw);
   if (entered === null) return rejected("Množství musí být číslo, např. 12,5.");
@@ -112,30 +128,101 @@ function checkKwh(raw: string): { ok: true; kwh: number } | { ok: false; error: 
   return { ok: true, kwh };
 }
 
+const AMOUNT_MISSING = "Zadejte zaplacenou částku.";
+
 export type PublicCalculation =
   | {
       ok: true;
       /** Rounded to 2 dp, as stored. */
       kwh: number;
-      /** CZK from the receipt, which is the Session cost; 0 = free. */
+      /** CZK, which is the Session cost; 0 = free. */
       amount: number;
-      /** Place, Operator, Rated power as stored; not part of the cost. */
+      idle: number | null;
+      /** What an Estimate was worked out from; `null` = the amount was entered. */
+      pricing: PublicPricing | null;
+      estimate: boolean;
+      /** Place, Operator, Rated power, Duration as stored; not part of the cost. */
       details: PublicDetails;
     }
-  | { ok: false; error: string };
+  | Rejection;
 
-/** Validates a Public Session's kWh, amount and details. */
-export function calculatePublic(inputs: PublicInputs): PublicCalculation {
+/**
+ * Validates a Public Session's kWh, amount and details. An entered amount
+ * always wins; without one it is worked out from the Price list valid on
+ * `date` as an Estimate. `edited` is the Public Session being edited, if any:
+ * its Estimate is recalculated by its own terms, its entered amount can't
+ * be left out, and a confirmed Estimate keeps its calculation and Idle
+ * amount until its amount changes.
+ */
+export function calculatePublic(
+  settings: Settings,
+  date: string,
+  inputs: PublicInputs,
+  edited?: PublicSession,
+): PublicCalculation {
   const kwh = checkKwh(inputs.kwh);
   if (!kwh.ok) return kwh;
-  if (isBlank(inputs.amount)) return rejected("Zadejte zaplacenou částku.");
-  const amount = parseDecimal(inputs.amount);
+  const entered = isBlank(inputs.amount) ? null : checkAmount(inputs.amount);
+  if (entered && !entered.ok) return entered;
+  const checked = checkPublicDetails(inputs.details);
+  if (!checked.ok) return checked;
+  const { details } = checked;
+  if (entered) {
+    const { amount } = entered;
+    // A confirmed Estimate's amount isn't an entered one until the user changes it.
+    const { idle, pricing } = edited && !edited.estimate && edited.amount === amount ? edited : { idle: null, pricing: null };
+    return { ok: true, kwh: kwh.kwh, amount, idle, pricing, estimate: false, details };
+  }
+  if (edited && !edited.estimate) return rejected(AMOUNT_MISSING);
+  const idle = checkIdle(inputs.idle ?? "");
+  if (!idle.ok) return idle;
+  const { operator, power } = details;
+  if (operator === "") return rejected(AMOUNT_MISSING);
+  const { list, pricing } = pickPricing(settings, date, { operator, power, band: inputs.band, current: inputs.current }, edited);
+  if (pricing === null) return rejectedOnCards(list ? PICK_BAND : missingPriceListText(settings, operator, date));
+  const estimated = estimateBy(pricing, { kwh: kwh.kwh, duration: details.duration, idle: idle.idle });
+  if (!estimated.ok) return estimated;
+  return { ok: true, kwh: kwh.kwh, ...estimated.estimate, estimate: !(edited && inputs.confirmed), details };
+}
+
+function checkAmount(raw: string): { ok: true; amount: number } | { ok: false; error: string } {
+  const amount = parseDecimal(raw);
   if (amount === null) return rejected("Částka musí být číslo, např. 380.");
   if (amount < 0) return rejected("Částka nemůže být záporná.");
-  if (decimalPlaces(inputs.amount) > 2) return rejected("Částka může mít nejvýš 2 desetinná místa.");
-  const details = checkPublicDetails(inputs.details);
-  if (!details.ok) return details;
-  return { ok: true, kwh: kwh.kwh, amount, details: details.details };
+  if (decimalPlaces(raw) > 2) return rejected("Částka může mít nejvýš 2 desetinná místa.");
+  return { ok: true, amount };
+}
+
+/** What picks an Estimate's Price list and band: the form's details, the band tapped and AC or DC. */
+export type PricingChoice = Pick<PublicDetails, "operator" | "power"> & Pick<PublicInputs, "band" | "current">;
+
+export type PricingPick = {
+  /** The Price list valid on the date. */
+  list: PriceList | null;
+  /** The edited Estimate's own terms, until the Operator, Rated power or date changes. */
+  kept: PublicPricing | null;
+  /** What the Estimate is worked out from; `null` = no Price list, or the user has to pick a band. */
+  pricing: PublicPricing | null;
+};
+
+/**
+ * Picks the Price band, for the cards and the stored Estimate alike: the one
+ * tapped, else the edited Estimate's own, else the one the Rated power falls
+ * in. The edited Estimate's band is by its own terms, any other by the Price
+ * list valid on the date.
+ */
+export function pickPricing(
+  settings: Settings,
+  date: string,
+  { operator, power, band, current }: PricingChoice,
+  edited: PublicSession | undefined,
+): PricingPick {
+  const list = priceListOn(settings, operator, date);
+  const samePick = edited?.date === date && edited.operator === operator && edited.power === power;
+  const kept = samePick ? edited.pricing : null;
+  if (kept && (band || kept.band) === kept.band) return { list, kept, pricing: kept };
+  const chosen = list && chosenBand(list, { power, band, current });
+  return { list, kept, pricing: list && chosen && pricingBy(list, chosen) };
 }
 
 /** The Public Session to store: what every Session has, and a valid calculation's kWh, amount and details. */
@@ -143,7 +230,16 @@ export function publicSession(
   common: Pick<PublicSession, "id" | "date" | "note" | "created" | "updated">,
   calc: Extract<PublicCalculation, { ok: true }>,
 ): PublicSession {
-  return { ...common, kind: "public", kwh: calc.kwh, amount: calc.amount, ...calc.details };
+  return {
+    ...common,
+    kind: "public",
+    kwh: calc.kwh,
+    amount: calc.amount,
+    ...calc.details,
+    idle: calc.idle,
+    pricing: calc.pricing,
+    estimate: calc.estimate,
+  };
 }
 
 /**

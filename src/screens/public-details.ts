@@ -1,6 +1,6 @@
 // The optional details of a Public Session (docs/spec.md §5.1, §5.3),
-// shown after "Zaplaceno (Kč)" and shared by the Zápis form and the Session
-// editor, like the Doma / Veřejně switch. Each detail is an input here that
+// shared by the Zápis form and the Session editor, like the Doma / Veřejně
+// switch; Doba goes next to "Nabito (kWh)". Each detail is an input here that
 // reads from and writes to its field of `PublicDetailsDraft`; what its
 // chips show picked, suggest or prefill is decided in core.
 import "./public-details.css";
@@ -35,17 +35,19 @@ export type PublicDetailsViewOptions = {
   notes?: Record<PublicDetail, DetailNote>;
 };
 
-export type PublicDetail = "place" | "operator" | "power";
+export type PublicDetail = "place" | "operator" | "power" | "duration";
 
 export type DetailNote = { element: HTMLElement; id: string };
 
 export type PublicDetailsView = {
   element: HTMLElement;
+  /** Doba, which the form places next to "Nabito (kWh)" (`besideKwh`). */
+  duration: HTMLElement;
   /** Shows details changed from outside; inputs whose value stays aren't touched. */
   show(details: PublicDetailsDraft): void;
 };
 
-/** The Public Session details inputs (Místo, Provozovatel, Výkon stanice), filled from `details`. */
+/** The Public Session details inputs (Místo, Provozovatel, Výkon stanice, Doba), filled from `details`. */
 export function publicDetailsView({ idPrefix, doc, details, onChange, notes }: PublicDetailsViewOptions): PublicDetailsView {
   let current = details;
   const change = (next: Partial<PublicDetailsDraft>): void => {
@@ -56,6 +58,7 @@ export function publicDetailsView({ idPrefix, doc, details, onChange, notes }: P
   const shared = { idPrefix, details: () => current, change };
   const operator = operatorField({ ...shared, doc, note: notes?.operator });
   const ratedPower = ratedPowerInput({ ...shared, note: notes?.power });
+  const duration = durationInput({ ...shared, note: notes?.duration });
   // A tapped Place may prefill the Operator and Rated power.
   const onPrefilled = (): void => {
     operator.render();
@@ -65,12 +68,14 @@ export function publicDetailsView({ idPrefix, doc, details, onChange, notes }: P
 
   return {
     element: h("div", { class: "public-details" }, place.element, operator.element, ratedPower.element),
+    duration: duration.element,
     show(next) {
       const before = current;
       current = next;
       if (next.place !== before.place) place.render();
       if (next.operator !== before.operator || next.operatorOther !== before.operatorOther) operator.render();
       if (next.power !== before.power || next.powerOther !== before.powerOther) ratedPower.render();
+      if (next.duration !== before.duration) duration.render();
     },
   };
 }
@@ -279,4 +284,28 @@ function ratedPowerInput({ idPrefix, details, change, note }: DetailsPartOptions
     note?.element,
   );
   return { element, render };
+}
+
+/** Doba: a text field, as the decimal keyboard has no colon. */
+function durationInput({ idPrefix, details, change, note }: DetailsPartOptions): DetailsPart {
+  const id = `${idPrefix}-duration`;
+  const input = h("input", {
+    class: "field__input",
+    id,
+    type: "text",
+    autocomplete: "off",
+    placeholder: "např. 34 nebo 1:55",
+    "aria-describedby": note?.id,
+  });
+  input.addEventListener("input", () => change({ duration: input.value }));
+  const render = (): void => {
+    input.value = details().duration;
+  };
+  render();
+  return { element: field(id, "Doba (nepovinné)", input, note?.element ?? null), render };
+}
+
+/** "Nabito (kWh)" and Doba side by side. */
+export function besideKwh(kwh: HTMLElement, duration: HTMLElement): HTMLElement {
+  return h("div", { class: "public-details__kwh-row" }, kwh, duration);
 }

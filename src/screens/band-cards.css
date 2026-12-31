@@ -1,0 +1,58 @@
+/* The Price band cards (band-cards.ts) and the mark of an Estimate. */
+
+.band-cards__list {
+  display: grid;
+  gap: 8px;
+}
+
+.band-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  text-align: start;
+  cursor: pointer;
+}
+
+.band-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.band-card[aria-pressed="true"] {
+  border-color: var(--public);
+  box-shadow: inset 0 0 0 1px var(--public);
+}
+
+.band-card__name,
+.band-card__amount {
+  font-weight: 600;
+}
+
+.band-card__amount {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.band-card__terms {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.band-card__terms--over {
+  color: var(--public);
+}
+
+.estimate-mark {
+  display: inline-block;
+  padding: 0 8px;
+  border: 1px dashed var(--public);
+  border-radius: 999px;
+  color: var(--public);
+  font-size: 0.75rem;
+  font-weight: 600;
+}

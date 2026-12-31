@@ -26,7 +26,7 @@ export const saveHomeCharging: Command<SaveHomeChargingInput> = (doc, input) => 
   if (!battery.ok) return battery;
   return {
     ok: true,
-    doc: { ...doc, settings: { price: price.price, battery: { cap: battery.cap, loss: battery.loss } } },
+    doc: { ...doc, settings: { ...doc.settings, price: price.price, battery: { cap: battery.cap, loss: battery.loss } } },
   };
 };
 

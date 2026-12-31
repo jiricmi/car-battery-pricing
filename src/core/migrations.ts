@@ -14,6 +14,7 @@ export type RawDoc = Record<string, unknown>;
 const MIGRATIONS: Record<number, (doc: RawDoc) => RawDoc> = {
   1: v1ToV2,
   2: v2ToV3,
+  3: v3ToV4,
 };
 
 /**
@@ -48,6 +49,23 @@ function v2ToV3(doc: RawDoc): RawDoc {
       )
     : doc.sessions;
   return { ...doc, schemaVersion: 3, sessions };
+}
+
+/**
+ * v3 → v4 (docs/spec.md §6): every Public Session gets no Duration, no Idle
+ * amount and an entered amount (no Estimate); settings get no Plans and no
+ * Price lists. Costs and everything else stay.
+ */
+function v3ToV4(doc: RawDoc): RawDoc {
+  const sessions = Array.isArray(doc.sessions)
+    ? doc.sessions.map((session) =>
+        isRecord(session) && session.kind === "public"
+          ? { ...session, duration: null, idle: null, pricing: null, estimate: false }
+          : session,
+      )
+    : doc.sessions;
+  const settings = isRecord(doc.settings) ? { ...doc.settings, plans: {}, priceLists: [] } : doc.settings;
+  return { ...doc, schemaVersion: 4, settings, sessions };
 }
 
 /** The v1 Car to keep: the one of the last created Session, else the first. */

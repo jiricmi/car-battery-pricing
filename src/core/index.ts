@@ -5,7 +5,7 @@
 
 // Document lifecycle
 export type { CommandContext } from "./context.ts";
-export type { Battery, Doc, Session, SessionKind, SessionMode } from "./doc.ts";
+export type { Battery, Doc, PriceBand, PriceList, PublicPricing, Session, SessionKind, SessionMode } from "./doc.ts";
 export { isFirstRun, loadDocument } from "./load.ts";
 export { markSaved, serializeDocument } from "./serialize.ts";
 
@@ -50,17 +50,35 @@ export {
   type SaveHomeChargingInput,
 } from "./commands/save-home-charging.ts";
 export { logSession, type LogSessionInput } from "./commands/log-session.ts";
+export { pickPlan, type PickPlanInput } from "./commands/pick-plan.ts";
+export { addPriceList } from "./commands/add-price-list.ts";
+export { deleteOwnPriceList } from "./commands/delete-own-price-list.ts";
+export { editPriceList } from "./commands/edit-price-list.ts";
 export { restoreBackup, type RestoreBackupInput } from "./commands/restore-backup.ts";
 export { startEmpty } from "./commands/start-empty.ts";
 
 // Sessions
-export { calculateSession, PRICE_NOT_SET, sessionCost, type SessionInputs } from "./session-calc.ts";
+export { calculateSession, PRICE_NOT_SET, sessionCost, type PublicInputs, type SessionInputs } from "./session-calc.ts";
 export { loggedToast, logPreview, logSessionInput, type LogDraft } from "./log-preview.ts";
 export { emptyPublicDetails, isPickedRatedPower, RATED_POWER_PICKS, type PublicDetailsDraft } from "./public-details.ts";
 export { matchingKey, sameByMatching } from "./matching.ts";
 export { operatorGroups, type OperatorGroups, type OperatorOption } from "./operators.ts";
 export { isPickedOperator, operatorPicker, type OperatorPicker } from "./operator-picker.ts";
 export { placeSuggestions, prefillFromPlace } from "./places.ts";
+
+// Price lists and Estimates
+export { bandCards, editedPublicSession, type BandCard, type BandCards } from "./band-cards.ts";
+export {
+  operatorPage,
+  operatorPriceListRows,
+  type OperatorPage,
+  type OperatorPriceListRow,
+  type PriceListVersion,
+} from "./operator-price-lists.ts";
+export { estimateCalculation, idleField, type EstimateCalculation, type IdleField } from "./estimate-form.ts";
+export { newPriceListDraft, priceListDraft, type PriceBandDraft, type PriceListDraft } from "./own-price-lists.ts";
+export { priceListName } from "./price-list-format.ts";
+export { bundledPriceLists, DEFAULT_PLANS, type PriceListId } from "./price-lists.ts";
 
 // Reading a Receipt
 export type { ReceiptText } from "./receipt/layout.ts";
@@ -81,6 +99,7 @@ export {
   draftNotes,
   editSessionInput,
   sessionEditDraft,
+  withDraftEdit,
   withDraftField,
   withDraftKind,
   withDraftMode,
@@ -98,7 +117,7 @@ export { monthSums, type KindSum, type MonthSums } from "./month-sums.ts";
 export { listMonths, type MonthList, type MonthSummary } from "./month-overview.ts";
 export { monthDetail, type MonthDetail, type MonthSessionRow } from "./month-detail.ts";
 export {
-  formatDay,
+  ESTIMATE_MARK,
   formatMonth,
   formatMonthTitle,
   SESSION_KIND_IN_TEXT,
@@ -113,6 +132,7 @@ export { statement, type Statement } from "./statement.ts";
 export {
   formatCost,
   formatDateTime,
+  formatDay,
   formatDecimal,
   formatKwh,
   formatPower,

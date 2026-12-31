@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadDocument, restoreBackup, type CommandContext, type Doc } from "./index.ts";
+import { loadDocument, monthSums, restoreBackup, type CommandContext, type Doc } from "./index.ts";
 
 function testContext(): CommandContext {
   let counter = 0;
@@ -65,13 +65,13 @@ function loaded(raw: unknown): Doc {
   return result.doc;
 }
 
-describe("migrating a v1 document to v3 (spec cases 20, 34)", () => {
+describe("migrating a v1 document to v4 (spec cases 20, 34, 59)", () => {
   it("turns every Session into a Home Session without carId, values unchanged; drops Cars and Payments (whole chain)", () => {
     expect(loaded(v1)).toEqual({
       format: "car-battery-pricing",
-      schemaVersion: 3,
+      schemaVersion: 4,
       savedAt: "2026-12-01T07:00:00.000Z",
-      settings: { price: 4.03, battery: { cap: 52, loss: 10.5 } },
+      settings: { price: 4.03, battery: { cap: 52, loss: 10.5 }, plans: {}, priceLists: [] },
       sessions: [
         {
           id: "s-1",
@@ -126,7 +126,7 @@ describe("migrating a v1 document to v3 (spec cases 20, 34)", () => {
   it("takes the Battery from the first Car when nothing was logged", () => {
     const doc = loaded({ ...v1, cars: [...v1.cars].reverse(), sessions: [], payments: [] });
 
-    expect(doc.settings).toEqual({ price: 4.03, battery: { cap: 52, loss: 10.5 } });
+    expect(doc.settings).toEqual({ price: 4.03, battery: { cap: 52, loss: 10.5 }, plans: {}, priceLists: [] });
     expect(doc.sessions).toEqual([]);
   });
 
@@ -209,18 +209,19 @@ const v2 = {
   ],
 };
 
-describe("migrating a v2 document to v3 (spec case 34)", () => {
-  it("gives every Public Session an empty Place and Operator and no Rated power; Home Sessions untouched", () => {
+describe("migrating a v2 document to v4 (spec cases 34, 59)", () => {
+  it("gives every Public Session empty details and no Estimate; Home Sessions untouched (whole chain)", () => {
     const [pctHome, publicSession, kwhHome, freePublic] = v2.sessions;
 
     expect(loaded(v2)).toEqual({
       ...v2,
-      schemaVersion: 3,
+      schemaVersion: 4,
+      settings: { ...v2.settings, plans: {}, priceLists: [] },
       sessions: [
         pctHome,
-        { ...publicSession, place: "", operator: "", power: null },
+        { ...publicSession, place: "", operator: "", power: null, duration: null, idle: null, pricing: null, estimate: false },
         kwhHome,
-        { ...freePublic, place: "", operator: "", power: null },
+        { ...freePublic, place: "", operator: "", power: null, duration: null, idle: null, pricing: null, estimate: false },
       ],
     });
   });
@@ -242,5 +243,59 @@ describe("migrating a v2 document to v3 (spec case 34)", () => {
     const result = restoreBackup(loaded({ ...v2, sessions: [] }), { text: JSON.stringify(v2) }, testContext());
 
     expect(result).toEqual({ ok: true, doc: loaded(v2) });
+  });
+});
+
+/** A v3 document as stored by the v3 app: Public Sessions with their details. */
+const v3 = {
+  ...v2,
+  schemaVersion: 3,
+  sessions: [
+    v2.sessions[0],
+    { ...v2.sessions[1], place: "Humpolec, Shell u D1", operator: "PRE", power: 150 },
+    v2.sessions[2],
+    { ...v2.sessions[3], place: "", operator: "", power: null },
+  ],
+};
+
+describe("migrating a v3 document to v4 (spec case 59)", () => {
+  it("adds the empty new fields to Public Sessions and Settings, everything else unchanged", () => {
+    const [pctHome, publicSession, kwhHome, freePublic] = v3.sessions;
+    const added = { duration: null, idle: null, pricing: null, estimate: false };
+
+    expect(loaded(v3)).toEqual({
+      ...v3,
+      schemaVersion: 4,
+      settings: { price: 4.03, battery: { cap: 77, loss: 12 }, plans: {}, priceLists: [] },
+      sessions: [pctHome, { ...publicSession, ...added }, kwhHome, { ...freePublic, ...added }],
+    });
+  });
+
+  it("keeps the month sums", () => {
+    const sums = monthSums(loaded(v3), "2026-11");
+
+    // Home 51.74 × 4.03 + 12.5 × 4.5, Public 364.8 + 0.
+    expect(sums.home.cost).toBeCloseTo(264.7622, 10);
+    expect(sums.public).toEqual({ kwh: 58.4, cost: 364.8 });
+    expect(sums.total).toBeCloseTo(629.5622, 10);
+  });
+
+  it.each([
+    ["sessions that aren't a list", { ...v3, sessions: {} }],
+    ["a Session that isn't an object", { ...v3, sessions: ["s-1"] }],
+    ["a Public Session without an Operator", { ...v3, sessions: [{ ...v3.sessions[1], operator: undefined }] }],
+    ["no settings", { ...v3, settings: undefined }],
+  ])("rejects a v3 document with %s as damaged", (_case, damaged) => {
+    expect(loadDocument(JSON.stringify(damaged), testContext())).toEqual({
+      ok: false,
+      reason: "invalid-data",
+      message: "Data jsou poškozená.",
+    });
+  });
+
+  it("restores a v3 Backup file, migrated", () => {
+    const result = restoreBackup(loaded({ ...v3, sessions: [] }), { text: JSON.stringify(v3) }, testContext());
+
+    expect(result).toEqual({ ok: true, doc: loaded(v3) });
   });
 });

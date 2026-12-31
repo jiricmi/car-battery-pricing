@@ -1,16 +1,18 @@
 // Reading a Receipt (docs/spec.md §4): from lines of text with boxes to a
-// Public Session's six fields, each a value or the reason it's empty. An
+// Public Session's fields, each a value or the reason it's empty. An
 // empty field beats a wrong one: when equal evidence differs, nothing is
 // picked.
 import { localDate } from "../dates.ts";
 import type { Doc } from "../doc.ts";
+import type { CurrentKind } from "../estimate.ts";
 import { round2 } from "../money.ts";
 import { builtInOperatorAtStart } from "../operators.ts";
 import { earlierPlace } from "../places.ts";
 import { evseOperators } from "./evse-id.ts";
-import { hasKeyword, plainText } from "./keywords.ts";
+import { AVERAGE_SIGN, DURATION, hasKeyword, plainText } from "./keywords.ts";
 import { labelOf, meaningOf, pageRows, type Cell, type ReceiptText } from "./layout.ts";
 import { datesIn, daysBetween, hasDay } from "./receipt-dates.ts";
+import { findDuration } from "./receipt-duration.ts";
 import { numbersIn, type ReceiptNumber } from "./receipt-numbers.ts";
 import { findPlace } from "./receipt-place.ts";
 
@@ -30,6 +32,8 @@ export type ReceiptFields = {
   date: Found<string>;
   /** As on the Receipt, not rounded. */
   publicKwh: Found<number>;
+  /** Whole seconds. */
+  duration: Found<number>;
   /** CZK; 0 = free charging. */
   amount: Found<number>;
   place: Found<string>;
@@ -41,10 +45,11 @@ export type ReceiptFields = {
 export type ReceiptField = keyof ReceiptFields;
 
 /** All of them, in the order of the form. */
-export const RECEIPT_FIELDS: readonly ReceiptField[] = ["date", "publicKwh", "amount", "place", "operator", "power"];
+export const RECEIPT_FIELDS: readonly ReceiptField[] = ["date", "publicKwh", "duration", "amount", "place", "operator", "power"];
 
 export type ReceiptReading =
-  | { outcome: "read"; fields: ReceiptFields }
+  /** `current`: AC or DC, only to pick the Price band; `null` = not shown, or both are. */
+  | { outcome: "read"; fields: ReceiptFields; current: CurrentKind | null }
   /** No kWh, amount or date. */
   | { outcome: "nothing" }
   /** Two or more rows with both a date and kWh. */
@@ -72,10 +77,11 @@ const DATE_GOOD = ["plneni", "nabijeni", "date"];
 const DATE_BAD = ["vystaven", "platby", "payment", "issue", "issued", "invoice", "tisk", "printed", "konec", "ukonc", "end"];
 /** When to pay by or how long something is valid: never the day of charging. */
 const DATE_NEVER = ["splatn", "due", "uhrad do", "zaplat do", "pay by", "platnost", "platne do", "valid until", "expir"];
-const DURATION = ["doba", "trvani", "duration"];
 const POWER_GOOD = ["typ 2", "typ2", "type 2", "type2", "ccs", "ccs2", "chademo", "ac", "dc", "vykon stanice"];
 const POWER_BAD = ["prumer", "spick", "average", "avg", "peak", "dosazen", "max", "maximal", "maximum", "rychlost", "speed"];
-const AVERAGE_SIGN = /[ø⌀∅]|\bprum\b/;
+/** What a line about the charger has besides AC / DC. */
+const CHARGER = ["typ", "type", "ccs", "ccs2", "chademo", "konektor", "connector", "nabijeni", "dobijeni", "charging", "proud", "vykon", "power"];
+const CAR = ["vozidl", "vehicle", "baterie", "battery"];
 
 /** More than any car takes: a lost decimal point. */
 const MAX_KWH = 200;
@@ -101,12 +107,13 @@ export function readReceipt(doc: Doc, receipt: ReceiptText, now: Date): ReceiptR
   const fields: ReceiptFields = {
     date,
     publicKwh,
+    duration: findDuration(cells),
     amount,
     place: place === null ? empty("missing") : { value: place },
     operator: findOperator(cells, place),
     power: findPower(cells),
   };
-  return { outcome: "read", fields };
+  return { outcome: "read", fields, current: findCurrent(cells) };
 }
 
 function empty(reason: EmptyReason): { value: null; reason: EmptyReason } {
@@ -338,4 +345,18 @@ function findPower(cells: Cell[]): Found<number> {
       .map(({ value }): Candidate<number> => ({ value, score: 1 }));
   });
   return best(powers, 1);
+}
+
+/** AC or DC in a line about the charger, not in a name or a number ("Motel AC", "DC-1234"). */
+function findCurrent(cells: Cell[]): CurrentKind | null {
+  const kinds = new Set(
+    cells.flatMap((cell) => {
+      const meaning = meaningOf(cell);
+      const aboutCharger = /^(ac|dc)$/.test(cell.plain) || /\d\s*kw(?!\s?h)/.test(cell.plain) || hasKeyword(meaning, CHARGER);
+      if (!aboutCharger || hasKeyword(meaning, CAR)) return [];
+      return [...cell.plain.matchAll(/(?<![a-z0-9])(ac|dc)(?![a-z0-9]|[-_][a-z0-9])/g)].map(([kind]) => (kind === "ac" ? "AC" : "DC"));
+    }),
+  );
+  const [kind = null] = kinds;
+  return kinds.size > 1 ? null : kind;
 }

@@ -1,7 +1,7 @@
-// Czech display of months, days, Session modes, inputs and costs
+// Czech display of months, Session modes, inputs and costs
 // (docs/spec.md §2, §5.2).
 import type { HomeSession, Session, SessionKind, SessionMode } from "./doc.ts";
-import { formatCost, formatTyped } from "./format.ts";
+import { formatCost, formatEstimate, formatTyped } from "./format.ts";
 import { sessionCost } from "./session-calc.ts";
 
 const MONTH_NAMES = [
@@ -29,12 +29,6 @@ export function formatMonth(month: string): string {
 export function formatMonthTitle(month: string): string {
   const name = formatMonth(month);
   return name.charAt(0).toUpperCase() + name.slice(1);
-}
-
-/** "2026-12-05" → "5. 12. 2026". */
-export function formatDay(date: string): string {
-  const [year, month, day] = date.split("-");
-  return `${Number(day)}. ${Number(month)}. ${year}`;
 }
 
 /** The Session modes in the order of the mode switch, with their labels. */
@@ -78,6 +72,18 @@ export function formatSessionInputs(session: HomeSession): string {
 /** A Session cost for display: "208,51 Kč", or "zdarma" for a free Public Session. */
 export function formatSessionCost(session: Session): string {
   return session.kind === "public" ? formatAmount(session.amount) : formatCost(sessionCost(session));
+}
+
+/** A Session cost with the mark of an Estimate: "≈ 545,60 Kč", otherwise as `formatSessionCost`. */
+export function formatMarkedCost(session: Session): string {
+  return isEstimate(session) ? formatEstimate(sessionCost(session)) : formatSessionCost(session);
+}
+
+/** The word that marks an Estimate next to its amount. */
+export const ESTIMATE_MARK = "odhad";
+
+export function isEstimate(session: Session): boolean {
+  return session.kind === "public" && session.estimate;
 }
 
 /** A Public amount for display: "494,95 Kč", 0 → "zdarma". */

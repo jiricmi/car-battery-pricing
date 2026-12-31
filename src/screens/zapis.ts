@@ -1,9 +1,11 @@
 import "./zapis/zapis.css";
 import {
+  bandCards,
   currentMonth,
   formatCost,
   formatKwh,
   formatUpTo2Decimals,
+  idleField,
   localDate,
   loggedToast,
   logPreview,
@@ -21,7 +23,9 @@ import { h } from "../app/dom.ts";
 import { field } from "../app/field.ts";
 import type { ScreenContext, TabScreen } from "../app/screen.ts";
 import { showToast } from "../app/toast.ts";
-import { publicDetailsView } from "./public-details.ts";
+import { bandCardsView, estimateMark } from "./band-cards.ts";
+import { idleFieldView } from "./idle-field.ts";
+import { besideKwh, publicDetailsView } from "./public-details.ts";
 import { MODE_FIELDS, PUBLIC_FIELDS, type ModeField, type PublicField } from "./session-modes.ts";
 import { sessionSwitches } from "./session-switches.ts";
 import { firstRunCard } from "./zapis/first-run.ts";
@@ -88,6 +92,14 @@ function logForm(ctx: ScreenContext): HTMLElement {
     onChange: (details) => edit({ details }),
     notes,
   });
+  const cards = bandCardsView({
+    onPick: (band) => {
+      edit({ band });
+      showValues();
+    },
+    onDuration: (duration) => edit({ details: { ...draft().details, duration } }),
+  });
+  const idle = idleFieldView("zapis", (typed) => edit({ idle: typed }));
   const batteryLine = batteryInfo(ctx);
   const preview = h("p", { class: "zapis__preview", "aria-live": "polite" });
   const error = h("p", { class: "field__error zapis__error", "aria-live": "polite" });
@@ -147,8 +159,12 @@ function logForm(ctx: ScreenContext): HTMLElement {
     kindFields.replaceChildren(
       ...(home
         ? MODE_FIELDS[mode].map(homeField)
-        : publicInputs.map(({ element }) => element)),
+        : publicInputs.map(({ name, element }) =>
+            name === "publicKwh" ? besideKwh(element, publicDetails.duration) : element,
+          )),
     );
+    kindFields.classList.toggle("zapis__mode-fields--public", !home);
+    if (!home) kindFields.children[0]!.after(cards.element, idle.element);
     receipt.element.hidden = home;
     publicDetails.element.hidden = home;
     batteryLine.hidden = !home || mode !== "pct";
@@ -172,7 +188,9 @@ function logForm(ctx: ScreenContext): HTMLElement {
     receipt.show(Object.keys(current.receiptNotes).length > 0);
     const result = logPreview(doc, current, ctx.app.context());
     submit.disabled = logging || !result.canLog;
-    preview.textContent = result.text;
+    cards.show(bandCards(doc, current));
+    idle.show(idleField(doc, current), current.idle ?? "");
+    preview.replaceChildren(result.text, ...(result.estimate ? [" ", estimateMark()] : []));
     error.textContent = result.error;
   }
 
@@ -183,8 +201,8 @@ function logForm(ctx: ScreenContext): HTMLElement {
     switches.modeSwitch,
     receipt.element,
     field("zapis-date", "Datum", date, notes.date.element),
-    kindFields,
     publicDetails.element,
+    kindFields,
     batteryLine,
     field("zapis-note", "Poznámka", note),
     preview,

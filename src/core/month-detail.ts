@@ -1,8 +1,8 @@
 // The month detail of Měsíce (docs/spec.md §5.2): its Sessions as display
 // rows and its totals.
 import type { Doc, Session, SessionKind } from "./doc.ts";
-import { formatKwh, formatPower, formatPricePerKwh } from "./format.ts";
-import { formatDay, formatSessionCost, formatSessionInputs, SESSION_KIND_IN_TEXT } from "./month-format.ts";
+import { formatDay, formatKwh, formatPower, formatPricePerKwh } from "./format.ts";
+import { ESTIMATE_MARK, formatMarkedCost, formatSessionInputs, SESSION_KIND_IN_TEXT } from "./month-format.ts";
 import { monthSums, type MonthSums } from "./month-sums.ts";
 import { sessionsInMonth } from "./months.ts";
 import { effectivePrice, sessionCost } from "./session-calc.ts";
@@ -22,12 +22,13 @@ export type MonthSessionRow = {
    * The detail line: Home "20 → 80 % · 51,74 kWh · 4,03 Kč/kWh" (meter
    * readings, or just kWh and price in kwh mode); Public "38,40 kWh ·
    * 9,50 Kč/kWh · Shell · 150 kW", without the price when free and
-   * without the Operator or Rated power when not filled in.
+   * without the Operator or Rated power when not filled in; an Estimate
+   * ends with "odhad".
    */
   detail: string;
   /** Session cost, unrounded. */
   cost: number;
-  /** "208,51 Kč", or "zdarma" for a free Public Session. */
+  /** "208,51 Kč", "≈ 545,60 Kč" for an Estimate, "zdarma" for a free Public Session. */
   costText: string;
   note: string;
   /** Edited after logging ("upraveno"). */
@@ -72,7 +73,7 @@ function sessionRow(session: Session): MonthSessionRow {
     kind: session.kind,
     detail: detailLine(session),
     cost: sessionCost(session),
-    costText: formatSessionCost(session),
+    costText: formatMarkedCost(session),
     note: session.note,
     edited: session.updated !== undefined,
     session,
@@ -93,6 +94,7 @@ function detailLine(session: Session): string {
       effective === null ? "" : formatPricePerKwh(effective),
       session.operator,
       session.power === null ? "" : formatPower(session.power),
+      session.estimate ? ESTIMATE_MARK : "",
     );
   }
   return joinDetail(formatSessionInputs(session), formatKwh(session.kwh), formatPricePerKwh(session.price));
