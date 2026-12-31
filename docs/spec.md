@@ -420,7 +420,7 @@ Only on Veřejně in Zápis, not in the Session editor. Values are read by the r
     - `Částka z faktury (Kč)`, which replaces the Estimate on save;
     - **`Odhad sedí`**, which confirms it on `Uložit`. It is a toggle: it clears an amount typed in `Částka z faktury (Kč)`, and is off again once anything the amount comes from changes.
     - Changing the kWh, Duration or Idle amount recalculates from the stored `pricing`. Changing the Operator, Rated power or date takes the Price list valid on that date and selects the band again, as in Zápis; with no fit none is selected and the user taps one. Picking another band takes the Price list valid on the date too.
-    - The band cards are the same as in Zápis. When the valid Price list no longer has the terms in `pricing`, the Estimate's band shows them marked `podle zápisu`, titled `Pásmo: ceník PRE START, podle zápisu`.
+    - The band cards are the same as in Zápis. When the valid Price list no longer has the terms in `pricing`, the Estimate's band shows them marked `podle zápisu`. The title names the valid Price list, as the other cards carry its terms; without one it is `Pásmo: ceník PRE START, podle zápisu`.
   - Public, a confirmed Estimate looks like an entered amount. It keeps `pricing` and `idle` until the user changes the amount, which sets both to `null`. Changing anything else never recalculates the amount.
 - Card 2 `Platilo při zápisu`: price per kWh; in pct mode also capacity and losses. Home only, always visible and editable. Not filled from current Nastavení except by the prefill rules below.
 - Prefill rules:
@@ -432,7 +432,7 @@ Only on Veřejně in Zápis, not in the Session editor. Values are read by the r
 - Changing only Place / Operator / Rated power / Duration, or confirming an Estimate, is a change: Uložit enabled, `updated` set on save. The sticky panel and the save toast show cost only, so unless an Estimate is recalculated they behave as for any cost-neutral edit.
 - "Smazat nabíjení": two-step.
 - Sticky bottom panel, live while typing:
-  - Line 1 (bold): `Nabíjení: 208,51 → 243,29 Kč (60,37 kWh)`; on a kind change `Nabíjení: Doma 208,51 Kč → Veřejně 494,95 Kč (51,74 kWh)`.
+  - Line 1 (bold): `Nabíjení: 208,51 → 243,29 Kč (60,37 kWh)`; on a kind change `Nabíjení: Doma 208,51 Kč → Veřejně 494,95 Kč (51,74 kWh)`. An Estimate is marked, on its side only: `Nabíjení: ≈ 545,60 Kč odhad → 512,30 Kč (38,40 kWh)`.
   - One line per touched month: month name, only the kinds whose sum changes, then always Celkem: `Prosinec 2026 Doma 600,00 → 391,49 Kč · Veřejně 364,80 → 859,75 Kč · Celkem 964,80 → 1 251,24 Kč`.
   - A date move to another month gives both months a line (old month first).
 - After saving: sets `updated`, returns to the month detail, toast `Uloženo · Prosinec 2026: Celkem 964,80 → 1 251,24 Kč` (month move: both months, comma separated).

@@ -76,7 +76,7 @@ describe("confirming an Estimate", () => {
     expect(saved(doc, confirmed)).toMatchObject({ amount: 585.6, idle: 40, pricing: { band: "UFC" }, estimate: false });
     expect(sessionEditImpact(doc, editSessionInput(confirmed), testContext())).toMatchObject({
       ok: true,
-      session: "Nabíjení: 545,60 → 585,60 Kč (38,40 kWh)",
+      session: "Nabíjení: ≈ 545,60 Kč odhad → 585,60 Kč (38,40 kWh)",
     });
   });
 
@@ -192,7 +192,7 @@ describe("the Price bands in the Session editor", () => {
     const changed = repriced(doc);
 
     expect(bandCards(changed, draft)).toEqual({
-      title: "Pásmo: ceník PRE START, podle zápisu",
+      title: "Pásmo: ceník PRE START, platí od 1. 12. 2025",
       cards: [
         {
           band: "UFC",
@@ -220,6 +220,18 @@ describe("the Price bands in the Session editor", () => {
     ]);
     const withoutList = { ...doc, settings: { ...doc.settings, plans: { PRE: "ZRUŠENÝ" } } };
     expect(bandCards(withoutList, draft)).toMatchObject({ title: "Pásmo: ceník PRE START, podle zápisu", cards: [{ band: "AC", selected: true }] });
+  });
+
+  it("are titled by the valid Price list after a Plan change, the Estimate's own card marked", () => {
+    const { doc, draft } = logged();
+
+    const cards = bandCards(withPlan(doc, "GOLD"), draft)!;
+    expect(cards.title).toBe("Pásmo: ceník PRE GOLD, platí od 1. 12. 2025");
+    expect(cards.cards.map(({ terms, selected }) => [terms, selected])).toEqual([
+      ["7 Kč/kWh · 180 min zdarma, pak 0,50 Kč/min", false],
+      ["10 Kč/kWh · 60 min zdarma, pak 1 Kč/min", false],
+      ["14 Kč/kWh · 30 min zdarma, pak 2 Kč/min · podle zápisu", true],
+    ]);
   });
 
   it("each show what saving with them would store", () => {

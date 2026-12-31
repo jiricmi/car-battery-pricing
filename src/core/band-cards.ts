@@ -82,7 +82,7 @@ export function bandCards(doc: Doc, draft: PublicForm): BandCards | null {
   if (needsDuration) hint = missingDurationText(chosen!);
   else if (chosen === null && !entered) hint = PICK_BAND;
   return {
-    title: list === null || chosen?.own ? `Pásmo: ceník ${own!.priceList}, ${OWN_TERMS}` : title(list),
+    title: list ? title(list) : `Pásmo: ceník ${own!.priceList}, ${OWN_TERMS}`,
     cards: bands.map((band) => card(band, band.name === chosen?.name, charged)),
     hint,
     freeMinutes:
