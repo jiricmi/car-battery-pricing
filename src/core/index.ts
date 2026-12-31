@@ -121,7 +121,7 @@ export { currentMonth, localDate } from "./dates.ts";
 export { sessionMonth, sessionsInMonth } from "./months.ts";
 
 // Měsíce: month list and month detail
-export { monthSums, type KindSum, type MonthSums } from "./month-sums.ts";
+export { monthSplit, monthSums, type KindSum, type MonthSums } from "./month-sums.ts";
 export { listMonths, type MonthList, type MonthSummary } from "./month-overview.ts";
 export { monthDetail, type MonthDetail, type MonthSessionRow } from "./month-detail.ts";
 export {
