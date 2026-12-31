@@ -140,6 +140,9 @@ export { statement, type Statement } from "./statement.ts";
 // Cell bar
 export { barCells, type BarSegment, type CellLook } from "./cell-bar.ts";
 
+// Charging intro
+export { playsIntro, type AppStart, type LastIntro } from "./intro.ts";
+
 // Numbers and money
 export {
   formatCost,

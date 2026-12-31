@@ -1,0 +1,144 @@
+/* The charging intro (intro.ts), above everything, the toasts included. */
+.intro {
+  /* The heads of the lights and the sparks: brighter than the green. */
+  --intro-bright: color-mix(in srgb, var(--home) 55%, var(--bg));
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  touch-action: none;
+  contain: strict;
+}
+
+@media (prefers-color-scheme: dark) {
+  .intro {
+    --intro-bright: var(--text);
+  }
+}
+
+.intro__cover,
+.intro__room {
+  position: absolute;
+  inset: 0;
+}
+
+.intro__cover {
+  background: var(--bg);
+}
+
+/* The light the charge throws around. */
+.intro__room {
+  background: radial-gradient(
+    circle 95vw,
+    color-mix(in srgb, var(--home) 50%, transparent),
+    color-mix(in srgb, var(--home) 13%, transparent) 45%,
+    transparent
+  );
+  opacity: 0;
+}
+
+/* The icon's 108 × 108 canvas in the middle of the screen, 288 px large. */
+.intro__mark {
+  position: absolute;
+  top: calc(50% - 54px);
+  left: calc(50% - 54px);
+  width: 108px;
+  height: 108px;
+  transform: scale(calc(288 / 108));
+}
+
+.intro__shape,
+.intro__outline {
+  position: absolute;
+  inset: 0;
+}
+
+/* Clipped to N by intro.ts. */
+.intro__level {
+  position: absolute;
+  top: 0;
+  left: 30px;
+  width: 48px;
+  height: 56px;
+  overflow: hidden;
+  transform: translateY(79.5px);
+}
+
+.intro__wave,
+.intro__sparks {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.intro__wave {
+  width: 98px;
+  height: 56px;
+  fill: var(--home);
+}
+
+.intro__sparks {
+  width: 48px;
+  height: 80px;
+  fill: var(--intro-bright);
+}
+
+.intro__outline {
+  overflow: visible;
+  fill: none;
+}
+
+.intro__line {
+  stroke: var(--home);
+  stroke-width: 1.1;
+}
+
+.intro__head {
+  stroke: var(--intro-bright);
+  stroke-width: 2;
+}
+
+/* Instead of a blur, which is slow in the WebView. */
+.intro__glow {
+  stroke: var(--home);
+  stroke-width: 4;
+  stroke-opacity: 0.2;
+}
+
+.intro__glow--head {
+  stroke: var(--intro-bright);
+  stroke-width: 6;
+}
+
+.intro__percent {
+  position: absolute;
+  top: calc(50% + 82px);
+  width: 100%;
+  font-family: var(--font-condensed);
+  font-size: var(--type-34);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  opacity: 0;
+}
+
+.intro__display {
+  position: absolute;
+  transform-origin: 0 0;
+}
+
+.intro__fill,
+.intro__n {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.intro__fill {
+  background: var(--home);
+}
+
+.intro__n {
+  fill: var(--home);
+}

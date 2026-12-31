@@ -194,10 +194,14 @@ adb install -r android/app/build/outputs/apk/release/app-release.apk
 
 The icon is a vector-only adaptive icon (minSdk 26, so no PNG launcher icons). Hand-written sources under `android/app/src/main/res/`, nothing generated:
 
-- `drawable/ic_launcher_foreground.xml`: battery with lightning bolt, white. Also used as the themed-icon (monochrome) layer on Android 13+, tinted by the system
-- `values/ic_launcher_background.xml`: background colour `ic_launcher_background`, matching `--accent` (light) in `src/style.css`
+- `drawable/ic_launcher_foreground.xml`: one bold N whose diagonal has the kink of a lightning bolt, scaled to 0.86, `#04170a`. Also used as the themed-icon (monochrome) layer on Android 13+, tinted by the system
+- `values/ic_launcher_background.xml`: background colour `ic_launcher_background`, `#52cf72`, the same in light and dark
 - `mipmap-anydpi-v26/ic_launcher.xml` and `ic_launcher_round.xml`: wire the layers together
 
 The vectors use a 108 dp canvas. Launchers mask it to various shapes, so only the centred 66 dp safe zone (circle of radius 33 around 54,54) is always visible: keep the motif inside it.
 
-Splash: the launch theme (`AppTheme.NoActionBarLaunch` in `values/styles.xml`) uses colour `splash_background`, defined in `values/splash_background.xml` (light) and `values-night/splash_background.xml` (dark), matching `--bg` in `src/style.css`. On Android 12+ the theme explicitly sets the launcher icon (`windowSplashScreenAnimatedIcon`), shown on that colour; Android 8–11 shows the plain colour.
+The charging intro draws the same N; its outline is in `src/app/intro.ts`, so change both.
+
+Splash: only the app's background colour. The launch theme (`AppTheme.NoActionBarLaunch` in `values/styles.xml`) uses colour `splash_background`, defined in `values/splash_background.xml` (light) and `values-night/splash_background.xml` (dark), matching `--bg` in `src/style.css`. On Android 12+ the theme sets an empty icon (`drawable/splash_icon_empty.xml`), as the system would show the launcher icon; Android 8–11 shows the plain colour. The window and the WebView (`MainActivity.java`) have the same colour until the page draws.
+
+On the first start of the day the app then plays the charging intro (`src/app/intro.ts`, when: `src/core/intro.ts`, [spec §5.6](docs/spec.md#56-launcher-icon-and-start)). The day it last played is in Preferences under `intro.lastPlayed`. To see it again in `npm run dev`, delete `CapacitorStorage.intro.lastPlayed` from the browser's localStorage; it needs at least one Session.
