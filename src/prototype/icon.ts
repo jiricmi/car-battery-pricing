@@ -15,7 +15,7 @@ const VIEWS: Record<string, string> = { home: "Plocha", splash: "Splash", app: "
 type Scheme = "dark" | "light";
 const q = new URLSearchParams(location.search);
 const from = (key: string, of: object, or: string) => (Object.hasOwn(of, q.get(key) ?? "") ? q.get(key)! : or);
-const st = { v: from("v", MARKS, "A"), ink: from("ink", INKS, "zelena"), splash: from("splash", SPLASHES, "znak"), anim: from("anim", ANIMS, "uder"), mask: from("mask", MASKS, "kruh"), view: from("view", VIEWS, "home"), themed: q.get("themed") === "1", scheme: (q.get("scheme") ?? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")) as Scheme };
+const st = { v: from("v", MARKS, "A"), ink: from("ink", INKS, "zelena"), splash: from("splash", SPLASHES, "znak"), anim: from("anim", ANIMS, "nabiti"), mask: from("mask", MASKS, "kruh"), view: from("view", VIEWS, "home"), themed: q.get("themed") === "1", scheme: (q.get("scheme") ?? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")) as Scheme };
 
 const svg = (code: string, cls = "") => { const el = h("span", { class: `svg ${cls}` }); el.innerHTML = code; return el; };
 const button = (label: string, on: boolean, tap: () => void) => { const b = h("button", { class: "o", type: "button", "aria-pressed": String(on) }, label); b.addEventListener("click", tap); return b; };
