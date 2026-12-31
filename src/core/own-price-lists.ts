@@ -1,9 +1,9 @@
 // The user's own Price lists as typed in Nastavení (docs/spec.md §5.5): the
 // form's draft and its check into the terms of each Price band.
 import { rejected } from "./command.ts";
-import { localDate, shiftDay } from "./dates.ts";
+import { isCalendarDate, localDate, shiftDay } from "./dates.ts";
 import type { Doc, PriceBand, PriceList } from "./doc.ts";
-import { formatTyped } from "./format.ts";
+import { formatDay, formatTyped } from "./format.ts";
 import { decimalPlaces, isBlank, parseDecimal } from "./parse.ts";
 import { checkPrice } from "./price-field.ts";
 import { currentPlan, findPriceList, planPriceLists, type PriceListId, type Terms } from "./price-lists.ts";
@@ -71,21 +71,58 @@ export function withTypedTerms(
   return { ok: true, bands: typed };
 }
 
+/** What is wrong with the start of a new Price list after `newest` (Czech), or `null`. */
+export function startError(newest: PriceList, validFrom: string | null): string | null {
+  if (validFrom === null || isBlank(validFrom)) return "Zadejte, od kdy ceník platí.";
+  if (!isCalendarDate(validFrom)) return "Zadejte platné datum.";
+  if (newest.validFrom !== null && validFrom <= newest.validFrom) {
+    return `Nový ceník musí začínat později než poslední (${formatDay(newest.validFrom)}).`;
+  }
+  return null;
+}
+
+/** Whether a new Price list can start on the typed day. */
+export function isPriceListStartValid({ settings }: Doc, { operator, plan, validFrom }: PriceListId): boolean {
+  const newest = planPriceLists(settings, operator, plan)[0];
+  return newest !== undefined && startError(newest, validFrom) === null;
+}
+
+/** Which of a Price band's fields are rejected, not only the first one the error names. */
+export function invalidTerms(draft: PriceBandDraft): (keyof Terms)[] {
+  const checks = {
+    pricePerKwh: checkPrice(draft.pricePerKwh),
+    freeMinutes: checkFreeMinutes(draft.freeMinutes),
+    feePerMinute: checkFee(draft.feePerMinute),
+  };
+  return (["pricePerKwh", "freeMinutes", "feePerMinute"] as const).filter((key) => !checks[key].ok);
+}
+
 function checkTerms(draft: PriceBandDraft): { ok: true; terms: Terms } | { ok: false; error: string } {
   const price = checkPrice(draft.pricePerKwh);
   if (!price.ok) return price;
+  const freeMinutes = checkFreeMinutes(draft.freeMinutes);
+  if (!freeMinutes.ok) return freeMinutes;
+  const fee = checkFee(draft.feePerMinute);
+  if (!fee.ok) return fee;
+  return { ok: true, terms: { pricePerKwh: price.price, freeMinutes: freeMinutes.value, feePerMinute: fee.value } };
+}
 
-  if (isBlank(draft.freeMinutes)) return rejected("Zadejte minuty zdarma, nebo 0.");
-  const freeMinutes = parseDecimal(draft.freeMinutes);
+type CheckedNumber = { ok: true; value: number } | { ok: false; error: string };
+
+function checkFreeMinutes(raw: string): CheckedNumber {
+  if (isBlank(raw)) return rejected("Zadejte minuty zdarma, nebo 0.");
+  const freeMinutes = parseDecimal(raw);
   if (freeMinutes === null) return rejected("Minuty zdarma musí být číslo, např. 30.");
   if (freeMinutes < 0) return rejected("Minuty zdarma nemůžou být záporné.");
   if (!Number.isInteger(freeMinutes)) return rejected("Minuty zdarma musí být celé číslo.");
+  return { ok: true, value: freeMinutes };
+}
 
-  if (isBlank(draft.feePerMinute)) return rejected("Zadejte poplatek za minutu, nebo 0.");
-  const feePerMinute = parseDecimal(draft.feePerMinute);
+function checkFee(raw: string): CheckedNumber {
+  if (isBlank(raw)) return rejected("Zadejte poplatek za minutu, nebo 0.");
+  const feePerMinute = parseDecimal(raw);
   if (feePerMinute === null) return rejected("Poplatek za minutu musí být číslo, např. 2.");
   if (feePerMinute < 0) return rejected("Poplatek za minutu nemůže být záporný.");
-  if (decimalPlaces(draft.feePerMinute) > 2) return rejected("Poplatek za minutu může mít nejvýš 2 desetinná místa.");
-
-  return { ok: true, terms: { pricePerKwh: price.price, freeMinutes, feePerMinute } };
+  if (decimalPlaces(raw) > 2) return rejected("Poplatek za minutu může mít nejvýš 2 desetinná místa.");
+  return { ok: true, value: feePerMinute };
 }

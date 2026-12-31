@@ -3,7 +3,7 @@
 import { localDate } from "./dates.ts";
 import type { Doc, PriceBand, PriceList } from "./doc.ts";
 import { formatDay, formatPriceListPrice } from "./format.ts";
-import { bandTerms, priceListName, validity } from "./price-list-format.ts";
+import { bandPrice, minuteTerms, priceListName, validity } from "./price-list-format.ts";
 import { currentPlan, knownPriceLists, ownKind, planPriceLists, validOn, type PriceListId } from "./price-lists.ts";
 
 /** One Operator with a Price list, on its current Plan. */
@@ -11,8 +11,10 @@ export type OperatorPriceListRow = {
   operator: string;
   /** "PRE START" */
   name: string;
-  /** "9 / 12 / 14 Kč/kWh · platí od 1. 12. 2025", or that no Price list is valid today. */
-  terms: string;
+  /** "9 / 12 / 14 Kč/kWh"; `null` when no Price list is valid today. */
+  prices: string | null;
+  /** "platí od 1. 12. 2025", or that no Price list is valid today. */
+  validity: string;
   /** "Nový ceník od 1. 1. 2027": the next one to come; `null` without one. */
   upcoming: string | null;
 };
@@ -28,7 +30,8 @@ export function operatorPriceListRows({ settings }: Doc, now: Date): OperatorPri
     return {
       operator,
       name: priceListName({ operator, plan: plan ?? "" }),
-      terms: current ? `${prices(current)} · ${validity(current)}` : "Dnes žádný ceník neplatí",
+      prices: current && prices(current),
+      validity: current ? validity(current) : "Dnes žádný ceník neplatí",
       upcoming: next?.validFrom ? `Nový ceník od ${formatDay(next.validFrom)}` : null,
     };
   });
@@ -46,7 +49,9 @@ export type PriceListVersion = {
   state: "platí teď" | "bude platit" | "už neplatí";
   bands: {
     name: string;
-    /** "14 Kč/kWh · 30 min zdarma, pak 2 Kč/min" */
+    /** "14 Kč/kWh" */
+    price: string;
+    /** "30 min zdarma, pak 2 Kč/min" */
     terms: string;
     /** "V noci 20:00–08:00: 10 Kč/kWh, 2 Kč/min"; `null` without a night rate. */
     night: string | null;
@@ -90,7 +95,12 @@ export function operatorPage({ settings }: Doc, operator: string, now: Date): Op
         mark: own && OWN_MARKS[own],
         validity: validity(list),
         state: list === valid ? "platí teď" : isUpcoming(list, today) ? "bude platit" : "už neplatí",
-        bands: list.bands.map((band) => ({ name: band.name, terms: bandTerms(band), night: nightTerms(band) })),
+        bands: list.bands.map((band) => ({
+          name: band.name,
+          price: bandPrice(band),
+          terms: minuteTerms(band),
+          night: nightTerms(band),
+        })),
       };
     }),
   };
