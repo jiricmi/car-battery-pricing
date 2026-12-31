@@ -1,15 +1,16 @@
 // The live preview in the display of Zápis (docs/spec.md §5.1): what logging
-// the draft as typed would store, and whether it can be logged yet.
+// the draft as typed would store, and whether it can be logged yet. The
+// Session editor's (session-edit-preview.ts) is put together from the same parts.
 import { logSession, type LogSessionInput } from "./commands/log-session.ts";
 import { minutesBar, type MinutesBar } from "./band-cards.ts";
 import type { CommandContext } from "./context.ts";
 import { pastDateError } from "./dates.ts";
-import type { Doc, Session } from "./doc.ts";
+import type { Doc, PublicSession, Session } from "./doc.ts";
 import { checkDuration } from "./duration.ts";
 import { checkIdle } from "./estimate.ts";
 import { formatKwh } from "./format.ts";
 import { ESTIMATE_MARK, formatMarkedCost, isEstimate, SESSION_KIND_IN_TEXT } from "./month-format.ts";
-import { isBlank } from "./parse.ts";
+import { isBlank, parseDecimal } from "./parse.ts";
 import { checkRatedPower } from "./public-details.ts";
 import {
   calculatePublic,
@@ -21,6 +22,7 @@ import {
   homeInputsProblem,
   PRICE_NOT_SET,
   type HomeField,
+  type PricingSnapshot,
 } from "./session-calc.ts";
 import { draftInputs, homeDraftInputs, publicDraftInputs, type SessionModeDraft } from "./session-draft.ts";
 
@@ -51,7 +53,7 @@ export type SessionPreview = {
   invalid: PreviewField[];
 };
 
-export type PreviewField = "date" | HomeField | "publicKwh" | "amount" | "power" | "duration" | "idle";
+export type PreviewField = "date" | HomeField | "publicKwh" | "amount" | "power" | "duration" | "idle" | "price" | "cap" | "loss";
 
 export type LogPreview = SessionPreview & {
   /** "Zapsat nabíjení" is enabled. */
@@ -68,28 +70,39 @@ export function logPreview(doc: Doc, draft: LogDraft, ctx: CommandContext): LogP
   // Whether it can be logged and why not is what `logSession` says.
   const dryRun = logSession(doc, logSessionInput(draft), ctx);
   const needsPrice = draft.kind === "home" && doc.settings.price === null;
-  const wrongDate = draft.date !== "" && pastDateError(draft.date, ctx.now) !== null;
   return {
     canLog: dryRun.ok,
     problem: dryRun.ok ? null : needsPrice ? PRICE_NOT_SET : dryRun.error,
-    invalid: [...(wrongDate ? (["date"] as const) : []), ...invalidInputs(draft)],
+    invalid: [...(isWrongDate(draft.date, ctx) ? (["date"] as const) : []), ...invalidInputs(draft)],
     minutes: minutesBar(doc, draft),
-    ...(draft.kind === "public" ? publicValues(doc, draft) : homeValues(doc, draft)),
+    ...(draft.kind === "public" ? publicValues(doc, draft) : homeValues(draft, currentSnapshot(doc.settings))),
   };
+}
+
+/** The date is there and can't be logged. */
+export function isWrongDate(date: string, ctx: CommandContext): boolean {
+  return date !== "" && pastDateError(date, ctx.now) !== null;
 }
 
 type Values = Pick<SessionPreview, "kwh" | "price" | "cost" | "estimate" | "battery">;
 
-function homeValues(doc: Doc, draft: LogDraft): Values {
-  const calc = calculateSession(homeDraftInputs(draft), currentSnapshot(doc.settings));
-  const battery = draft.mode === "pct" ? { before: null, after: null } : null;
-  if (!calc.ok) return { kwh: calc.kwh ?? null, price: null, cost: null, estimate: false, battery };
-  const { kwh, price, cost, fields } = calc;
-  return { kwh, price, cost, estimate: false, battery: fields.mode === "pct" ? { before: fields.p1, after: fields.p2 } : null };
+/** A Home draft priced and converted with `snapshot`. */
+export function homeValues(draft: SessionModeDraft, snapshot: PricingSnapshot): Values {
+  const inputs = homeDraftInputs(draft);
+  const calc = calculateSession(inputs, snapshot);
+  const values = calc.ok ? { kwh: calc.kwh, price: calc.price, cost: calc.cost } : { kwh: calc.kwh ?? null, price: null, cost: null };
+  if (inputs.mode !== "pct") return { ...values, estimate: false, battery: null };
+  const valid = homeInputsProblem(inputs) === null;
+  return {
+    ...values,
+    estimate: false,
+    battery: { before: valid ? parseDecimal(inputs.p1) : null, after: valid ? parseDecimal(inputs.p2) : null },
+  };
 }
 
-function publicValues(doc: Doc, draft: LogDraft): Values {
-  const calc = calculatePublic(doc.settings, draft.date, publicDraftInputs(draft));
+/** A Public draft; `edited` is the Public Session being edited, if any. */
+export function publicValues(doc: Doc, draft: SessionModeDraft & { date: string }, edited?: PublicSession): Values {
+  const calc = calculatePublic(doc.settings, draft.date, publicDraftInputs(draft), edited);
   if (!calc.ok) return { kwh: null, price: null, cost: null, estimate: false, battery: null };
   const { kwh, amount, estimate } = calc;
   return { kwh, price: effectivePrice(kwh, amount), cost: amount, estimate, battery: null };

@@ -56,12 +56,13 @@
   --inset-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
   --inset-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
   --inset-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --page-header-height: 56px;
   /* --bottom-bar-height: height of the tab bar or the dock, set by bottom-bar.ts. */
 
   /* --pinned-height: height of what is pinned under the status bar, set by pinned.ts. */
 
   /* What gets focus isn't left under the header, the pinned display or the bottom bar. */
-  scroll-padding: calc(var(--inset-top) + max(56px, var(--pinned-height, 0px)) + 16px) 0 calc(var(--bottom-bar-height, 0px) + 16px);
+  scroll-padding: calc(var(--inset-top) + max(var(--page-header-height), var(--pinned-height, 0px)) + 16px) 0 calc(var(--bottom-bar-height, 0px) + 16px);
 
   font-family: var(--font-text);
   font-size: var(--type-16);

@@ -1,21 +1,67 @@
-/* Session editor: full screen, with the before → after lines in the dock. */
+/* Session editor: full screen, the display pinned under the header, what saving does in the dock. */
+.session-editor .pinned {
+  top: calc(var(--inset-top) + var(--page-header-height));
+}
+
+/* What gets focus isn't left under the header and the display together. */
+:root:has(.session-editor) {
+  scroll-padding-top: calc(var(--inset-top) + var(--page-header-height) + var(--pinned-height, 0px) + 16px);
+}
+
+/* The active kind's part of the form, as in Zápis. */
 .session-editor__fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  align-items: end;
-  gap: var(--space-16) var(--space-12);
-}
-
-/* Public: one under another, only Nabito and Doba share a row. */
-.session-editor__fields--public {
   grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-20);
 }
 
-.session-editor__impact {
+/* Side by side as they fit. */
+.session-editor__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  align-items: end;
+  gap: var(--space-20) var(--space-16);
+}
+
+/* Something with a note right under it. */
+.session-editor__noted {
   display: grid;
   gap: var(--space-4);
 }
 
-.session-editor__line--session {
+/* The dock: what saving does to each touched month. */
+.session-editor__impact {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-8);
+  line-height: 1.3;
+}
+
+:root[data-keyboard="open"] .session-editor__impact {
+  display: none;
+}
+
+.session-editor__month {
+  font-weight: 600;
+}
+
+.session-editor__sum {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-12);
+  /* Six-figure sums stay on one line with a large system font too. */
+  font-size: min(var(--type-16), 6cqi);
+}
+
+.session-editor__sum dt {
+  color: var(--muted);
+}
+
+.session-editor__sum dd {
+  text-align: end;
+}
+
+.session-editor__sum--total :is(dt, dd) {
+  color: var(--text);
   font-weight: 600;
 }
