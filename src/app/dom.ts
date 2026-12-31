@@ -1,7 +1,7 @@
 // Tiny DOM helpers shared by the shell and the screens.
 
-type Attributes = Record<string, string | boolean | undefined>;
-type Child = Node | string | null | undefined | false;
+export type Attributes = Record<string, string | boolean | undefined>;
+export type Child = Node | string | null | undefined | false;
 
 /** Creates an element: `h("button", { class: "primary" }, "Uložit")`. */
 export function h<K extends keyof HTMLElementTagNameMap>(

@@ -2,7 +2,7 @@
 // picks the band the amount is worked out from. What they show, which one
 // is selected and what is missing is decided in core (`bandCards`).
 import "./band-cards.css";
-import { ESTIMATE_MARK, type BandCard, type BandCards } from "../core/index.ts";
+import type { BandCard, BandCards } from "../core/index.ts";
 import { actionChip, chipRow } from "../app/chip.ts";
 import { h } from "../app/dom.ts";
 
@@ -56,9 +56,4 @@ export function bandCardsView({ onPick, onDuration }: BandCardsViewOptions): Ban
       );
     },
   };
-}
-
-/** The `odhad` mark next to an amount. */
-export function estimateMark(): HTMLElement {
-  return h("span", { class: "estimate-mark" }, ESTIMATE_MARK);
 }

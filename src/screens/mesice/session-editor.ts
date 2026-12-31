@@ -23,10 +23,14 @@ import {
   withDraftMode,
   type SessionEditDraft,
 } from "../../core/index.ts";
+import { button } from "../../app/button.ts";
+import { dock } from "../../app/dock.ts";
 import { h } from "../../app/dom.ts";
+import { errorLine } from "../../app/error-line.ts";
 import { field } from "../../app/field.ts";
 import { pageHeader } from "../../app/page-header.ts";
 import type { Page, ScreenContext } from "../../app/screen.ts";
+import { section } from "../../app/section.ts";
 import { showToast } from "../../app/toast.ts";
 import { twoStepButton } from "../../app/two-step-button.ts";
 import { bandCardsView } from "../band-cards.ts";
@@ -47,7 +51,7 @@ export function sessionEditorPage(sessionId: string): Page {
       if (!draft) {
         return h(
           "section",
-          { class: "session-editor" },
+          {},
           pageHeader(ctx, "Nabíjení"),
           h("p", { class: "screen screen__empty" }, "Nabíjení už neexistuje."),
         );
@@ -64,7 +68,7 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
     store(next);
   };
 
-  const save = h("button", { class: "button button--primary", type: "button" }, "Uložit");
+  const save = button("Uložit", "primary");
   const modeFields = h("div", { class: "session-editor__fields" });
   // Kept in the draft while switched to Home; saved as Home they are dropped.
   const details = publicDetailsView({
@@ -94,7 +98,7 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
     update();
   });
   const calculation = h("div", { class: "session-editor__calculation", "aria-live": "polite" });
-  const confirmButton = h("button", { class: "button session-editor__confirm", type: "button" }, "Odhad sedí");
+  const confirmButton = button("Odhad sedí");
   confirmButton.addEventListener("click", () => {
     set(withDraftEdit(draft, { confirmed: !draft.confirmed }));
     showAmount();
@@ -103,11 +107,11 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
   const confirmHint = h("p", { class: "field__hint" });
   const confirm = h("div", { class: "field" }, confirmButton, confirmHint);
   const snapshotFields = h("div", { class: "session-editor__fields" });
-  const snapshotNote = h("p", { class: "card__hint" });
+  const snapshotNote = h("p", { class: "hint" });
   const publicKwhNote = h("p", { class: "field__hint" });
-  const snapshotCard = h("div", { class: "card" }, h("h2", { class: "card__title" }, "Platilo při zápisu"), snapshotFields, snapshotNote);
-  const error = h("p", { class: "field__error session-editor__error", "aria-live": "polite" });
-  const panel = h("div", { class: "session-editor__panel", "aria-live": "polite" });
+  const snapshotCard = section("Platilo při zápisu", snapshotFields, snapshotNote);
+  const error = errorLine();
+  const panel = h("div", { class: "session-editor__impact", "aria-live": "polite" });
 
   const date = h("input", {
     class: "field__input",
@@ -202,7 +206,7 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
     save.disabled = !impact.ok;
     const { doc } = ctx.app;
     // What the cards already say isn't repeated.
-    error.textContent = impact.ok || impact.onCards ? "" : impact.error;
+    error.show(impact.ok || impact.onCards ? "" : impact.error);
     cards.show(bandCards(doc, draft));
     idle.show(idleField(doc, draft), draft.idle ?? "");
     const worked = estimateCalculation(doc, draft);
@@ -244,7 +248,6 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
 
   const remove = twoStepButton({
     label: "Smazat nabíjení",
-    className: "session-editor__delete",
     onConfirm: async () => {
       const result = await ctx.app.apply(deleteSession, { id: draft.id });
       if (!result.ok) {
@@ -261,14 +264,14 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
 
   return h(
     "section",
-    { class: "session-editor" },
+    {},
     pageHeader(ctx, "Nabíjení", save),
     h(
       "div",
       { class: "screen" },
       h(
         "div",
-        { class: "card" },
+        { class: "stack" },
         switches.kindSwitch,
         field("session-date", "Datum", date),
         switches.modeSwitch,
@@ -277,9 +280,9 @@ function editor(ctx: ScreenContext, initial: SessionEditDraft, store: (draft: Se
         textInput("note", "Poznámka", "", false),
       ),
       snapshotCard,
-      error,
+      error.element,
       remove,
     ),
-    panel,
+    dock(panel),
   );
 }

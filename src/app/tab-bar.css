@@ -1,0 +1,30 @@
+/* The three tabs (shell.ts), icon above the label. */
+.tab-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0 calc(-1 * var(--inset-right)) 0 calc(-1 * var(--inset-left));
+  padding: 0 var(--inset-right) var(--inset-bottom) var(--inset-left);
+  background: var(--raised);
+}
+
+.tab-bar__tab {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-height: 64px;
+  color: var(--muted);
+  font-size: var(--type-14);
+  font-weight: 600;
+}
+
+.tab-bar__tab[aria-current="page"] {
+  color: var(--action);
+}
+
+.tab-bar__tab:focus-visible {
+  outline-offset: -4px;
+}

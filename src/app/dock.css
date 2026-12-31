@@ -1,0 +1,14 @@
+/* Actions pinned to the bottom of a full-screen page (dock.ts). */
+.dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+  /* Reaches under the system bar, past the padding of #app. */
+  margin: auto 0 calc(-1 * var(--inset-bottom));
+  padding: var(--space-12) var(--space-16) calc(var(--space-12) + var(--inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}

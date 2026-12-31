@@ -19,11 +19,14 @@ import {
   type LogDraft,
   type ReceiptField,
 } from "../core/index.ts";
+import { button } from "../app/button.ts";
 import { h } from "../app/dom.ts";
+import { errorLine } from "../app/error-line.ts";
 import { field } from "../app/field.ts";
 import type { ScreenContext, TabScreen } from "../app/screen.ts";
+import { estimateMark } from "../app/tag.ts";
 import { showToast } from "../app/toast.ts";
-import { bandCardsView, estimateMark } from "./band-cards.ts";
+import { bandCardsView } from "./band-cards.ts";
 import { idleFieldView } from "./idle-field.ts";
 import { besideKwh, publicDetailsView } from "./public-details.ts";
 import { MODE_FIELDS, PUBLIC_FIELDS, type ModeField, type PublicField } from "./session-modes.ts";
@@ -36,6 +39,7 @@ import { receiptNoteView, receiptSection, type ReceiptNoteView } from "./zapis/r
 export const zapisScreen: TabScreen = {
   tab: "zapis",
   label: "Zápis",
+  icon: "zap",
   render: (ctx) =>
     h(
       "section",
@@ -102,8 +106,9 @@ function logForm(ctx: ScreenContext): HTMLElement {
   const idle = idleFieldView("zapis", (typed) => edit({ idle: typed }));
   const batteryLine = batteryInfo(ctx);
   const preview = h("p", { class: "zapis__preview", "aria-live": "polite" });
-  const error = h("p", { class: "field__error zapis__error", "aria-live": "polite" });
-  const submit = h("button", { class: "button button--primary zapis__submit", type: "submit" }, "Zapsat nabíjení");
+  const error = errorLine();
+  const submit = button("Zapsat nabíjení", "primary");
+  submit.type = "submit";
   const missingPrice = priceSet ? null : priceHint(ctx);
 
   const date = h("input", {
@@ -191,12 +196,12 @@ function logForm(ctx: ScreenContext): HTMLElement {
     cards.show(bandCards(doc, current));
     idle.show(idleField(doc, current), current.idle ?? "");
     preview.replaceChildren(result.text, ...(result.estimate ? [" ", estimateMark()] : []));
-    error.textContent = result.error;
+    error.show(result.error);
   }
 
   const form = h(
     "form",
-    { class: "card zapis", novalidate: true },
+    { class: "stack", novalidate: true },
     switches.kindSwitch,
     switches.modeSwitch,
     receipt.element,
@@ -206,7 +211,7 @@ function logForm(ctx: ScreenContext): HTMLElement {
     batteryLine,
     field("zapis-note", "Poznámka", note),
     preview,
-    error,
+    error.element,
     submit,
     missingPrice,
   );
@@ -276,11 +281,11 @@ function setValue(input: HTMLInputElement, value: string): void {
 /** pct mode only: "Baterie 77 kWh, ztráty 12 % · Změnit" ("Změnit" → Nastavení). */
 function batteryInfo(ctx: ScreenContext): HTMLElement {
   const { cap, loss } = ctx.app.doc.settings.battery;
-  const change = h("button", { class: "zapis__link", type: "button" }, "Změnit");
+  const change = button("Změnit", "link");
   change.addEventListener("click", () => ctx.nav.selectTab("nastaveni"));
   return h(
     "p",
-    { class: "card__hint zapis__battery" },
+    { class: "hint" },
     `Baterie ${formatUpTo2Decimals(cap)} kWh, ztráty ${formatUpTo2Decimals(loss)} % · `,
     change,
   );
@@ -288,7 +293,7 @@ function batteryInfo(ctx: ScreenContext): HTMLElement {
 
 /** Shown on Doma instead of a usable button while the price isn't set; Veřejně logs without it. */
 function priceHint(ctx: ScreenContext): HTMLElement {
-  const link = h("button", { class: "zapis__link", type: "button" }, PRICE_NOT_SET);
+  const link = button(PRICE_NOT_SET, "link");
   link.addEventListener("click", () => ctx.nav.selectTab("nastaveni"));
-  return h("p", { class: "card__hint zapis__price-hint" }, link);
+  return h("p", {}, link);
 }

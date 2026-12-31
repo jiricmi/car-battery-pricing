@@ -8,6 +8,7 @@ import { kindTable, splitBar } from "./mesice/month-sums-view.ts";
 export const mesiceScreen: TabScreen = {
   tab: "mesice",
   label: "Měsíce",
+  icon: "calendar-days",
   render: (ctx) => {
     const { current, others } = listMonths(ctx.app.doc, ctx.app.context().now);
     return h(
@@ -24,7 +25,7 @@ export const mesiceScreen: TabScreen = {
 function currentMonthCard(ctx: ScreenContext, month: MonthSummary): HTMLElement {
   const card = h(
     "button",
-    { class: "card current-month", type: "button" },
+    { class: "current-month", type: "button" },
     h("span", { class: "current-month__label" }, `${formatMonthTitle(month.month)} · tento měsíc`),
     h("span", { class: "current-month__total" }, formatCost(month.total)),
     h("span", { class: "current-month__kwh" }, formatKwh(month.kwh)),

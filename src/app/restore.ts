@@ -20,7 +20,10 @@ import {
   type Doc,
 } from "../core/index.ts";
 import type { AppController, KeepCopy } from "./controller.ts";
+import { button as plainButton, buttonRow } from "./button.ts";
 import { h } from "./dom.ts";
+import { errorLine } from "./error-line.ts";
+import { panel as raisedPanel } from "./panel.ts";
 import { pickFile } from "./pick-file.ts";
 import { showToast } from "./toast.ts";
 import { twoStepButton } from "./two-step-button.ts";
@@ -56,7 +59,7 @@ export type ActionWithPanel = { button: HTMLButtonElement; panel: HTMLElement };
  * was rejected.
  */
 export function restoreFromBackup(app: AppController, label = "Obnovit ze zálohy"): ActionWithPanel {
-  const button = h("button", { class: "button", type: "button" }, label);
+  const button = plainButton(label);
   const panel = h("div", { class: "restore__slot" });
 
   button.addEventListener("click", async () => {
@@ -98,7 +101,7 @@ export function restoreFromBackup(app: AppController, label = "Obnovit ze záloh
  * začít znovu" that replaces the stored data with the default document.
  */
 export function startEmptyAction(app: AppController): ActionWithPanel {
-  const button = h("button", { class: "button", type: "button" }, "Začít s prázdnými daty");
+  const button = plainButton("Začít s prázdnými daty");
   const panel = h("div", { class: "restore__slot" });
 
   button.addEventListener("click", () => {
@@ -115,9 +118,8 @@ export function startEmptyAction(app: AppController): ActionWithPanel {
       },
     });
     panel.replaceChildren(
-      h(
-        "div",
-        { class: "restore__panel", role: "group", "aria-label": "Začít s prázdnými daty" },
+      raisedPanel(
+        { role: "group", "aria-label": "Začít s prázdnými daty" },
         h(
           "p",
           {},
@@ -134,8 +136,8 @@ export function startEmptyAction(app: AppController): ActionWithPanel {
 
 function preview(app: AppController, fileName: string, text: string, backup: Doc, close: () => void): HTMLElement {
   const note = preImportNote(app);
-  const confirm = h("button", { class: "button button--primary", type: "button" }, "Obnovit");
-  const cancel = h("button", { class: "button", type: "button" }, "Zrušit");
+  const confirm = plainButton("Obnovit", "primary");
+  const cancel = plainButton("Zrušit");
   cancel.addEventListener("click", close);
   confirm.addEventListener("click", async () => {
     confirm.disabled = true;
@@ -148,19 +150,18 @@ function preview(app: AppController, fileName: string, text: string, backup: Doc
     }
   });
 
-  return h(
-    "div",
-    { class: "restore__panel", role: "group", "aria-label": "Náhled zálohy" },
+  return raisedPanel(
+    { role: "group", "aria-label": "Náhled zálohy" },
     h("p", {}, h("strong", {}, fileName)),
-    h("p", { class: "restore__meta" }, `Uloženo ${savedAt(backup.savedAt)}`),
+    h("p", { class: "hint" }, `Uloženo ${savedAt(backup.savedAt)}`),
     summaryList(backupSummary(backup)),
     h(
       "p",
-      { class: "restore__warning" },
+      {},
       "Všechna současná data se nahradí obsahem zálohy, nic se neslučuje.",
       note && ` ${note}`,
     ),
-    h("div", { class: "restore__actions" }, confirm, cancel),
+    buttonRow(confirm, cancel),
   );
 }
 
@@ -180,7 +181,9 @@ export function summaryList({ sessions, home, public: publicCount, from, to }: B
 /** `Zálohu nejde obnovit: <message>` */
 export function rejection(message: string): HTMLElement {
   const sentence = /[.!?]$/.test(message) ? message : `${message}.`;
-  return h("p", { class: "restore__error", role: "alert" }, `Zálohu nejde obnovit: ${sentence}`);
+  const line = errorLine("alert");
+  line.show(`Zálohu nejde obnovit: ${sentence}`);
+  return line.element;
 }
 
 /** `savedAt` for `Uloženo …`; the raw text when it doesn't parse. */

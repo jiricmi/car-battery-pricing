@@ -9,8 +9,10 @@ import {
   type MonthSessionRow,
 } from "../../core/index.ts";
 import { h } from "../../app/dom.ts";
+import { dock } from "../../app/dock.ts";
 import { pageHeader } from "../../app/page-header.ts";
 import type { Page, ScreenContext } from "../../app/screen.ts";
+import { tag } from "../../app/tag.ts";
 import { sessionEditorPage } from "./session-editor.ts";
 import { kindTable, splitBar } from "./month-sums-view.ts";
 import { statementButton } from "./statement-button.ts";
@@ -22,11 +24,11 @@ export function monthDetailPage(month: string): Page {
       const detail = monthDetail(ctx.app.doc, month);
       return h(
         "section",
-        { class: "month-detail" },
+        {},
         pageHeader(ctx, formatMonthTitle(month)),
         h(
           "div",
-          { class: "month-detail__body" },
+          { class: "screen" },
           summaryCard(detail),
           sessionList(ctx, detail),
         ),
@@ -36,17 +38,17 @@ export function monthDetailPage(month: string): Page {
   };
 }
 
-/** "Vyúčtování" full width, sticky at the bottom; hidden when the month has no Sessions. */
+/** "Vyúčtování" full width, in the dock; hidden when the month has no Sessions. */
 function statementBar(ctx: ScreenContext, detail: MonthDetail): HTMLElement | null {
   if (detail.sessions.length === 0) return null;
-  return h("div", { class: "month-detail__statement" }, statementButton(ctx, detail.month));
+  return dock(statementButton(ctx, detail.month));
 }
 
 /** "Celkem" (Month total), the month's kWh, the Home / Public split bar and table. */
 function summaryCard(detail: MonthDetail): HTMLElement {
   return h(
     "div",
-    { class: "card month-summary" },
+    { class: "month-summary" },
     h("p", { class: "month-summary__label" }, "Celkem"),
     h("p", { class: "month-summary__total" }, formatCost(detail.total)),
     h("p", { class: "month-summary__kwh" }, formatKwh(detail.kwh)),
@@ -68,12 +70,12 @@ function sessionList(ctx: ScreenContext, detail: MonthDetail): HTMLElement {
 function sessionRow(row: MonthSessionRow, onOpen: (row: MonthSessionRow) => void): HTMLElement {
   const button = h(
     "button",
-    { class: `session-row session-row--button session-row--${row.kind}`, type: "button" },
+    { class: `session-row session-row--${row.kind}`, type: "button" },
     h(
       "span",
       { class: "session-row__head" },
       h("span", { class: "session-row__date" }, row.dateLine),
-      row.edited ? h("span", { class: "session-row__edited" }, "upraveno") : null,
+      row.edited ? tag("upraveno") : null,
       h("span", { class: "session-row__cost" }, row.costText),
     ),
     h("span", { class: "session-row__detail" }, row.detail),

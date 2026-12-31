@@ -1,12 +1,6 @@
 /* Nastavení: app name, version and creator at the bottom. */
-
 .about {
-  margin: 24px 0 8px;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--type-14);
   text-align: center;
-}
-
-.about p {
-  margin: 0;
 }

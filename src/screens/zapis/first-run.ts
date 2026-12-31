@@ -1,4 +1,6 @@
+import { buttonRow } from "../../app/button.ts";
 import { h } from "../../app/dom.ts";
+import { panel } from "../../app/panel.ts";
 import { pickBackupFolder } from "../../app/pick-backup-folder.ts";
 import { restoreFromBackup } from "../../app/restore.ts";
 import type { ScreenContext } from "../../app/screen.ts";
@@ -19,17 +21,16 @@ export function firstRunCard(ctx: ScreenContext): HTMLElement | null {
     onChange: () => ctx.nav.refresh(),
   });
   const restore = restoreFromBackup(ctx.app, "Obnovit ze souboru");
-  return h(
-    "section",
-    { class: "card" },
-    h("h2", { class: "card__title" }, "Máte zálohu?"),
+  return panel(
+    {},
+    h("h2", {}, "Máte zálohu?"),
     h(
       "p",
       {},
       "Pokud jste aplikaci už používali, vyberte složku se zálohami (např. na Disku Google nebo Dokumenty/Nabijeni). " +
         "Data se z ní obnoví a zálohy se budou dál ukládat tam.",
     ),
-    h("div", { class: "restore__actions" }, pick.button, restore.button),
+    buttonRow(pick.button, restore.button),
     pick.panel,
     restore.panel,
   );

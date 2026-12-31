@@ -1,25 +1,19 @@
 /* The optional Public Session details (public-details.ts): Place chips and the titled chip groups of Provozovatel. */
+.public-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-16);
+}
+
+.chip-group {
+  display: grid;
+  gap: var(--space-4);
+  margin-bottom: var(--space-8);
+}
 
 .chip-group__title {
-  margin: 4px 0 0;
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--muted);
-}
-
-.chip--more {
-  border-style: dashed;
-  color: var(--muted);
-}
-
-.public-details__operator {
-  gap: 0;
-}
-
-/* A Place from history under Místo: smaller, as it can be a long text. */
-.chip--place {
-  font-size: 0.8125rem;
+  font-size: var(--type-14);
 }
 
 /* Nabito and Doba side by side, across the whole form at any width. */
@@ -27,5 +21,5 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-column: 1 / -1;
-  column-gap: 12px;
+  column-gap: var(--space-12);
 }

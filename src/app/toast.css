@@ -1,29 +1,30 @@
+/* Above the tab bar or the dock, across the screen. */
 .toast-region {
   position: fixed;
   inset-inline: 0;
-  bottom: calc(var(--tab-bar-height) + var(--inset-bottom) + 12px);
+  bottom: calc(max(var(--bottom-bar-height, 0px), var(--inset-bottom)) + var(--space-12));
   z-index: 20;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 0 16px;
+  display: grid;
+  gap: var(--space-8);
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 0 var(--space-16);
   pointer-events: none;
 }
 
 .toast {
-  max-width: 480px;
-  padding: 10px 16px;
-  border-radius: 8px;
+  display: flex;
+  gap: var(--space-8);
+  padding: var(--space-12) var(--space-16);
   background: var(--text);
-  color: var(--bg);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
-  animation: toast-in 150ms ease-out;
+  color: var(--on-selected);
+  font-weight: 600;
+  animation: toast-in var(--fade) ease-out;
 }
 
 .toast--error {
-  background: var(--danger);
-  color: #ffffff;
+  background: var(--red);
+  color: var(--on-red);
 }
 
 @keyframes toast-in {
