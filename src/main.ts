@@ -8,6 +8,7 @@ import { loadFonts } from "./app/fonts.ts";
 import { skipIntro, startIntro } from "./app/intro.ts";
 import { watchKeyboard } from "./app/keyboard.ts";
 import { startShell } from "./app/shell.ts";
+import { cenikyScreen } from "./screens/ceniky.ts";
 import { mesiceScreen } from "./screens/mesice.ts";
 import { nastaveniScreen } from "./screens/nastaveni.ts";
 import { zapisScreen } from "./screens/zapis.ts";
@@ -32,7 +33,7 @@ async function main(): Promise<void> {
   const lastIntro = await reading;
   const nav = startShell({
     root,
-    tabs: [zapisScreen, mesiceScreen, nastaveniScreen],
+    tabs: [zapisScreen, cenikyScreen, mesiceScreen, nastaveniScreen],
     onExit: exitApp,
     app,
   });

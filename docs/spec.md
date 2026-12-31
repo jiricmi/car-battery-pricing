@@ -2,7 +2,7 @@
 
 Offline Android app for logging EV charging **Sessions**, at home (priced at the night-tariff **Price per kWh**) and at public chargers (amount from the **Receipt**, or an **Estimate** from the Operator's **Price list**), and showing what charging cost per month. Single user, one phone, no backend; data never leaves the phone except as a file the user shares or the Backup written to a **Backup folder** the user picked. Who pays whom happens outside the app; the app only shows what charging cost.
 
-Terms in **bold** are defined in [`GLOSSARY.md`](../GLOSSARY.md). Decisions behind this spec: [Map: charging cost tracker](https://github.com/jiricmi/car-battery-pricing/issues/1) (v1) and [Map: charging cost overview, Home vs Public](https://github.com/jiricmi/car-battery-pricing/issues/49) (v2, spec [#57](https://github.com/jiricmi/car-battery-pricing/issues/57)), [Map: Operator and Rated power for Public Sessions](https://github.com/jiricmi/car-battery-pricing/issues/68) (v3, spec [#81](https://github.com/jiricmi/car-battery-pricing/issues/81)), [Map: automatic Backup that survives losing the phone](https://github.com/jiricmi/car-battery-pricing/issues/88) (Backup folder, spec [#100](https://github.com/jiricmi/car-battery-pricing/issues/100)), [Map: prefill a Public Session from a Receipt](https://github.com/jiricmi/car-battery-pricing/issues/107) (Receipt, spec [#118](https://github.com/jiricmi/car-battery-pricing/issues/118)), [Map: work out the amount from the Operator's price list](https://github.com/jiricmi/car-battery-pricing/issues/126) (Price lists, spec [#135](https://github.com/jiricmi/car-battery-pricing/issues/135)) and [Map: visual language of the app](https://github.com/jiricmi/car-battery-pricing/issues/146) (redesign, spec [#157](https://github.com/jiricmi/car-battery-pricing/issues/157)). v2 drops Payments and extra Cars: [ADR 0004](adr/0004-cost-overview-only-v2-drops-payments.md). This spec supersedes the original brief and v1 wherever they differ ([Superseded parts of the brief and v1](#superseded-parts-of-the-brief-and-v1)).
+Terms in **bold** are defined in [`GLOSSARY.md`](../GLOSSARY.md). Decisions behind this spec: [Map: charging cost tracker](https://github.com/jiricmi/car-battery-pricing/issues/1) (v1) and [Map: charging cost overview, Home vs Public](https://github.com/jiricmi/car-battery-pricing/issues/49) (v2, spec [#57](https://github.com/jiricmi/car-battery-pricing/issues/57)), [Map: Operator and Rated power for Public Sessions](https://github.com/jiricmi/car-battery-pricing/issues/68) (v3, spec [#81](https://github.com/jiricmi/car-battery-pricing/issues/81)), [Map: automatic Backup that survives losing the phone](https://github.com/jiricmi/car-battery-pricing/issues/88) (Backup folder, spec [#100](https://github.com/jiricmi/car-battery-pricing/issues/100)), [Map: prefill a Public Session from a Receipt](https://github.com/jiricmi/car-battery-pricing/issues/107) (Receipt, spec [#118](https://github.com/jiricmi/car-battery-pricing/issues/118)), [Map: work out the amount from the Operator's price list](https://github.com/jiricmi/car-battery-pricing/issues/126) (Price lists, spec [#135](https://github.com/jiricmi/car-battery-pricing/issues/135)), [Map: visual language of the app](https://github.com/jiricmi/car-battery-pricing/issues/146) (redesign, spec [#157](https://github.com/jiricmi/car-battery-pricing/issues/157)) and spec [#134](https://github.com/jiricmi/car-battery-pricing/issues/134) (Ceníky). v2 drops Payments and extra Cars: [ADR 0004](adr/0004-cost-overview-only-v2-drops-payments.md). This spec supersedes the original brief and v1 wherever they differ ([Superseded parts of the brief and v1](#superseded-parts-of-the-brief-and-v1)).
 
 How the app looks (colours, type, icons, states, the shared components named here) is in [`visual-language.md`](visual-language.md).
 
@@ -12,7 +12,7 @@ How the app looks (colours, type, icons, states, the shared components named her
 - Signed with our own **release keystore**, kept outside the repo and backed up. Never the debug keystore.
 - **TypeScript** (`strict: true`) + **Vite** (`vanilla-ts`, no UI framework, no PWA plugin). `dist/` = Capacitor `webDir`. `npm run build` = `tsc --noEmit && vite build`. [ADR 0002](adr/0002-typescript-vite-instead-of-no-build.md)
 - **Dev environment**: `flake.nix` devShell with Node 24, JDK 21 (Capacitor 9 compiles with Java 21), Android SDK (nixpkgs `androidenv`; fallback: manual `cmdline-tools`), `adb`, TS language server. No ESLint; Prettier optional.
-- **Tests**: Vitest in plain Node, no DOM and no Capacitor imports in tested modules: the domain core, the keyboard detection (`src/app/keyboard-state.ts`) and the CSP check (`scripts/check-csp.mjs`). UI and Android build verified by hand ([§10](#10-verify-on-device)).
+- **Tests**: Vitest in plain Node, no DOM and no Capacitor imports in tested modules: the domain core, the navigation (`src/app/navigation.ts`), the keyboard detection (`src/app/keyboard-state.ts`) and the CSP check (`scripts/check-csp.mjs`). UI and Android build verified by hand ([§10](#10-verify-on-device)).
 - **CI**: GitHub Actions (`.github/workflows/ci.yml`, hardened per spec [#28](https://github.com/jiricmi/car-battery-pricing/issues/28)): job `web` builds, checks the CSP (`check:csp` also fails on a `data:` URL in the built CSS or JS) and runs Vitest; job `android` builds an unsigned debug APK and checks it requests no permissions ([ADR 0003](adr/0003-no-network-access-apk-requests-no-permissions.md)). The signed release APK is built only locally (signing key stays off CI); `npm run release` uploads it as a draft GitHub Release ([ADR 0005](adr/0005-apk-on-github-releases.md)).
 - **Fonts and icons** are bundled: `@fontsource/barlow`, `@fontsource/barlow-condensed`, `lucide-static`, all in `dependencies` so that `npm run notices` covers them. [ADR 0006](adr/0006-own-colours-and-bundled-fonts.md), [`visual-language.md`](visual-language.md)
 - Capacitor plugins: `@capacitor/preferences`, `@capacitor/filesystem`, `@capacitor/share`, `@capacitor/app` (back button).
@@ -302,7 +302,7 @@ Never a Place: another label (`EVSE ID`, `Číslo nabíječky`), what follows a 
 
 ## 5. Screens and navigation
 
-Bottom tab bar: **`Zápis | Měsíce | Nastavení`**. App opens on **Zápis**. The tab bar is hidden on full-screen pages (month detail, Session editor, Operator's page and its Price list editor), which have a back arrow and, for their main actions, a **dock** pinned to the bottom. It is also hidden while the keyboard is open in Zápis ([below](#keyboard-open)).
+Bottom tab bar: **`Zápis | Ceníky | Měsíce | Nastavení`**. App opens on **Zápis**. The tab bar is hidden on full-screen pages (month detail, Session editor, Operator's page and its Price list editor), which have a back arrow and, for their main actions, a **dock** pinned to the bottom. It is also hidden while the keyboard is open in Zápis ([below](#keyboard-open)).
 
 **Android back button**: editor/detail → one level up, unsaved changes discarded (= Zrušit); another tab → Zápis; on Zápis → exits the app. During the charging intro it only ends the intro ([§5.6](#56-launcher-icon-and-start)).
 
@@ -528,6 +528,28 @@ Three sections, **Nabíjení doma**, **Ceníky veřejného nabíjení** and **Z�
 - The day it last played is kept in Preferences next to the Backup status, never in the document or a Backup. If it can't be read or written, the app starts without the intro.
 - Whether it plays is a pure function in `src/core/`; drawing it isn't.
 
+### 5.7 Ceníky
+
+For a user standing at a charger: what 1 kWh costs here and how long the car can stay for free. Only shows the **Price lists** already in the app; nothing is logged or stored. Editing them and picking the **Plan** stay in Nastavení.
+
+- **Operator** chips, only those with a Price list, in the order of the Operator picker ([§4](#4-calculations-domain-rules)). The first is preselected; the user's pick is kept while the app runs, never stored.
+- ČEZ only: `Po dobití odjeďte do 10 min, pak 2 Kč/min, i když minuty zdarma ještě běží.` A text in the code, not part of the Price list.
+- A block per **Price band** of the Price list of the current Plan valid today:
+  - its name and the price valid now, `9,50 Kč/kWh`;
+  - when the price changes during the day: `od 20:00 8 Kč/kWh`, at night `noční sazba, od zítra 8:00 9,50 Kč/kWh`;
+  - `Zdarma do 17:00` and `3 h, pak 1 Kč/min`; without a minute fee `Poplatek za minuty neuvádí.`; without free minutes `Od začátku 2 Kč/min.`
+- None valid today: `Dnes žádný ceník neplatí.` instead of the blocks.
+- An upcoming Price list: `Od 1. 1. 2027 nový ceník: 11 / 14 / 17 Kč/kWh`.
+- A row `Tarif START`, `Změnit tarif nebo upravit ceník` opens the Operator's page ([§5.5](#55-nastavení)); back returns to Ceníky.
+- It follows the clock: updated when the minute changes, also after a return from the background.
+
+Rules:
+
+- The night rate applies from its start (inclusive) to its end (exclusive). Estimates keep the day rate.
+- **Free until** is the first moment a minute would be charged if charging started now: now + the free minutes, or the end of the night when there's no minute fee then. The fee shown is the one valid at that moment.
+- Free minutes run at night too. E.ON contradicts itself on that ([#127](https://github.com/jiricmi/car-battery-pricing/issues/127)); this gives the earlier time.
+- The next day is `zítra 8:00`, a later one has its date. A length under 2 hours is in minutes (`90 min`), else `3 h`, `7 h 30 min`.
+
 ## 6. Backup and import
 
 - **Primary storage**: `@capacitor/preferences`, one key holding the whole `Doc` as JSON. Read whole, write whole on every change, every read/write in `try/catch`. The app works with empty or unreadable storage (unreadable → red error banner on top of every screen, its panels opening inside it, and no automatic overwrite until the user restores or confirms starting empty).
@@ -621,7 +643,7 @@ Three sections, **Nabíjení doma**, **Ceníky veřejného nabíjení** and **Z�
 
 ## 8. Done when: automated tests (Vitest)
 
-Seams: domain core commands and queries through `src/core/index.ts` only. Outside the core: the keyboard detection (case 64) and the CSP check.
+Seams: domain core commands and queries through `src/core/index.ts` only. Outside the core: the keyboard detection (case 64), going back from Ceníky (case 68) and the CSP check.
 
 Calculations:
 
@@ -742,6 +764,13 @@ Keyboard:
 
 64. Whether the on-screen keyboard counts as open: once the page shrinks under a focused text field, not on focus alone; closed when the height returns, not on blur.
 
+Ceníky:
+
+65. The Operators with a Price list, ordered by use. The picked Plan and the user's edits are used; ČEZ on 2026-12-31 and 2027-01-01 with the upcoming Price list; none valid today.
+66. PRE at 14:00: the price and free-until time of each band; a band without a minute fee, and one without free minutes.
+67. Night: E.ON at 7:00, 19:00 and 21:00, and exactly at 8:00 and 20:00; PRE NIGHT, where only the minute fee changes.
+68. Back from the Operator's page → Ceníky → Zápis → exit.
+
 Build checks: `check:csp` passes on the build, and fails on one with a `data:` asset (`scripts/check-csp.test.mjs`); `check:apk-permissions` and the notices check pass.
 
 Existing tests that build v2 documents or Public Sessions use the current shapes.
@@ -810,6 +839,11 @@ Price lists and Estimates:
 - [ ] The Price band cards and the Operator's page fit at 360 px width.
 - [ ] **First PRE invoice**, compared with the Estimates. PRE bills until unplugging; unknown whether its app's `Doba` runs that long too (if not, Estimates can be too low) and how it rounds started minutes. Doesn't block the release.
 
+Ceníky:
+
+- [ ] The 4 tabs and the blocks fit at 360 px and with the system font at 130 %, light and dark.
+- [ ] After a while in the background, the times are current.
+
 Look, in a browser at 360 px, light and dark:
 
 - [ ] Every screen and state matches [`visual-language.md`](visual-language.md); nothing overflows sideways.
@@ -866,6 +900,7 @@ Look and start, on the phone:
 | 1.4: editor with `Uložit` in the header and `Nabíjení: 208,51 → 243,29 Kč (60,37 kWh)` in the bottom panel | `Uložit` in the dock; the display with `předtím …` | [remaining screens](https://github.com/jiricmi/car-battery-pricing/issues/149), [#157](https://github.com/jiricmi/car-battery-pricing/issues/157) |
 | 1.4: Záloha hint below the buttons | Above them | [#157](https://github.com/jiricmi/car-battery-pricing/issues/157) |
 | 1.4: default start | New launcher icon, plain splash, charging intro on the first start of the day | [launcher icon and splash screen](https://github.com/jiricmi/car-battery-pricing/issues/150) |
+| 2.0: tabs `Zápis / Měsíce / Nastavení`, Price lists only in Nastavení | A Ceníky tab with the price and free time right now | [#134](https://github.com/jiricmi/car-battery-pricing/issues/134) |
 
 ## Open points resolved in this spec
 

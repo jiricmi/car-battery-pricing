@@ -76,6 +76,7 @@ export {
   type OperatorPriceListRow,
   type PriceListVersion,
 } from "./operator-price-lists.ts";
+export { operatorRates, operatorsWithPriceList, type BandRate, type OperatorRates } from "./operator-rates.ts";
 export { estimateCalculation, idleField, type EstimateCalculation, type IdleField } from "./estimate-form.ts";
 export {
   invalidTerms,
