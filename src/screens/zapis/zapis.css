@@ -1,4 +1,12 @@
 /* Zápis: logging a Session. */
+.zapis__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-12);
+}
+
 .zapis__month {
   color: var(--muted);
 }
@@ -7,50 +15,22 @@
   color: var(--text);
 }
 
-.zapis__mode-fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  align-items: end;
-  gap: var(--space-16) var(--space-12);
+.zapis__month span {
+  white-space: nowrap;
 }
 
-/* Veřejně: one under another, only Nabito and Doba share a row. */
-.zapis__mode-fields--public {
+/* The form and in it the active kind's part. */
+.zapis__form,
+.zapis__fields {
+  display: grid;
   grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-20);
 }
 
-.zapis__preview {
-  min-height: 1.4em;
-  font-weight: 600;
-}
-
-.mode-switch {
+/* Side by side as they fit: the active mode's inputs, Datum and Poznámka of Doma. */
+.zapis__row {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.mode-switch__option {
-  --fill: var(--control);
-  min-height: var(--touch);
-  padding: var(--space-4);
-  font-size: var(--type-15);
-  line-height: 1.2;
-}
-
-.mode-switch__option[aria-checked="true"] {
-  --fill: var(--text);
-  color: var(--on-selected);
-  font-weight: 600;
-}
-
-/* Doma / Veřejně: two options, larger than the mode switch under it. */
-.mode-switch--kinds {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.mode-switch--kinds .mode-switch__option {
-  font-family: var(--font-condensed);
-  font-size: var(--type-21);
-  font-weight: 700;
-  line-height: 1.15;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  align-items: end;
+  gap: var(--space-20) var(--space-16);
 }

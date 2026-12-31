@@ -1,0 +1,59 @@
+/* The switches on top of a Session form (session-switches.ts). */
+.mode-switch {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.mode-switch__option {
+  --fill: var(--control);
+  min-height: var(--touch);
+  padding: var(--space-4);
+  font-size: var(--type-15);
+  line-height: 1.2;
+}
+
+.mode-switch__option[aria-checked="true"] {
+  --fill: var(--text);
+  color: var(--on-selected);
+  font-weight: 600;
+}
+
+/* Doma / Veřejně: two halves, the selected one in its colour like the display it opens into. */
+.kind-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.kind-switch__option {
+  --fill: var(--control);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  min-height: var(--touch);
+  padding: var(--space-4) var(--space-8);
+  color: var(--muted);
+  font-family: var(--font-condensed);
+  font-size: var(--type-21);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.kind-switch__option[aria-checked="true"] {
+  --fill: var(--home);
+  color: var(--on-home);
+}
+
+.kind-switch__option:last-child[aria-checked="true"] {
+  --fill: var(--public);
+  color: var(--on-public);
+}
+
+/* Inside: outside it would be covered by the display. */
+.kind-switch__option:focus-visible {
+  outline-offset: -4px;
+}
+
+.kind-switch__option[aria-checked="true"]:focus-visible {
+  outline-color: currentColor;
+}

@@ -60,6 +60,11 @@
   line-height: 1.15;
 }
 
+/* Fits next to another field. */
+.field--large .field__input::placeholder {
+  font-size: var(--type-21);
+}
+
 .field:has(.field__input[aria-invalid="true"]) .field__label {
   color: var(--red);
 }
