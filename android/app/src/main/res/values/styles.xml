@@ -13,14 +13,16 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- The splash's colour until the page draws, so nothing flashes in between. -->
+        <item name="android:windowBackground">@color/splash_background</item>
     </style>
 
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <!-- Android 12+ system splash: launcher icon on this colour.
-             Icon set explicitly: core-splashscreen defaults to the generic sym_def_app_icon. -->
+        <!-- Android 12+ system splash: only this colour.
+             Icon set explicitly to an empty one: the system would show the launcher icon. -->
         <item name="windowSplashScreenBackground">@color/splash_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_empty</item>
         <!-- Android 8–11: plain colour window until the WebView draws, no icon.
              Same as the compat default; set explicitly to not rely on library internals. -->
         <item name="android:windowBackground">@color/splash_background</item>
