@@ -29,6 +29,8 @@ let text: string = JSON.stringify({
 });
 const app = await createController({
   clock: () => new Date(NOW),
+  // crypto.randomUUID exists only on https and localhost, not on the LAN address.
+  newId: () => `n${++id}`,
   storage: { read: async () => ({ ok: true, text }), write: async (next) => { text = next; return { ok: true }; } },
 });
 setDraft({ ...currentDraft(NOW), kind: q.get("kind") === "public" ? "public" : "home", p1: "20", p2: "80", publicKwh: "38,4", amount: "545,6", details: { place: "Zelený park", operator: "PRE", operatorOther: false, power: "150", powerOther: false } });
