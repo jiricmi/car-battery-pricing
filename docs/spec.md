@@ -349,7 +349,7 @@ The live result, filled with the kind's colour: the amount, a line under it and 
   - Veřejně: no hint, logging works.
 - Cell bar:
   - Doma in pct mode: the battery before → after, with both percentages under it.
-  - Veřejně with a Duration and a Price band with a minute fee: the free minutes used and the minutes over, `30 min zdarma` / `4 min navíc` under it.
+  - Veřejně with a Duration and a Price band with a minute fee: the free minutes used and the minutes over, `30 min zdarma` / `4 min navíc` under it. It ends with the free minutes, or with the last started minute over; a band without free minutes has only `4 min navíc`. It doesn't wait for the kWh. An entered amount has no bar.
   - Otherwise there's no bar.
 
 #### Keyboard open
@@ -370,6 +370,7 @@ On Veřejně, once the Operator has a Price list valid on the date ([§4](#worki
   - below, its terms: `14 Kč/kWh · 30 min zdarma, pak 2 Kč/min`; without a minute fee `15 Kč/kWh · poplatek za minuty neuvádí`;
   - over the free minutes also `z toho 4 min navíc = 8,00 Kč`.
 - **No Duration yet**: `Zadejte dobu: po 30 min se platí 2 Kč/min.` and a chip `do 30 min (zdarma)` that fills in the free minutes. Neither for a band without a minute fee.
+- **What's missing** (Duration, Price band, Price list) is said in the display. Under the cards it shows only while the display says something else, e.g. that the kWh are missing.
 - **`＋ Přidat prostoj (Kč)`** opens `Prostoj (Kč, nepovinné)`. Hints: PRE counts standing in its duration already, so only what the invoice adds on top; ČEZ charges 2 Kč/min from the 11th minute after charging ends. Not shown while an amount is entered or without a Price list.
 - **`Zaplaceno (Kč)`** may stay empty when there is an Estimate. An amount typed or read from a Receipt wins: no card is selected and the Session isn't an Estimate. Tapping a card clears it.
 - **No Price list**: `Ceník Ionity nemám. Zadejte částku.`; none valid on the date: `Pro 1. 10. 2026 ceník ČEZ nemám. Zadejte částku.`

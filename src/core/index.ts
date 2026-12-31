@@ -60,7 +60,7 @@ export { startEmpty } from "./commands/start-empty.ts";
 
 // Sessions
 export { calculateSession, PRICE_NOT_SET, sessionCost, type PublicInputs, type SessionInputs } from "./session-calc.ts";
-export { loggedToast, logPreview, logSessionInput, type LogDraft, type SessionPreview } from "./log-preview.ts";
+export { invalidInputs, loggedToast, logPreview, logSessionInput, type LogDraft, type PreviewField, type SessionPreview } from "./log-preview.ts";
 export { emptyPublicDetails, isPickedRatedPower, RATED_POWER_PICKS, type PublicDetailsDraft } from "./public-details.ts";
 export { matchingKey, sameByMatching } from "./matching.ts";
 export { operatorGroups, type OperatorGroups, type OperatorOption } from "./operators.ts";
@@ -68,7 +68,7 @@ export { isPickedOperator, operatorPicker, type OperatorPicker } from "./operato
 export { placeSuggestions, prefillFromPlace } from "./places.ts";
 
 // Price lists and Estimates
-export { bandCards, editedPublicSession, type BandCard, type BandCards } from "./band-cards.ts";
+export { bandCards, editedPublicSession, minutesBar, type BandCard, type BandCards } from "./band-cards.ts";
 export {
   operatorPage,
   operatorPriceListRows,
@@ -138,7 +138,7 @@ export {
 export { statement, type Statement } from "./statement.ts";
 
 // Cell bar
-export { barCells, type BarSegment, type CellLook } from "./cell-bar.ts";
+export { barCells, type BarLabel, type BarSegment, type CellLook } from "./cell-bar.ts";
 
 // Charging intro
 export { playsIntro, type AppStart, type LastIntro } from "./intro.ts";

@@ -14,7 +14,7 @@ import {
 import { amount } from "../app/amount.ts";
 import { button } from "../app/button.ts";
 import { cellBar } from "../app/cell-bar.ts";
-import { h } from "../app/dom.ts";
+import { h, unbroken } from "../app/dom.ts";
 import { pinned } from "../app/pinned.ts";
 import { estimateMark } from "../app/tag.ts";
 
@@ -50,7 +50,7 @@ export function sessionDisplay({ kindSwitch, onSetPrice }: SessionDisplayOptions
     show(kind, preview) {
       block.dataset.kind = kind;
       setPrice.hidden = preview.problem !== PRICE_NOT_SET;
-      showBattery(preview);
+      showBar(preview);
 
       const texts = resultTexts(kind, preview);
       // Left alone when it stays, so a screen reader doesn't repeat it.
@@ -70,8 +70,9 @@ export function sessionDisplay({ kindSwitch, onSetPrice }: SessionDisplayOptions
     },
   };
 
-  function showBattery({ battery, problem }: SessionPreview): void {
-    bar.element.hidden = battery === null || problem === PRICE_NOT_SET;
+  function showBar({ battery, minutes, problem }: SessionPreview): void {
+    bar.element.hidden = (battery === null && minutes === null) || problem === PRICE_NOT_SET;
+    if (minutes !== null) bar.show(minutes.segments, minutes.labels);
     if (battery === null) return;
     const { before, after } = battery;
     if (before === null || after === null) {
@@ -89,7 +90,7 @@ export function sessionDisplay({ kindSwitch, onSetPrice }: SessionDisplayOptions
 type ResultTexts = { amount: string | null; estimate: boolean; line: string[] };
 
 function resultTexts(kind: SessionKind, { cost, kwh, price, estimate, problem }: SessionPreview): ResultTexts {
-  if (problem !== null || cost === null || kwh === null) return { amount: null, estimate: false, line: [problem ?? ""] };
+  if (problem !== null || cost === null || kwh === null) return { amount: null, estimate: false, line: [unbroken(problem ?? "")] };
   return {
     amount: formatPreviewCost(kind, cost, estimate),
     estimate,

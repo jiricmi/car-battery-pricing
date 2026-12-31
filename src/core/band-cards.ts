@@ -1,15 +1,16 @@
 // The Price band cards of a Public Session's form (docs/spec.md §5.1): what
 // each band would cost, which one the Estimate uses, and what is missing.
+import type { BarLabel, BarSegment } from "./cell-bar.ts";
 import { isCalendarDate } from "./dates.ts";
 import type { Doc, PriceList, PublicPricing, PublicSession } from "./doc.ts";
 import { checkDuration, durationDraft } from "./duration.ts";
-import { checkIdle, missingDurationText, missingPriceListText, PICK_BAND, workOutAmount, type Charged } from "./estimate.ts";
+import { checkIdle, minutesOver, missingDurationText, missingPriceListText, PICK_BAND, workOutAmount, type Charged } from "./estimate.ts";
 import { formatCost, formatEstimate } from "./format.ts";
 import { isBlank } from "./parse.ts";
 import { bandTerms, priceListName, validity } from "./price-list-format.ts";
 import { sameTerms, type Terms } from "./price-lists.ts";
 import { checkRatedPower, typedOperator } from "./public-details.ts";
-import { checkKwh, pickPricing } from "./session-calc.ts";
+import { checkKwh, pickPricing, type PricingPick } from "./session-calc.ts";
 import type { SessionModeDraft } from "./session-draft.ts";
 
 export type BandCard = {
@@ -43,16 +44,10 @@ export type PublicForm = SessionModeDraft & { date: string; id?: string };
  * edited Session has them only as an Estimate, or when it was a Home one.
  */
 export function bandCards(doc: Doc, draft: PublicForm): BandCards | null {
-  const operator = typedOperator(draft.details);
-  if (draft.kind !== "public" || operator === "" || !isCalendarDate(draft.date)) return null;
-  const edited = editedPublicSession(doc, draft);
-  if (edited && !edited.estimate) return null;
-
+  const picked = pickedPricing(doc, draft);
+  if (picked === null) return null;
+  const { operator, list, kept, pricing } = picked;
   const entered = !isBlank(draft.amount);
-  const checkedPower = checkRatedPower(draft.details.power);
-  const power = checkedPower.ok ? checkedPower.power : null;
-  const { band, current } = draft;
-  const { list, kept, pricing } = pickPricing(doc.settings, draft.date, { operator, power, band, current }, edited);
   const asLogged = kept && !isIn(list, kept) ? kept : null;
   if (list === null && asLogged === null) {
     if (entered) return null;
@@ -74,6 +69,40 @@ export function bandCards(doc: Doc, draft: PublicForm): BandCards | null {
         ? { label: `do ${chosen.freeMinutes} min (zdarma)`, duration: durationDraft(chosen.freeMinutes * 60) }
         : null,
   };
+}
+
+/** What a form's Estimate would be by; `null` when the form can't have one. */
+function pickedPricing(doc: Doc, draft: PublicForm): (PricingPick & { operator: string }) | null {
+  const operator = typedOperator(draft.details);
+  if (draft.kind !== "public" || operator === "" || !isCalendarDate(draft.date)) return null;
+  const edited = editedPublicSession(doc, draft);
+  if (edited && !edited.estimate) return null;
+  const checkedPower = checkRatedPower(draft.details.power);
+  const power = checkedPower.ok ? checkedPower.power : null;
+  const { band, current } = draft;
+  return { operator, ...pickPricing(doc.settings, draft.date, { operator, power, band, current }, edited) };
+}
+
+/** What the display's cell bar shows. */
+export type MinutesBar = { segments: BarSegment[]; labels: BarLabel[] };
+
+/**
+ * The free minutes used and the minutes over, as the Estimate charges them:
+ * the bar ends with the free minutes, or with the last minute over. `null`
+ * without a valid Duration or a selected Price band with a minute fee.
+ */
+export function minutesBar(doc: Doc, draft: PublicForm): MinutesBar | null {
+  const pricing = isBlank(draft.amount) ? pickedPricing(doc, draft)?.pricing : null;
+  const checked = checkDuration(draft.details.duration);
+  if (!pricing || pricing.feePerMinute === 0 || !checked.ok || checked.duration === null) return null;
+  const { freeMinutes } = pricing;
+  const over = minutesOver(pricing, checked.duration);
+  const free = (at: number): BarLabel => ({ text: `${freeMinutes} min zdarma`, at });
+  if (over === 0) return { segments: [{ to: checked.duration / 60 / freeMinutes, look: "lit" }], labels: [free(1)] };
+  const overLabel: BarLabel = { text: `${over} min navíc`, at: 1, over: true };
+  if (freeMinutes === 0) return { segments: [{ to: 1, look: "over" }], labels: [overLabel] };
+  const share = freeMinutes / (freeMinutes + over);
+  return { segments: [{ to: share, look: "lit" }, { to: 1, look: "over" }], labels: [free(share), overLabel] };
 }
 
 /** The Public Session the form edits, as stored. */

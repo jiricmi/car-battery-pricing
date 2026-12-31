@@ -386,6 +386,66 @@ describe("a picked Price band", () => {
   });
 });
 
+describe("the bar of free minutes", () => {
+  const minutes = (details: Partial<PublicDetailsDraft>, fields: Partial<ReceiptDraft> = {}) =>
+    logPreview(emptyDoc(), draft({ publicKwh: "38,4", ...fields, details: { ...PRE_UFC, ...details } }), testContext()).minutes;
+
+  it("ends with the free minutes while there are some left", () => {
+    expect(minutes({ duration: "15" })).toEqual({
+      segments: [{ to: 0.5, look: "lit" }],
+      labels: [{ text: "30 min zdarma", at: 1 }],
+    });
+  });
+
+  it("is full with the free minutes used up", () => {
+    expect(minutes({ duration: "30" })).toEqual({
+      segments: [{ to: 1, look: "lit" }],
+      labels: [{ text: "30 min zdarma", at: 1 }],
+    });
+  });
+
+  it("goes on with the minutes over, every started one counted", () => {
+    expect(minutes({ duration: "0:39:10" })).toEqual({
+      segments: [{ to: 0.75, look: "lit" }, { to: 1, look: "over" }],
+      labels: [{ text: "30 min zdarma", at: 0.75 }, { text: "10 min navíc", at: 1, over: true }],
+    });
+  });
+
+  it("is by the picked Price band", () => {
+    expect(minutes({ duration: "90" }, { band: "AC" })).toEqual({
+      segments: [{ to: 0.5, look: "lit" }],
+      labels: [{ text: "180 min zdarma", at: 1 }],
+    });
+  });
+
+  it("doesn't wait for the kWh", () => {
+    expect(minutes({ duration: "15" }, { publicKwh: "" })).toMatchObject({ segments: [{ to: 0.5, look: "lit" }] });
+  });
+
+  it("shows only the minutes over when none are free", () => {
+    const band: PriceBand = { name: "DC", current: null, minKw: null, maxKw: null, pricePerKwh: 10, freeMinutes: 0, feePerMinute: 2 };
+    const list: PriceList = { operator: "PRE", plan: "START", monthlyFee: 0, planNote: "", validFrom: "2026-01-01", validTo: null, source: null, bands: [band] };
+    const typed = draft({ details: { ...PRE_UFC, duration: "4" } });
+
+    expect(logPreview(emptyDoc({ priceLists: [list] }), typed, testContext()).minutes).toEqual({
+      segments: [{ to: 1, look: "over" }],
+      labels: [{ text: "4 min navíc", at: 1, over: true }],
+    });
+  });
+
+  it.each([
+    ["a Duration", { duration: "" }, {}],
+    ["a valid Duration", { duration: "abc" }, {}],
+    ["a Price band", { power: "" }, {}],
+    ["a minute fee", { operator: "Shell" }, {}],
+    ["a Price list", { operator: "Ionity" }, {}],
+    ["an Estimate, the amount entered", {}, { amount: "500" }],
+    ["Veřejně", {}, { kind: "home" }],
+  ] as const)("isn't there without %s", (_case, details, fields) => {
+    expect(minutes(details, fields)).toBeNull();
+  });
+});
+
 describe("an Estimate on screen", () => {
   it("is marked in the preview", () => {
     expect(logPreview(emptyDoc(), draft({ publicKwh: "38,4", details: PRE_UFC }), testContext())).toEqual({
@@ -395,6 +455,7 @@ describe("an Estimate on screen", () => {
       cost: 545.6,
       estimate: true,
       battery: null,
+      minutes: { segments: [{ to: 30 / 34, look: "lit" }, { to: 1, look: "over" }], labels: [{ text: "30 min zdarma", at: 30 / 34 }, { text: "4 min navíc", at: 1, over: true }] },
       problem: null,
       invalid: [],
     });
@@ -407,6 +468,15 @@ describe("an Estimate on screen", () => {
     ["a valid Duration", { ...PRE_UFC, duration: "abc" }, "Dobu zadejte v minutách (34) nebo jako 1:55 či 0:34:10."],
   ])("says what it needs: %s", (_case, details, problem) => {
     expect(logPreview(emptyDoc(), draft({ publicKwh: "10", details }), testContext())).toMatchObject({ canLog: false, cost: null, estimate: false, problem });
+  });
+
+  it.each([
+    ["Duration and Rated power", { details: { ...PRE_UFC, duration: "abc", power: "0" } }, ["power", "duration"]],
+    ["Idle amount", { idle: "-1", details: PRE_UFC }, ["idle"]],
+    ["Idle amount, but it isn't used with an amount entered", { idle: "-1", amount: "500", details: PRE_UFC }, []],
+    ["nothing, only missing", { idle: "", details: { operator: "PRE" } }, []],
+  ])("says which of its fields are invalid: %s", (_case, fields, invalid) => {
+    expect(logPreview(emptyDoc(), draft({ publicKwh: "10", ...fields }), testContext()).invalid).toEqual(invalid);
   });
 
   it("is marked in the toast, an entered amount isn't", () => {

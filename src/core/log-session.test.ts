@@ -509,6 +509,7 @@ describe("the live preview on Zápis", () => {
       cost: 51.74 * 4.03,
       estimate: false,
       battery: { before: 20, after: 80 },
+      minutes: null,
       problem: null,
       invalid: [],
     });
@@ -634,6 +635,7 @@ describe("the live preview on Zápis", () => {
       cost: 494.95,
       estimate: false,
       battery: null,
+      minutes: null,
       problem: null,
       invalid: [],
     });
