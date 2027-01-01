@@ -18,19 +18,19 @@
     "release": "node scripts/release.mjs"
   },
   "devDependencies": {
-    "@capacitor/cli": "^9.2.0",
+    "@capacitor/cli": "^9.2.1",
     "@types/node": "^24.19.5",
     "typescript": "^7.0.2",
-    "vite": "^8.4.4",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@capacitor/android": "^9.2.0",
-    "@capacitor/app": "^9.0.2",
-    "@capacitor/core": "^9.2.0",
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
     "@capacitor/filesystem": "^9.0.0",
-    "@capacitor/preferences": "^9.0.2",
-    "@capacitor/share": "^9.0.2",
+    "@capacitor/preferences": "^9.0.3",
+    "@capacitor/share": "^9.0.3",
     "@fontsource/barlow": "^6.0.2",
     "@fontsource/barlow-condensed": "^6.0.2",
     "lucide-static": "^1.97.0"
